@@ -49,6 +49,11 @@ class UndecidedScore:
     Confidences are the share of simulations in which each side beats the other. Projections
     are the expected week totals, and win chances are set only under a win objective. The
     lock fields are None when no lineup placement can lock the final.
+
+    A lock is advised only if it also beats the best plan that leaves this final unlocked,
+    which may lock other finals instead. The ``best_pass`` fields record that comparison and
+    are None when that plan is the one the pass side already describes. ``lock_partner_ids``
+    are the other finals the lock side locks beyond the recommended plan.
     """
 
     player_id: str
@@ -63,10 +68,15 @@ class UndecidedScore:
     lock_expected_score: float | None = None
     pass_win_chance: float | None = None
     lock_win_chance: float | None = None
+    best_pass_expected_score: float | None = None
+    lock_vs_best_pass_confidence: float | None = None
+    lock_partner_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.deadline is not None:
             _require_aware(self.deadline, "Undecided score deadline")
+        if (self.best_pass_expected_score is None) != (self.lock_vs_best_pass_confidence is None):
+            raise PlanningStateError("A best-pass comparison needs both its score and confidence")
         if (self.lock_slot_index is None) != (self.lock_slot_position is None):
             raise PlanningStateError("An undecided lock slot needs both its index and position")
 

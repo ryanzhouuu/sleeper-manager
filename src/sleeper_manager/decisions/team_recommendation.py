@@ -141,6 +141,8 @@ def build_team_recommendation(
                         else 0.0
                     ),
                     objective=config.win_objective,
+                    alternatives=comparison.alternatives,
+                    tie_tolerance=config.tie_tolerance,
                 )
             )
             continue
