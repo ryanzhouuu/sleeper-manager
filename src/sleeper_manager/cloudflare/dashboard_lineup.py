@@ -96,6 +96,7 @@ def _undecided(row: Mapping[str, Any], names: Mapping[str, str]) -> dict[str, An
         "name": names.get(player_id) if isinstance(player_id, str) else None,
         "pass_confidence": _number(row.get("pass_confidence")),
         "lock_confidence": _number(row.get("lock_confidence")),
+        "lock_vs_best_pass_confidence": _number(row.get("lock_vs_best_pass_confidence")),
     }
 
 

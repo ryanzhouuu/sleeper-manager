@@ -104,6 +104,7 @@ export interface UndecidedFinal {
   name: string | null;
   pass_confidence: number | null;
   lock_confidence: number | null;
+  lock_vs_best_pass_confidence: number | null;
 }
 
 export interface PlanSummary {
@@ -285,6 +286,9 @@ function undecidedFinal(value: unknown): UndecidedFinal {
     name: nullableString(fields.name),
     pass_confidence: nullableNumber(fields.pass_confidence),
     lock_confidence: nullableNumber(fields.lock_confidence),
+    lock_vs_best_pass_confidence: nullableNumber(
+      fields.lock_vs_best_pass_confidence,
+    ),
   };
 }
 

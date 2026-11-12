@@ -211,8 +211,8 @@ def test_undecided_finals_project_the_all_pass_total() -> None:
     assert "Projected week: 100.0 pts if Bob and Alice are passed." in message.split("\n\n")
 
 
-def test_undecided_finals_are_left_to_the_manager_with_both_sides() -> None:
-    """Close calls are notified as "Up to you" with each side's odds and projected week."""
+def test_undecided_finals_show_each_comparison_a_lock_must_clear() -> None:
+    """A lock is advised only if it beats passing and the best plan without that final."""
     assignments = (_assignment(0, "G", "p1"), _assignment(1, "UTIL", "p2"))
     plan = _plan(
         status=PlanStatus.NO_ACTION,
@@ -220,18 +220,24 @@ def test_undecided_finals_are_left_to_the_manager_with_both_sides() -> None:
         desired_assignments=assignments,
         moves=(),
         expected_terminal_score=None,
+        distribution_summary=PlanDistributionSummary(
+            128, 0, "postgame_recourse_rollout", 400.0, 32, minimum_lock_in_confidence=0.7
+        ),
         undecided_scores=(
             UndecidedScore(
                 "p1",
                 "g1",
-                0.54,
-                0.46,
-                score=42.5,
+                0.27,
+                0.73,
+                score=56.7,
                 deadline=DEADLINE,
                 lock_slot_index=0,
                 lock_slot_position="G",
-                pass_expected_score=429.84,
-                lock_expected_score=431.21,
+                pass_expected_score=389.59,
+                lock_expected_score=402.12,
+                best_pass_expected_score=398.0,
+                lock_vs_best_pass_confidence=0.55,
+                lock_partner_ids=("a", "b"),
             ),
             UndecidedScore(
                 "p2",
@@ -256,10 +262,11 @@ def test_undecided_finals_are_left_to_the_manager_with_both_sides() -> None:
     sections = rendered.message.split("\n\n")
     assert sections[0] == "Decide before Mon 12:50 PM UTC"
     assert sections[2] == (
-        "• Up to you on Bob's 42.50 pts. Lock in G: 431.2 pts projected, better in 46%. "
-        "Pass: 429.8 pts projected, better in 54%.\n"
-        "• Up to you on Alice's 62.20 pts. Lock in UTIL: 428.4 pts projected, better in 34%, "
-        "59% to win. Pass: 430.0 pts projected, better in 66%, 61% to win."
+        "• Up to you on Bob's 56.70 pts. Lock in G with Ann and Ben: 402.1 pts projected. "
+        "It beats passing (389.6 pts) in 73% of simulations and the best plan without Bob "
+        "(398.0 pts) in 55%; advice needs 70%.\n"
+        "• Up to you on Alice's 62.20 pts. Lock in UTIL: 428.4 pts projected, 59% to win. "
+        "It beats passing (430.0 pts, 61% to win) in 34% of simulations; advice needs 70%."
     )
 
 

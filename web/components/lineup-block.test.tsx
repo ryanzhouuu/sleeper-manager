@@ -132,8 +132,15 @@ describe("PlanBlock", () => {
           undecided: [
             {
               name: "LaMelo Ball",
+              pass_confidence: 0.27,
+              lock_confidence: 0.73,
+              lock_vs_best_pass_confidence: 0.55,
+            },
+            {
+              name: "Ace Bailey",
               pass_confidence: 0.66,
               lock_confidence: 0.34,
+              lock_vs_best_pass_confidence: null,
             },
           ],
         }}
@@ -141,7 +148,11 @@ describe("PlanBlock", () => {
     );
 
     expect(html).toContain("team 426.1 if passed");
-    expect(html).toContain("undecided final too close to call");
-    expect(html).toContain("LaMelo Ball · pass 66% / lock 34%");
+    expect(html).toContain("undecided finals too close to call");
+    expect(html).toContain(
+      "LaMelo Ball · lock beats pass 73% · beats best plan without 55%",
+    );
+    expect(html).toContain("Ace Bailey · lock beats pass 34%");
+    expect(html).not.toContain("Ace Bailey · lock beats pass 34% ·");
   });
 });

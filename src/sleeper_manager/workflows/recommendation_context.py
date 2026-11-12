@@ -28,9 +28,9 @@ def score_action_phrases(
 
 
 def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list[str]:
-    """Lay out both sides of each close call so the manager can make it.
+    """Lay out each close call with the comparisons that kept it from being advised.
 
-    "Better in" is the share of simulations in which that side finishes ahead of the other.
+    Each percentage is the share of simulations in which the lock plan finishes ahead.
     """
     labels = slot_labels(plan)
     phrases = []
@@ -54,16 +54,34 @@ def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list
                 f"({row.pass_expected_score:.1f} pts projected)."
             )
             continue
+        partners = _joined([(names or {}).get(item, item) for item in row.lock_partner_ids])
         lock = (
-            f"Lock in {slot}: {row.lock_expected_score:.1f} pts projected, "
-            f"better in {row.lock_confidence:.0%}{_win_suffix(row.lock_win_chance)}"
+            f"Lock in {slot}{f' with {partners}' if partners else ''}: "
+            f"{row.lock_expected_score:.1f} pts projected{_win_suffix(row.lock_win_chance)}"
         )
-        passed = (
-            f"Pass: {row.pass_expected_score:.1f} pts projected, "
-            f"better in {row.pass_confidence:.0%}{_win_suffix(row.pass_win_chance)}"
+        comparisons = (
+            f"It beats passing ({row.pass_expected_score:.1f} pts"
+            f"{_win_suffix(row.pass_win_chance)}) in {row.lock_confidence:.0%} of simulations"
         )
-        phrases.append(f"Up to you on {final}. {lock}. {passed}.")
+        if row.lock_vs_best_pass_confidence is not None:
+            comparisons += (
+                f" and the best plan without {player} ({row.best_pass_expected_score:.1f} pts) "
+                f"in {row.lock_vs_best_pass_confidence:.0%}"
+            )
+        phrases.append(f"Up to you on {final}. {lock}. {comparisons}{_threshold(plan)}.")
     return phrases
+
+
+def _threshold(plan: WeeklyPlan) -> str:
+    summary = plan.distribution_summary
+    minimum = None if summary is None else summary.minimum_lock_in_confidence
+    return "" if minimum is None else f"; advice needs {minimum:.0%}"
+
+
+def _joined(items: list[str]) -> str:
+    if len(items) < 2:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} and {items[-1]}"
 
 
 def _win_suffix(chance: float | None) -> str:

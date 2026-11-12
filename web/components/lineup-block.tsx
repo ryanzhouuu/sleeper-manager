@@ -62,12 +62,19 @@ function WithheldPlanBlock({ plan }: { plan: PlanSummary }) {
   );
 }
 
+// Percentages are how often the lock plan finishes ahead; advice needs both to clear the minimum.
 function undecidedLine(final: UndecidedFinal): string {
-  const odds =
-    final.pass_confidence === null || final.lock_confidence === null
+  const versusPass =
+    final.lock_confidence === null
       ? null
-      : `pass ${formatPercent(final.pass_confidence)} / lock ${formatPercent(final.lock_confidence)}`;
-  return [final.name ?? MISSING, odds].filter(Boolean).join(" · ");
+      : `lock beats pass ${formatPercent(final.lock_confidence)}`;
+  const versusBest =
+    final.lock_vs_best_pass_confidence === null
+      ? null
+      : `beats best plan without ${formatPercent(final.lock_vs_best_pass_confidence)}`;
+  return [final.name ?? MISSING, versusPass, versusBest]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function LineupBlock({

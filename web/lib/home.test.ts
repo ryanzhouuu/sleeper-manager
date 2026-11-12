@@ -111,13 +111,30 @@ describe("parseHomeDocument", () => {
     const document = parseHomeDocument(
       withFields({
         "plan.undecided": [
-          { name: "LaMelo Ball", pass_confidence: 0.66, lock_confidence: 0.34 },
+          {
+            name: "LaMelo Ball",
+            pass_confidence: 0.27,
+            lock_confidence: 0.73,
+            lock_vs_best_pass_confidence: 0.55,
+          },
+          { name: "Ace Bailey", pass_confidence: 0.66, lock_confidence: 0.34 },
         ],
       }),
     );
 
     expect(document.plan.undecided).toEqual([
-      { name: "LaMelo Ball", pass_confidence: 0.66, lock_confidence: 0.34 },
+      {
+        name: "LaMelo Ball",
+        pass_confidence: 0.27,
+        lock_confidence: 0.73,
+        lock_vs_best_pass_confidence: 0.55,
+      },
+      {
+        name: "Ace Bailey",
+        pass_confidence: 0.66,
+        lock_confidence: 0.34,
+        lock_vs_best_pass_confidence: null,
+      },
     ]);
   });
 

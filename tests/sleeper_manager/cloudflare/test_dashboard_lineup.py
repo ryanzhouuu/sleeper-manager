@@ -283,7 +283,13 @@ def test_plan_summary_names_undecided_finals() -> None:
         **trace(),
         "expected_terminal_score": None,
         "undecided_scores": [
-            {"player_id": "p1", "game_id": "g1", "pass_confidence": 0.66, "lock_confidence": 0.34},
+            {
+                "player_id": "p1",
+                "game_id": "g1",
+                "pass_confidence": 0.27,
+                "lock_confidence": 0.73,
+                "lock_vs_best_pass_confidence": 0.55,
+            },
             {"player_id": "p9", "game_id": "g2", "pass_confidence": "bad"},
         ],
     }
@@ -292,8 +298,18 @@ def test_plan_summary_names_undecided_finals() -> None:
 
     assert summary["team_after"] is None
     assert summary["undecided"] == [
-        {"name": "Ann", "pass_confidence": 0.66, "lock_confidence": 0.34},
-        {"name": None, "pass_confidence": None, "lock_confidence": None},
+        {
+            "name": "Ann",
+            "pass_confidence": 0.27,
+            "lock_confidence": 0.73,
+            "lock_vs_best_pass_confidence": 0.55,
+        },
+        {
+            "name": None,
+            "pass_confidence": None,
+            "lock_confidence": None,
+            "lock_vs_best_pass_confidence": None,
+        },
     ]
 
 
