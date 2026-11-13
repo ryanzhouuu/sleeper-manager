@@ -1,6 +1,5 @@
 """Complete batch placements without scoring or silently removing later starters."""
 
-from dataclasses import replace
 from datetime import timedelta
 
 from sleeper_manager.decisions._weekly_plan_inputs import protected_performances
@@ -12,7 +11,13 @@ from sleeper_manager.decisions.lineup import (
     SlotAssignment,
     maximum_weight_assignment,
 )
-from sleeper_manager.domain.planning import GameOpportunity, PlannedAssignment, TeamWeekState
+from sleeper_manager.domain.planning import (
+    GameOpportunity,
+    ObservedStarter,
+    PlannedAssignment,
+    StarterSlot,
+    TeamWeekState,
+)
 
 
 def executable_completions(
@@ -70,44 +75,7 @@ def complete_assignment(
         and starter.player_id not in placed_players | batch_players
     )
     remaining = tuple(slot for slot in slots if slot.index not in placed)
-    if all(starter.slot_index not in placed for starter in retained):
-        by_slot = {starter.slot_index: starter for starter in retained}
-        filled = tuple(
-            SlotAssignment(
-                slot.index,
-                slot.position,
-                f"retained:{by_slot[slot.index].player_id}" if slot.index in by_slot else None,
-                by_slot[slot.index].player_id if slot.index in by_slot else None,
-                None,
-                0.0,
-            )
-            for slot in remaining
-        )
-    else:
-        observed = {starter.slot_index: starter.player_id for starter in retained}
-
-        def tie_key(items: tuple[SlotAssignment, ...]) -> tuple[object, ...]:
-            """Prefer unchanged slots, then stable slot/player identities."""
-            return (
-                sum(item.player_id != observed.get(item.slot_index) for item in items),
-                tuple((item.slot_index, item.player_id or "") for item in items),
-            )
-
-        matched = maximum_weight_assignment(
-            tuple(
-                AssignmentCandidate(
-                    f"retained:{starter.player_id}",
-                    starter.player_id,
-                    1.0,
-                    starter.eligible_positions,
-                )
-                for starter in retained
-            ),
-            tuple(slot.position for slot in remaining),
-            slot_indices=tuple(slot.index for slot in remaining),
-            tie_break_key=tie_key,
-        )
-        filled = tuple(replace(item, score=0.0) for item in matched.assignments)
+    filled = match_retained_starters(retained, remaining)
     completed = tuple(sorted((*placed.values(), *filled), key=lambda item: item.slot_index))
     active_players = {item.sleeper_player_id for item in protected_performances(state)}
     protected = {
@@ -118,3 +86,57 @@ def complete_assignment(
     if not protected <= {item.player_id for item in completed}:
         raise WeeklyPlanError("Lineup completion would omit an active starter")
     return completed
+
+
+def match_retained_starters(
+    retained: tuple[ObservedStarter, ...],
+    remaining: tuple[StarterSlot, ...],
+) -> tuple[SlotAssignment, ...]:
+    """Fill the most slots, then change the fewest, then prefer stable slot/player order.
+
+    Among maximum-cardinality matchings, fewest changes equals most starters left in
+    place: any vacated own slot could take its owner back without losing a slot.
+    A stay bonus below 1/len(remaining) therefore lets the slot-mask solver apply.
+    """
+    remaining = tuple(sorted(remaining, key=lambda slot: slot.index))
+    remaining_indices = tuple(slot.index for slot in remaining)
+    observed = {starter.slot_index: starter.player_id for starter in retained}
+    if all(index in remaining_indices for index in observed):
+        return tuple(
+            SlotAssignment(
+                slot.index,
+                slot.position,
+                f"retained:{observed[slot.index]}" if slot.index in observed else None,
+                observed.get(slot.index),
+                None,
+                0.0,
+            )
+            for slot in remaining
+        )
+    stay_bonus = 1 / (len(remaining) + 1)
+    candidates = []
+    for starter in retained:
+        stay = (starter.slot_index,) if starter.slot_index in remaining_indices else ()
+        moves = tuple(index for index in remaining_indices if index != starter.slot_index)
+        for indices, score in ((stay, 1 + stay_bonus), (moves, 1.0)):
+            if indices:
+                candidates.append(
+                    AssignmentCandidate(
+                        f"retained:{starter.player_id}",
+                        starter.player_id,
+                        score,
+                        starter.eligible_positions,
+                        eligible_slot_indices=indices,
+                    )
+                )
+    matched = maximum_weight_assignment(
+        tuple(candidates),
+        tuple(slot.position for slot in remaining),
+        slot_indices=remaining_indices,
+    )
+    return tuple(
+        SlotAssignment(
+            item.slot_index, item.slot_position, item.candidate_id, item.player_id, None, 0.0
+        )
+        for item in matched.assignments
+    )

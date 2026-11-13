@@ -2,12 +2,22 @@
 
 from dataclasses import replace
 from datetime import timedelta
+from random import Random
 
 import pytest
 
-from sleeper_manager.decisions._weekly_plan_completion import complete_assignment
-from sleeper_manager.decisions.lineup import AssignmentResult, SlotAssignment
+from sleeper_manager.decisions._weekly_plan_completion import (
+    complete_assignment,
+    match_retained_starters,
+)
+from sleeper_manager.decisions.lineup import (
+    AssignmentCandidate,
+    AssignmentResult,
+    SlotAssignment,
+    maximum_weight_assignment,
+)
 from sleeper_manager.decisions.weekly_plan import WeeklyPlanError
+from sleeper_manager.domain.eligibility import eligible_for_slot
 from sleeper_manager.domain.planning import (
     FixedSlot,
     ObservedStarter,
@@ -182,3 +192,58 @@ def test_completion_is_stable_under_input_order_changes() -> None:
 
     assert completed == complete_assignment(reordered, (early,), _assignment("early", 0))
     assert tuple(item.player_id for item in completed) == ("early", "b", "a")
+
+
+def _reference_retention(
+    retained: tuple[ObservedStarter, ...], remaining: tuple[StarterSlot, ...]
+) -> tuple[tuple[int, str | None], ...]:
+    """Explicit cardinality, fewest-changes, then slot/player tie order."""
+    observed = {starter.slot_index: starter.player_id for starter in retained}
+
+    def tie_key(items: tuple[SlotAssignment, ...]) -> tuple[object, ...]:
+        return (
+            sum(item.player_id != observed.get(item.slot_index) for item in items),
+            tuple((item.slot_index, item.player_id or "") for item in items),
+        )
+
+    matched = maximum_weight_assignment(
+        tuple(
+            AssignmentCandidate(
+                f"retained:{starter.player_id}", starter.player_id, 1.0, starter.eligible_positions
+            )
+            for starter in retained
+        ),
+        tuple(slot.position for slot in remaining),
+        slot_indices=tuple(slot.index for slot in remaining),
+        tie_break_key=tie_key,
+    )
+    return tuple((item.slot_index, item.player_id) for item in matched.assignments)
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_retention_matching_equals_the_explicit_tie_policy(seed: int) -> None:
+    rng = Random(seed)
+    positions = ("PG", "SG", "G", "SF", "PF", "F", "C", "UTIL")
+    player_positions = (("PG",), ("SG",), ("PG", "SG"), ("SF",), ("SF", "PF"), ("PF", "C"), ("C",))
+    slot_count = rng.randint(1, 8)
+    slots = tuple(StarterSlot(index, rng.choice(positions)) for index in range(slot_count))
+    occupied = rng.sample(range(slot_count), rng.randint(0, slot_count))
+    retained = tuple(
+        ObservedStarter(index, f"p{index}", rng.choice(eligible))
+        for index in occupied
+        if (
+            eligible := [
+                options
+                for options in player_positions
+                if eligible_for_slot(options, slots[index].position)
+            ]
+        )
+    )
+    remaining = tuple(slot for slot in slots if rng.random() < 0.8)
+
+    matched = match_retained_starters(retained, remaining)
+
+    assert tuple((item.slot_index, item.player_id) for item in matched) == _reference_retention(
+        retained, remaining
+    )
+    assert all(item.score == 0 and item.game_id is None for item in matched)
