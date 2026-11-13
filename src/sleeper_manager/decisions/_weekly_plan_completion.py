@@ -1,6 +1,7 @@
 """Complete batch placements without scoring or silently removing later starters."""
 
 from datetime import timedelta
+from functools import lru_cache
 
 from sleeper_manager.decisions._weekly_plan_inputs import protected_performances
 from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanError
@@ -88,6 +89,8 @@ def complete_assignment(
     return completed
 
 
+# Lock enumeration repeats the same matching often; ~1.7 KB per entry bounds memory.
+@lru_cache(maxsize=4096)
 def match_retained_starters(
     retained: tuple[ObservedStarter, ...],
     remaining: tuple[StarterSlot, ...],
