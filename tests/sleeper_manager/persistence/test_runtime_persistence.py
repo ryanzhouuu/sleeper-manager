@@ -155,3 +155,34 @@ def test_delivery_claim_is_reclaimable_after_two_minutes(tmp_path) -> None:  # t
         assert await repository.claim_delivery("rec-1", NOW + timedelta(minutes=2))
 
     asyncio.run(exercise())
+
+
+def test_resync_keeps_a_retry_time_unless_the_deadline_moves(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    async def exercise() -> tuple[ScheduledWorkRecord, ...]:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        watch = replace(
+            _work(dedupe_key="postgame:g1"),
+            kind=DueWorkKind.POSTGAME,
+            due_at=NOW - timedelta(hours=1),
+            deadline=NOW + timedelta(days=1),
+        )
+        moved = replace(watch, work_id="work-2", dedupe_key="postgame:g2")
+        for work in (watch, moved):
+            await repository.upsert_scheduled_work(work)
+        await repository.claim_due_work(NOW, correlation_id="run-1")
+        for work in (watch, moved):
+            await repository.finish_scheduled_work(
+                work.work_id,
+                status=ScheduledWorkStatus.RETRY,
+                finished_at=NOW,
+                correlation_id="run-1",
+                retry_at=NOW + timedelta(minutes=15),
+            )
+        await repository.upsert_scheduled_work(watch)
+        await repository.upsert_scheduled_work(replace(moved, deadline=NOW + timedelta(days=2)))
+        return await repository.list_scheduled_work(kind=DueWorkKind.POSTGAME)
+
+    kept, moved = sorted(asyncio.run(exercise()), key=lambda work: work.dedupe_key)
+    assert kept.due_at == NOW + timedelta(minutes=15)
+    assert moved.due_at == NOW - timedelta(hours=1)

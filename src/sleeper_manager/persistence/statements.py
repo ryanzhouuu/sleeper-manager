@@ -597,7 +597,11 @@ INSERT INTO scheduled_work (
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(dedupe_key) DO UPDATE SET
     kind = excluded.kind,
-    due_at = excluded.due_at,
+    due_at = CASE
+        WHEN scheduled_work.status = 'retry' AND excluded.deadline IS scheduled_work.deadline
+            THEN scheduled_work.due_at
+        ELSE excluded.due_at
+    END,
     status = CASE
         WHEN scheduled_work.status IN ('completed', 'running')
             THEN scheduled_work.status
