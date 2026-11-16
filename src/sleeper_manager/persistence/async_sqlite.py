@@ -304,6 +304,13 @@ class AsyncSQLiteStateRepository(AsyncRuntimeStateRepository):
 
         return self._repository.expire_lock_in_opportunities(now)
 
+    async def list_open_lock_in_opportunities(
+        self, game_id: str, now: datetime
+    ) -> tuple[LockInOpportunityRecord, ...]:
+        """List one game's undecided rows through SQLite."""
+
+        return self._repository.list_open_lock_in_opportunities(game_id, now)
+
     async def has_open_lock_in_watch(self, game_id: str, now: datetime) -> bool:
         """Report whether a game still needs postgame wakes through SQLite."""
 

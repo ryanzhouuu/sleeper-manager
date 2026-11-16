@@ -82,8 +82,8 @@ class Repository:
         )
         return SimpleNamespace(recommendation_id=recommendation_id, status=status)
 
-    async def list_due_lock_in_opportunities(self, now: datetime) -> tuple[Any, ...]:
-        return self.due
+    async def list_open_lock_in_opportunities(self, game_id: str, now: datetime) -> tuple[Any, ...]:
+        return tuple(row for row in self.due if row.key.game_id == game_id)
 
     async def list_week_lock_in_opportunities(self, league_id: str, week: int) -> tuple[Any, ...]:
         return self.week
@@ -180,6 +180,12 @@ def test_repolled_final_with_pending_advice_counts_as_settled() -> None:
     assert _check(Repository((up_to_you, unavailable)), Reader())
 
 
+def test_settled_rows_rechecked_moments_from_now_still_skip() -> None:
+    """A full pass sets the next check about five minutes out, just past the next cron wake."""
+    row = _row(next_check_at=NOW + timedelta(seconds=40))
+    assert _check(Repository((row,)), Reader())
+
+
 def test_long_settled_games_stay_skipped_without_a_periodic_full_pass() -> None:
     row = _row(current_observed_at=NOW - timedelta(days=1))
     assert _check(Repository((row,)), Reader())
@@ -197,7 +203,7 @@ def test_new_sleeper_lock_takes_the_full_pass() -> None:
         (Reader(), (_work(None),)),
         (Reader(), (_work(), _work("g2"))),
     ],
-    ids=["no_reader", "sleeper_unavailable", "missing_game", "game_without_due_rows"],
+    ids=["no_reader", "sleeper_unavailable", "missing_game", "game_without_open_rows"],
 )
 def test_missing_evidence_takes_the_full_pass(reader: Reader | None, work) -> None:  # type: ignore[no-untyped-def]
     assert not _check(Repository((_row(),)), reader, work)

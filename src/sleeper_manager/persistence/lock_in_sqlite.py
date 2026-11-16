@@ -25,6 +25,7 @@ from sleeper_manager.persistence.lock_in_statements import (
     LIST_ACKNOWLEDGED_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_ACTIONABLE_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_DUE_LOCK_IN_OPPORTUNITIES_SQL,
+    LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_WEEK_LOCK_IN_OPPORTUNITIES_SQL,
     LOAD_LOCK_IN_OPPORTUNITY_SQL,
     RECORD_LOCK_IN_OBSERVATION_SQL,
@@ -140,6 +141,18 @@ class SQLiteLockInOpportunityMixin:
                 (now.isoformat(), now.isoformat()),
             )
         return cursor.rowcount
+
+    def list_open_lock_in_opportunities(
+        self, game_id: str, now: datetime
+    ) -> tuple[LockInOpportunityRecord, ...]:
+        """List one game's undecided rows whether or not their next check is due."""
+
+        with self._connect() as connection:
+            rows = connection.execute(
+                LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL,
+                (game_id, now.isoformat()),
+            ).fetchall()
+        return self._records(iter(rows))
 
     def has_open_lock_in_watch(self, game_id: str, now: datetime) -> bool:
         """Report whether any player for this game still needs a five-minute watch."""

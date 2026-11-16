@@ -23,6 +23,7 @@ from sleeper_manager.persistence.lock_in_statements import (
     LIST_ACKNOWLEDGED_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_ACTIONABLE_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_DUE_LOCK_IN_OPPORTUNITIES_SQL,
+    LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_WEEK_LOCK_IN_OPPORTUNITIES_SQL,
     LOAD_LOCK_IN_OPPORTUNITY_SQL,
     RECORD_LOCK_IN_OBSERVATION_SQL,
@@ -142,6 +143,14 @@ class D1LockInOpportunityMixin:
             now.isoformat(),
         )
         return self._changes(result)
+
+    async def list_open_lock_in_opportunities(
+        self, game_id: str, now: datetime
+    ) -> tuple[LockInOpportunityRecord, ...]:
+        """List one game's undecided rows whether or not their next check is due."""
+
+        rows = await self._all(LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL, game_id, now.isoformat())
+        return tuple(lock_in_opportunity_from_mapping(self._mapping(row)) for row in rows)
 
     async def has_open_lock_in_watch(self, game_id: str, now: datetime) -> bool:
         """Report whether any player for this game still needs a five-minute watch."""

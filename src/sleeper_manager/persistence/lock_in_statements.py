@@ -117,6 +117,13 @@ ORDER BY next_check_at, league_id, fantasy_week, roster_id, player_id, game_id
 LIMIT ?
 """
 
+LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL = f"""
+SELECT {LOCK_IN_OPPORTUNITY_COLUMNS} FROM lock_in_opportunities
+WHERE game_id = ? AND action_deadline > ?
+  AND status IN ('scheduled', 'active', 'finalizing', 'actionable', 'reconciliation_required')
+ORDER BY league_id, fantasy_week, roster_id, player_id
+"""
+
 LIST_ACTIONABLE_LOCK_IN_OPPORTUNITIES_SQL = f"""
 SELECT {LOCK_IN_OPPORTUNITY_COLUMNS} FROM lock_in_opportunities
 WHERE league_id = ? AND fantasy_week = ? AND status = 'actionable'

@@ -46,7 +46,7 @@ async def unchanged_postgame_skip(
     recheck_from: datetime,
 ) -> PostgameSkip | None:
     """Defer unfinished games and name the skip; None when any game needs the full pass."""
-    rows = await _due_rows_by_game(work_items, repository, now)
+    rows = await _open_rows_by_game(work_items, repository, now)
     if rows is None:
         return None
     settled_games = {
@@ -79,17 +79,17 @@ async def unchanged_postgame_skip(
     )
 
 
-async def _due_rows_by_game(
+async def _open_rows_by_game(
     work_items: tuple[ScheduledWorkRecord, ...],
     repository: AsyncRuntimeStateRepository,
     now: datetime,
 ) -> dict[str, tuple[LockInOpportunityRecord, ...]] | None:
+    """Read open rows, not due ones: a full pass sets the next check just past the next wake."""
     games = {work.game_id for work in work_items}
     if not games or None in games:
         return None
-    due = await repository.list_due_lock_in_opportunities(now)
     rows = {
-        game_id: tuple(row for row in due if row.key.game_id == game_id)
+        game_id: await repository.list_open_lock_in_opportunities(game_id, now)
         for game_id in games
         if game_id is not None
     }

@@ -317,3 +317,23 @@ def test_tipoff_migration_keeps_rows_and_accepts_new_values(tmp_path: Path) -> N
         "INSERT INTO manager_decision_changes VALUES "
         "('c','w','l',1,1,'p','g','lockable',0,'{}','d')"
     )
+
+
+@pytest.mark.parametrize("backend", ("sqlite", "d1"))
+def test_open_game_rows_include_rows_not_yet_due(backend: str, tmp_path: Path) -> None:
+    async def exercise() -> None:
+        repository = await _repository(backend, tmp_path)
+        later = replace(_opportunity(), next_check_at=NOW + timedelta(minutes=1))
+        other_game = replace(later, key=replace(later.key, game_id="other"))
+        closed = replace(
+            later,
+            key=replace(later.key, player_id="closed"),
+            status=LockInOpportunityStatus.EXPIRED,
+        )
+        past = replace(later, key=replace(later.key, player_id="past"), action_deadline=NOW)
+        for record in (later, other_game, closed, past):
+            assert await repository.upsert_lock_in_opportunity(record)
+        assert await repository.list_due_lock_in_opportunities(NOW) == ()
+        assert await repository.list_open_lock_in_opportunities("game", NOW) == (later,)
+
+    asyncio.run(exercise())

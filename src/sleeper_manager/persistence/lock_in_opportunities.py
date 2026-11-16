@@ -104,6 +104,10 @@ class LockInOpportunityRepository(Protocol):
         self, now: datetime, *, limit: int = 100
     ) -> tuple[LockInOpportunityRecord, ...]: ...
 
+    def list_open_lock_in_opportunities(
+        self, game_id: str, now: datetime
+    ) -> tuple[LockInOpportunityRecord, ...]: ...
+
     def list_actionable_lock_in_opportunities(
         self, league_id: str, fantasy_week: int
     ) -> tuple[LockInOpportunityRecord, ...]: ...
@@ -147,6 +151,10 @@ class AsyncLockInOpportunityRepository(Protocol):
 
     async def list_due_lock_in_opportunities(
         self, now: datetime, *, limit: int = 100
+    ) -> tuple[LockInOpportunityRecord, ...]: ...
+
+    async def list_open_lock_in_opportunities(
+        self, game_id: str, now: datetime
     ) -> tuple[LockInOpportunityRecord, ...]: ...
 
     async def list_actionable_lock_in_opportunities(
