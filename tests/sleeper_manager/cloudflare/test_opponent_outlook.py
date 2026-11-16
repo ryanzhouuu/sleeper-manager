@@ -15,6 +15,7 @@ from sleeper_manager.cloudflare.opponent_outlook import (
 from sleeper_manager.cloudflare.planning import (
     CloudflarePlanningAssembly,
     collect_cloudflare_planning_inputs,
+    prepare_cloudflare_opponent_source,
 )
 from sleeper_manager.domain.runtime_policy import default_runtime_policy
 from sleeper_manager.persistence.async_sqlite import AsyncSQLiteStateRepository
@@ -65,6 +66,26 @@ def test_opponent_evidence_belongs_to_the_paired_roster(tmp_path) -> None:  # ty
         "projected_at": NOW.isoformat(),
         "players": {"player-4": None, "player-5": None},
     }
+
+
+def test_opponent_source_projects_the_paired_roster_on_its_own(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    async def exercise():  # type: ignore[no-untyped-def]
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await _assembly(repository)
+        source = await prepare_cloudflare_opponent_source(
+            SimpleNamespace(SLEEPER_LEAGUE_ID="league-current", SLEEPER_USER_ID="user-manager"),
+            FixtureFetch(),
+            repository=repository,
+            policy=default_runtime_policy(history_version="history-v1"),
+            scheduled_at=NOW,
+            clock=lambda: NOW,
+        )
+        return source, await source.collect()
+
+    source, evidence = asyncio.run(exercise())
+
+    assert (source.league_id, source.week) == ("league-current", 1)
+    assert evidence.inputs.league_profile.manager_roster_id == 2
 
 
 def test_outlook_payload_keeps_each_game_in_start_order(tmp_path) -> None:  # type: ignore[no-untyped-def]

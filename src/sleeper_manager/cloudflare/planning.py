@@ -50,6 +50,16 @@ class CloudflarePlanningAssembly:
     collect_opponent: Callable[[], Awaitable[CollectedLiveEvidence | None]] | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class CloudflareOpponentSource:
+    """This week's opponent, projected without collecting the manager's own evidence."""
+
+    league_id: str
+    week: int
+    local_timezone: ZoneInfo
+    collect: Callable[[], Awaitable[CollectedLiveEvidence | None]]
+
+
 @dataclass(slots=True)
 class _StaticProfileSource:
     profile: LeagueProfile
@@ -69,6 +79,14 @@ class _CatalogSource:
         return self.catalog
 
 
+@dataclass(frozen=True, slots=True)
+class _Collectors:
+    profile: LeagueProfile
+    collect_manager: Callable[[], Awaitable[CollectedLiveEvidence]]
+    collect_opponent: Callable[[], Awaitable[CollectedLiveEvidence | None]]
+    catalog_source: _CatalogSource
+
+
 async def collect_cloudflare_planning_inputs(
     env: Any,
     fetcher: Any,
@@ -82,6 +100,75 @@ async def collect_cloudflare_planning_inputs(
     hybrid_timeout_seconds: float | None = None,
 ) -> CloudflarePlanningAssembly:
     """Collect live evidence and project it with the provider the runtime policy selects."""
+    collectors = await _prepare_collectors(
+        env,
+        fetcher,
+        repository=repository,
+        policy=policy,
+        scheduled_at=scheduled_at,
+        clock=clock,
+        hybrid_repository=hybrid_repository,
+        forecast_archive=forecast_archive,
+        hybrid_timeout_seconds=hybrid_timeout_seconds,
+    )
+    evidence = await collectors.collect_manager()
+    catalog = collectors.catalog_source.catalog or {}
+    player_names = {
+        player_id: name
+        for player_id, payload in catalog.items()
+        if (name := _player_name(payload)) is not None
+    }
+    return CloudflarePlanningAssembly(
+        evidence=evidence,
+        player_names=player_names,
+        local_timezone=ZoneInfo(policy.manager_timezone),
+        collect_opponent=collectors.collect_opponent,
+    )
+
+
+async def prepare_cloudflare_opponent_source(
+    env: Any,
+    fetcher: Any,
+    *,
+    repository: AsyncRuntimeStateRepository,
+    policy: RuntimePolicy,
+    scheduled_at: datetime,
+    clock: Callable[[], datetime] | None = None,
+    hybrid_repository: HybridRuntimeRepository | None = None,
+    forecast_archive: AsyncForecastArchiveRepository | None = None,
+    hybrid_timeout_seconds: float | None = None,
+) -> CloudflareOpponentSource:
+    collectors = await _prepare_collectors(
+        env,
+        fetcher,
+        repository=repository,
+        policy=policy,
+        scheduled_at=scheduled_at,
+        clock=clock,
+        hybrid_repository=hybrid_repository,
+        forecast_archive=forecast_archive,
+        hybrid_timeout_seconds=hybrid_timeout_seconds,
+    )
+    return CloudflareOpponentSource(
+        league_id=collectors.profile.league_id,
+        week=collectors.profile.fantasy_week.week,
+        local_timezone=ZoneInfo(policy.manager_timezone),
+        collect=collectors.collect_opponent,
+    )
+
+
+async def _prepare_collectors(
+    env: Any,
+    fetcher: Any,
+    *,
+    repository: AsyncRuntimeStateRepository,
+    policy: RuntimePolicy,
+    scheduled_at: datetime,
+    clock: Callable[[], datetime] | None = None,
+    hybrid_repository: HybridRuntimeRepository | None = None,
+    forecast_archive: AsyncForecastArchiveRepository | None = None,
+    hybrid_timeout_seconds: float | None = None,
+) -> _Collectors:
     if scheduled_at.tzinfo is None:
         raise CloudflarePlanningConfigurationError("Scheduled time must be timezone-aware")
     league_id = _required_env(env, "SLEEPER_LEAGUE_ID")
@@ -180,21 +267,12 @@ async def collect_cloudflare_planning_inputs(
                 await collect(replace(profile, manager_roster_id=opponent), own=False)
             )
 
-    with timed_stage("manager_evidence"):
-        evidence = await collect(profile)
-    evidence = await project(evidence)
-    catalog = catalog_source.catalog or {}
-    player_names = {
-        player_id: name
-        for player_id, payload in catalog.items()
-        if (name := _player_name(payload)) is not None
-    }
-    return CloudflarePlanningAssembly(
-        evidence=evidence,
-        player_names=player_names,
-        local_timezone=ZoneInfo(policy.manager_timezone),
-        collect_opponent=collect_opponent,
-    )
+    async def collect_manager() -> CollectedLiveEvidence:
+        with timed_stage("manager_evidence"):
+            evidence = await collect(profile)
+        return await project(evidence)
+
+    return _Collectors(profile, collect_manager, collect_opponent, catalog_source)
 
 
 def _player_name(payload: Mapping[str, Any]) -> str | None:
