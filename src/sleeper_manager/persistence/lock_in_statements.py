@@ -109,10 +109,22 @@ WHERE league_id = ? AND fantasy_week = ? AND roster_id = ? AND player_id = ?
 RETURNING {LOCK_IN_OPPORTUNITY_COLUMNS}
 """
 
+# Sleeper counts one game per player each week and a lock is final, so the rest are moot.
+_NOT_LOCKED_ELSEWHERE = """
+  AND NOT EXISTS (
+    SELECT 1 FROM lock_in_opportunities AS locked
+    WHERE locked.league_id = lock_in_opportunities.league_id
+      AND locked.fantasy_week = lock_in_opportunities.fantasy_week
+      AND locked.roster_id = lock_in_opportunities.roster_id
+      AND locked.player_id = lock_in_opportunities.player_id
+      AND locked.status = 'acknowledged_locked'
+  )"""
+
 LIST_DUE_LOCK_IN_OPPORTUNITIES_SQL = f"""
 SELECT {LOCK_IN_OPPORTUNITY_COLUMNS} FROM lock_in_opportunities
 WHERE next_check_at <= ? AND action_deadline > ?
   AND status IN ('scheduled', 'active', 'finalizing', 'actionable', 'reconciliation_required')
+  {_NOT_LOCKED_ELSEWHERE}
 ORDER BY next_check_at, league_id, fantasy_week, roster_id, player_id, game_id
 LIMIT ?
 """
@@ -121,6 +133,7 @@ LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL = f"""
 SELECT {LOCK_IN_OPPORTUNITY_COLUMNS} FROM lock_in_opportunities
 WHERE game_id = ? AND action_deadline > ?
   AND status IN ('scheduled', 'active', 'finalizing', 'actionable', 'reconciliation_required')
+  {_NOT_LOCKED_ELSEWHERE}
 ORDER BY league_id, fantasy_week, roster_id, player_id
 """
 
@@ -149,10 +162,11 @@ WHERE league_id = ? AND fantasy_week = ?
 ORDER BY roster_id, player_id, scheduled_start, game_id
 """
 
-HAS_OPEN_LOCK_IN_WATCH_SQL = """
+HAS_OPEN_LOCK_IN_WATCH_SQL = f"""
 SELECT 1 FROM lock_in_opportunities
 WHERE game_id = ? AND action_deadline > ?
   AND status IN ('scheduled', 'active', 'finalizing', 'actionable', 'reconciliation_required')
+  {_NOT_LOCKED_ELSEWHERE}
 LIMIT 1
 """
 

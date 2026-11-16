@@ -337,3 +337,32 @@ def test_open_game_rows_include_rows_not_yet_due(backend: str, tmp_path: Path) -
         assert await repository.list_open_lock_in_opportunities("game", NOW) == (later,)
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("backend", ("sqlite", "d1"))
+def test_rows_of_a_player_locked_elsewhere_this_week_are_closed(
+    backend: str, tmp_path: Path
+) -> None:
+    async def exercise() -> None:
+        repository = await _repository(backend, tmp_path)
+        open_row = _opportunity()
+        locked = replace(
+            open_row,
+            key=replace(open_row.key, game_id="earlier"),
+            status=LockInOpportunityStatus.ACKNOWLEDGED_LOCKED,
+        )
+        teammate = replace(open_row, key=replace(open_row.key, player_id="teammate"))
+        teammate_next_week = replace(
+            locked, key=replace(teammate.key, fantasy_week=2, game_id="next-week")
+        )
+        for record in (open_row, locked, teammate_next_week):
+            assert await repository.upsert_lock_in_opportunity(record)
+        assert await repository.list_due_lock_in_opportunities(NOW) == ()
+        assert await repository.list_open_lock_in_opportunities("game", NOW) == ()
+        assert await repository.has_open_lock_in_watch("game", NOW) is False
+        assert await repository.upsert_lock_in_opportunity(teammate)
+        assert await repository.list_due_lock_in_opportunities(NOW) == (teammate,)
+        assert await repository.list_open_lock_in_opportunities("game", NOW) == (teammate,)
+        assert await repository.has_open_lock_in_watch("game", NOW) is True
+
+    asyncio.run(exercise())
