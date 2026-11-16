@@ -11,14 +11,23 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 
 from sleeper_manager.cloudflare.home_cache import read_home_cache, write_home_cache
-from sleeper_manager.cloudflare.planning import CloudflarePlanningAssembly
+from sleeper_manager.cloudflare.planning import (
+    CloudflareOpponentSource,
+    CloudflarePlanningAssembly,
+)
 from sleeper_manager.cloudflare.stage_logging import timed_stage
 from sleeper_manager.decisions.win_probability import game_outcomes
 from sleeper_manager.domain.nba import DataQualityState
 from sleeper_manager.domain.projection import ProjectionSnapshot
-from sleeper_manager.persistence.base import AsyncRuntimeStateRepository
+from sleeper_manager.domain.runtime_policy import RuntimePolicy
+from sleeper_manager.persistence.base import (
+    AsyncRuntimeStateRepository,
+    DueWorkKind,
+    ScheduledWorkRecord,
+)
 from sleeper_manager.projections.live_baseline import LiveProjectionTarget
 from sleeper_manager.workflows.planning_collection import CollectedLiveEvidence
 
@@ -38,6 +47,16 @@ class OpponentOutlook:
     roster_id: int
     projected_at: datetime
     players: Mapping[str, tuple[OpponentGame, ...] | None]
+
+
+class OpponentSourcePreparer(Protocol):
+    async def __call__(
+        self,
+        *,
+        repository: AsyncRuntimeStateRepository,
+        policy: RuntimePolicy,
+        scheduled_at: datetime,
+    ) -> CloudflareOpponentSource: ...
 
 
 def outlook_cache_key(league_id: str, week: int) -> str:
@@ -124,26 +143,83 @@ async def refresh_opponent_outlook(
     now: datetime,
 ) -> None:
     """Project the opponent unless today already has an outlook. Failures only log."""
-    profile = assembly.evidence.inputs.league_profile
-    key = outlook_cache_key(profile.league_id, profile.fantasy_week.week)
-    if assembly.collect_opponent is None or await read_home_cache(repository, key, now):
+    if assembly.collect_opponent is None:
         return
+    profile = assembly.evidence.inputs.league_profile
+    await project_opponent_outlook(
+        repository,
+        CloudflareOpponentSource(
+            profile.league_id,
+            profile.fantasy_week.week,
+            assembly.local_timezone,
+            assembly.collect_opponent,
+        ),
+        now=now,
+    )
+
+
+async def project_opponent_outlook(
+    repository: AsyncRuntimeStateRepository,
+    source: CloudflareOpponentSource,
+    *,
+    now: datetime,
+) -> bool:
+    """Return whether the projection ran, failed or not; False when today is already cached."""
+    key = outlook_cache_key(source.league_id, source.week)
+    if await read_home_cache(repository, key, now):
+        return False
     try:
         with timed_stage("opponent_outlook"):
-            evidence = await assembly.collect_opponent()
+            evidence = await source.collect()
             payload = None if evidence is None else outlook_payload(evidence)
     except Exception as error:
         print(f"Opponent outlook failed: {type(error).__name__}", file=sys.stderr)
-        return
+        return True
     if payload is not None:
         await write_home_cache(
             repository,
             key,
             payload,
             resource="opponent-outlook",
-            timezone_name=assembly.local_timezone.key,
+            timezone_name=source.local_timezone.key,
             now=now,
         )
+    return True
+
+
+async def project_opponent_before_plan(
+    repository: AsyncRuntimeStateRepository,
+    claimed: tuple[ScheduledWorkRecord, ...],
+    *,
+    policy: RuntimePolicy,
+    prepare: OpponentSourcePreparer | None,
+    scheduled_at: datetime,
+    now: datetime,
+) -> bool:
+    """Spend the morning plan's first wake on the opponent alone; True when it did.
+
+    Both projections in one wake can pass the 300 s CPU cap, so the plan retries on the next
+    wake against the cached outlook. Later attempts, recovery checks, and pre-tipoff runs
+    still project inline, so a failing opponent never holds a plan back more than one wake.
+    """
+    if (
+        prepare is None
+        or policy.manager_intent.objective != "win_chance"
+        or not claimed
+        or not all(
+            work.kind is DueWorkKind.DAILY
+            and work.local_day is not None
+            and work.attempt_count == 1
+            for work in claimed
+        )
+    ):
+        return False
+    try:
+        source = await prepare(repository=repository, policy=policy, scheduled_at=scheduled_at)
+    except Exception as error:
+        print(f"Opponent outlook source unavailable: {type(error).__name__}", file=sys.stderr)
+        return False
+    return await project_opponent_outlook(repository, source, now=now)
 
 
 def _game(raw: object) -> OpponentGame:
@@ -165,9 +241,12 @@ def _game(raw: object) -> OpponentGame:
 __all__ = (
     "OpponentGame",
     "OpponentOutlook",
+    "OpponentSourcePreparer",
     "decode_outlook",
     "load_opponent_outlook",
     "outlook_cache_key",
     "outlook_payload",
+    "project_opponent_before_plan",
+    "project_opponent_outlook",
     "refresh_opponent_outlook",
 )

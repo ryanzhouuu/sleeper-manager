@@ -13,7 +13,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from sleeper_manager.cloudflare.decision_objective import planning_win_objective
-from sleeper_manager.cloudflare.opponent_outlook import refresh_opponent_outlook
+from sleeper_manager.cloudflare.opponent_outlook import (
+    OpponentSourcePreparer,
+    project_opponent_before_plan,
+    refresh_opponent_outlook,
+)
 from sleeper_manager.cloudflare.planning import CloudflarePlanningAssembly
 from sleeper_manager.cloudflare.planning_schedule import (
     _replace_future_pre_tipoff,
@@ -87,6 +91,7 @@ async def dispatch_due_work(
     fetch_game_summary: DirectGameSummarySource | None = None,
     read_tipoff_lineup: TipoffLineupReader | None = None,
     lock_reader: SleeperLockReader | None = None,
+    prepare_opponent: OpponentSourcePreparer | None = None,
 ) -> ScheduledRunSummary:
     """Dispatch claimed daily, pre-tipoff, postgame, and delivery-retry rows for this wake."""
     if scheduled_at.tzinfo is None or scheduled_at.utcoffset() is None:
@@ -155,6 +160,7 @@ async def dispatch_due_work(
                     fetch_game_summary=fetch_game_summary,
                     schedule_tipoff_reads=read_tipoff_lineup is not None,
                     lock_reader=lock_reader,
+                    prepare_opponent=prepare_opponent,
                 )
             )
         if postgame:
@@ -242,7 +248,25 @@ async def _run_planning(
     fetch_game_summary: DirectGameSummarySource | None = None,
     schedule_tipoff_reads: bool = False,
     lock_reader: SleeperLockReader | None = None,
+    prepare_opponent: OpponentSourcePreparer | None = None,
 ) -> tuple[WorkAttemptSummary, ...]:
+    if await project_opponent_before_plan(
+        repository,
+        claimed,
+        policy=policy,
+        prepare=prepare_opponent,
+        scheduled_at=scheduled_at,
+        now=clock(),
+    ):
+        return await _finish_planning(
+            repository,
+            claimed,
+            scheduled_at=clock(),
+            correlation_id=correlation_id,
+            outcome=ScheduledRunStatus.NO_ACTION,
+            detail="opponent_outlook_projected",
+            retry=True,
+        )
     trigger = (
         "pre_tipoff" if any(item.kind is DueWorkKind.PRE_TIPOFF for item in claimed) else "daily"
     )

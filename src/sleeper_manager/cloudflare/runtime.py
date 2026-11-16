@@ -18,8 +18,10 @@ from sleeper_manager.cloudflare.notifications import (
     CloudflareDiscordSender,
 )
 from sleeper_manager.cloudflare.planning import (
+    CloudflareOpponentSource,
     CloudflarePlanningAssembly,
     collect_cloudflare_planning_inputs,
+    prepare_cloudflare_opponent_source,
 )
 from sleeper_manager.cloudflare.planning_queue import PlanningWake
 from sleeper_manager.cloudflare.planning_watchdog import notify_delayed_daily_planning
@@ -113,6 +115,22 @@ async def run_scheduled(
                 hybrid_timeout_seconds=600 if planning_only else None,
             )
 
+    async def prepare_opponent(
+        *,
+        repository: AsyncRuntimeStateRepository,
+        policy: RuntimePolicy,
+        scheduled_at: datetime,
+    ) -> CloudflareOpponentSource:
+        return await prepare_cloudflare_opponent_source(
+            env,
+            fetcher,
+            repository=repository,
+            policy=policy,
+            scheduled_at=scheduled_at,
+            clock=tick,
+            hybrid_timeout_seconds=600 if planning_only else None,
+        )
+
     notifications = NotificationLoop(
         repository,
         dispatcher,
@@ -158,6 +176,7 @@ async def run_scheduled(
             ),
             read_tipoff_lineup=lambda: read_tipoff_lineup(env, fetcher, tick),
             lock_reader=CloudflareSleeperClient(fetcher),
+            prepare_opponent=prepare_opponent,
             plan_policy=LIVE_PLAN_POLICY,
             clock=tick,
         )
