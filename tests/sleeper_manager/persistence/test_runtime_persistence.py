@@ -186,3 +186,50 @@ def test_resync_keeps_a_retry_time_unless_the_deadline_moves(tmp_path) -> None: 
     kept, moved = sorted(asyncio.run(exercise()), key=lambda work: work.dedupe_key)
     assert kept.due_at == NOW + timedelta(minutes=15)
     assert moved.due_at == NOW - timedelta(hours=1)
+
+
+def test_work_that_dies_twice_in_a_row_is_canceled_for_good(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    lease = DEFAULT_SCHEDULED_WORK_LEASE
+
+    async def exercise() -> tuple[ScheduledWorkRecord, ...]:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        await repository.upsert_scheduled_work(_work())
+        await repository.claim_due_work(NOW, correlation_id="run-1")
+        (retried,) = await repository.claim_due_work(NOW + lease, correlation_id="run-2")
+        assert retried.failure_category == "lease_expired"
+        assert await repository.cancel_expired_scheduled_work(NOW + 2 * lease) == 1
+        assert await repository.claim_due_work(NOW + 2 * lease, correlation_id="run-3") == ()
+        await repository.upsert_scheduled_work(_work())
+        assert await repository.claim_due_work(NOW + 2 * lease, correlation_id="run-4") == ()
+        return await repository.list_scheduled_work()
+
+    (work,) = asyncio.run(exercise())
+    assert work.status is ScheduledWorkStatus.CANCELED
+    assert work.failure_category == "repeated_lease_expiry"
+    assert work.attempt_count == 2
+
+
+def test_a_finished_attempt_clears_an_earlier_lease_expiry(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    lease = DEFAULT_SCHEDULED_WORK_LEASE
+
+    async def exercise() -> tuple[ScheduledWorkRecord, ...]:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        await repository.upsert_scheduled_work(_work())
+        await repository.claim_due_work(NOW, correlation_id="run-1")
+        await repository.claim_due_work(NOW + lease, correlation_id="run-2")
+        await repository.finish_scheduled_work(
+            "work-1",
+            status=ScheduledWorkStatus.RETRY,
+            finished_at=NOW + lease,
+            correlation_id="run-2",
+            retry_at=NOW + lease,
+        )
+        await repository.claim_due_work(NOW + lease, correlation_id="run-3")
+        assert await repository.cancel_expired_scheduled_work(NOW + 2 * lease) == 0
+        return await repository.claim_due_work(NOW + 2 * lease, correlation_id="run-4")
+
+    (reclaimed,) = asyncio.run(exercise())
+    assert reclaimed.attempt_count == 4
+    assert reclaimed.failure_category == "lease_expired"

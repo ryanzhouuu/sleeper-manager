@@ -17,7 +17,9 @@ from tests.sleeper_manager.persistence.test_d1 import FakeD1
 from tests.sleeper_manager.workflows.test_notification_loop import RecordingSender
 
 
-def test_watchdog_alert_precedes_repeated_termination(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_watchdog_alerts_before_a_second_termination_stops_the_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class Terminated(BaseException):
         pass
 
@@ -46,14 +48,18 @@ def test_watchdog_alert_precedes_repeated_termination(monkeypatch: pytest.Monkey
             sleeper_manager_state=database,
         )
         for index in range(4):
-            with pytest.raises(Terminated):
-                await run_scheduled(
-                    env,
-                    None,
-                    scheduled_at=SEVEN_AM_CENTRAL + timedelta(minutes=15 * index),
-                    correlation_id=f"wake-{index}",
-                )
+            wake = run_scheduled(
+                env,
+                None,
+                scheduled_at=SEVEN_AM_CENTRAL + timedelta(minutes=15 * index),
+                correlation_id=f"wake-{index}",
+            )
+            if index < 2:
+                with pytest.raises(Terminated):
+                    await wake
+            else:
+                await wake
         assert len(sender.messages) == 1
-        assert len(calls) == 4
+        assert len(calls) == 2
 
     asyncio.run(exercise())

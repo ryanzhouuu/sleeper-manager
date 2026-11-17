@@ -613,18 +613,23 @@ ON CONFLICT(dedupe_key) DO UPDATE SET
     deadline = excluded.deadline,
     updated_at = excluded.updated_at
 WHERE scheduled_work.status NOT IN ('completed', 'running')
+    AND scheduled_work.failure_category IS NOT 'repeated_lease_expiry'
 """
 
 CLAIM_DUE_WORK_SQL = """
 UPDATE scheduled_work
 SET status = 'running', lease_expires_at = ?, attempt_count = attempt_count + 1,
-    correlation_id = ?, failure_category = NULL,
+    correlation_id = ?,
+    failure_category = CASE WHEN status = 'running' THEN 'lease_expired' END,
     terminal_summary_json = NULL, updated_at = ?
 WHERE work_id IN (
     SELECT work_id FROM scheduled_work
     WHERE due_at <= ? AND (
         status IN ('pending', 'retry')
-        OR (status = 'running' AND lease_expires_at <= ?)
+        OR (
+            status = 'running' AND lease_expires_at <= ?
+            AND failure_category IS NOT 'lease_expired'
+        )
     )
     ORDER BY due_at, work_id
     LIMIT ?
@@ -655,10 +660,18 @@ ORDER BY due_at, work_id
 CANCEL_EXPIRED_SCHEDULED_WORK_SQL = """
 UPDATE scheduled_work
 SET status = 'canceled', lease_expires_at = NULL,
-    failure_category = 'deadline_elapsed', updated_at = ?
-WHERE deadline IS NOT NULL AND deadline <= ? AND (
-    status IN ('pending', 'retry')
-    OR (status = 'running' AND lease_expires_at <= ?)
+    failure_category = CASE
+        WHEN deadline IS NOT NULL AND deadline <= ?2 THEN 'deadline_elapsed'
+        ELSE 'repeated_lease_expiry'
+    END,
+    updated_at = ?1
+WHERE (
+    deadline IS NOT NULL AND deadline <= ?2 AND (
+        status IN ('pending', 'retry')
+        OR (status = 'running' AND lease_expires_at <= ?3)
+    )
+) OR (
+    status = 'running' AND lease_expires_at <= ?3 AND failure_category = 'lease_expired'
 )
 """
 
