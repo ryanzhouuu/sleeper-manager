@@ -7,7 +7,7 @@ from datetime import timedelta
 from functools import lru_cache, partial
 
 from sleeper_manager.decisions._lock_flexibility import future_player_sets
-from sleeper_manager.decisions._weekly_plan_completion import complete_assignment
+from sleeper_manager.decisions._weekly_plan_completion import PreparedCompletion
 from sleeper_manager.decisions._weekly_plan_continuations import PreparedContinuationTopology
 from sleeper_manager.decisions._weekly_plan_inputs import (
     fixed_assignments,
@@ -15,8 +15,8 @@ from sleeper_manager.decisions._weekly_plan_inputs import (
     scenario_input,
 )
 from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanDecision, WeeklyPlanError
-from sleeper_manager.decisions._weekly_plan_moves import plan_moves
-from sleeper_manager.decisions.lineup import AssignmentResult, SlotAssignment
+from sleeper_manager.decisions._weekly_plan_moves import PreparedMoves
+from sleeper_manager.decisions.lineup import SlotAssignment
 from sleeper_manager.decisions.simulation import generate_projection_scenarios, stable_scenario_seed
 from sleeper_manager.decisions.win_probability import WinObjective
 from sleeper_manager.domain.eligibility import eligible_for_slot
@@ -137,38 +137,38 @@ def executable_lock_placements(
         )
         for game in games
     )
+    completion = PreparedCompletion(state)
+    planner = PreparedMoves(state)
+    deadline = state.decision_time + timedelta(days=7)
+    fixed_rows = tuple(
+        (row.slot_index, row.slot_position, row.player_id) for row in state.fixed_slots
+    )
     results: list[CompletedPlacement] = []
-    views: dict[tuple[PlannedAssignment, ...], tuple[PlannedAssignment, ...]] = {}
-    plans: dict[tuple[PlannedAssignment, ...], tuple[LineupMove, ...] | None] = {}
+    plans: dict[
+        tuple[tuple[int, str, str | None], ...],
+        tuple[tuple[PlannedAssignment, ...], tuple[LineupMove, ...] | None],
+    ] = {}
     for locks in _compatible_locks(choices):
         try:
-            target = complete_assignment(state, (), AssignmentResult(0, locks))
+            target = completion.complete((), locks)
         except WeeklyPlanError:
             continue
-        built = tuple(
+        rows = tuple(
             sorted(
                 (
-                    *(
-                        PlannedAssignment(row.slot_index, row.slot_position, row.player_id)
-                        for row in target
-                    ),
-                    *(
-                        PlannedAssignment(row.slot_index, row.slot_position, row.player_id)
-                        for row in state.fixed_slots
-                    ),
+                    *((row.slot_index, row.slot_position, row.player_id) for row in target),
+                    *fixed_rows,
                 ),
-                key=lambda row: row.slot_index,
+                key=lambda row: row[0],
             )
         )
-        view = views.setdefault(built, built)
-        if view not in plans:
+        if rows not in plans:
+            view = tuple(PlannedAssignment(*row) for row in rows)
             try:
-                plans[view] = plan_moves(
-                    state, view, state.decision_time + timedelta(days=7), timedelta(0)
-                )
+                plans[rows] = view, planner.plan(view, deadline, timedelta(0))
             except WeeklyPlanError:
-                plans[view] = None
-        moves = plans[view]
+                plans[rows] = view, None
+        view, moves = plans[rows]
         if moves is not None:
             results.append(CompletedPlacement(locks, view, moves))
     if not results:

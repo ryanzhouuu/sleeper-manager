@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from sleeper_manager.decisions._weekly_plan_inputs import protected_performances
 from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanError
-from sleeper_manager.decisions._weekly_plan_moves import plan_moves
+from sleeper_manager.decisions._weekly_plan_moves import PreparedMoves
 from sleeper_manager.decisions.lineup import (
     AssignmentCandidate,
     AssignmentResult,
@@ -27,12 +27,13 @@ def executable_completions(
     assignments: tuple[AssignmentResult, ...],
 ) -> dict[AssignmentResult, tuple[SlotAssignment, ...]]:
     """Exclude options whose completed targets cannot preserve active eligibility."""
+    completion = PreparedCompletion(state)
+    moves = PreparedMoves(state)
     completed = {}
     for assignment in assignments:
         try:
-            target = complete_assignment(state, batch, assignment)
-            plan_moves(
-                state,
+            target = completion.complete(batch, assignment.assignments)
+            moves.plan(
                 tuple(
                     PlannedAssignment(item.slot_index, item.slot_position, item.player_id)
                     for item in target
@@ -60,33 +61,49 @@ def complete_assignment(
     Fixed slots remain the caller's responsibility. Raises WeeklyPlanError if
     completion would omit a protected active starter.
     """
-    slots = tuple(
-        sorted(
-            (slot for slot in state.starter_slots if slot.index in state.open_slot_indices),
-            key=lambda slot: slot.index,
+    return PreparedCompletion(state).complete(batch, assignment.assignments)
+
+
+class PreparedCompletion:
+    """Complete many placements against one state, deriving its open slots and protections once."""
+
+    def __init__(self, state: TeamWeekState) -> None:
+        open_indices = frozenset(state.open_slot_indices)
+        self._slots = tuple(
+            sorted(
+                (slot for slot in state.starter_slots if slot.index in open_indices),
+                key=lambda slot: slot.index,
+            )
         )
-    )
-    placed = {item.slot_index: item for item in assignment.assignments if item.player_id}
-    placed_players = {item.player_id for item in placed.values()}
-    batch_players = {item.sleeper_player_id for item in batch}
-    retained = tuple(
-        starter
-        for starter in state.observed_starters
-        if starter.slot_index in state.open_slot_indices
-        and starter.player_id not in placed_players | batch_players
-    )
-    remaining = tuple(slot for slot in slots if slot.index not in placed)
-    filled = match_retained_starters(retained, remaining)
-    completed = tuple(sorted((*placed.values(), *filled), key=lambda item: item.slot_index))
-    active_players = {item.sleeper_player_id for item in protected_performances(state)}
-    protected = {
-        starter.player_id
-        for starter in state.observed_starters
-        if starter.slot_index in state.open_slot_indices and starter.player_id in active_players
-    }
-    if not protected <= {item.player_id for item in completed}:
-        raise WeeklyPlanError("Lineup completion would omit an active starter")
-    return completed
+        self._open_starters = tuple(
+            starter for starter in state.observed_starters if starter.slot_index in open_indices
+        )
+        active_players = {item.sleeper_player_id for item in protected_performances(state)}
+        self._protected = frozenset(
+            starter.player_id
+            for starter in self._open_starters
+            if starter.player_id in active_players
+        )
+
+    def complete(
+        self,
+        batch: tuple[GameOpportunity, ...],
+        placements: tuple[SlotAssignment, ...],
+    ) -> tuple[SlotAssignment, ...]:
+        """Complete one placement set, as ``complete_assignment`` documents."""
+        placed = {item.slot_index: item for item in placements if item.player_id}
+        excluded = {item.player_id for item in placed.values()} | {
+            item.sleeper_player_id for item in batch
+        }
+        retained = tuple(
+            starter for starter in self._open_starters if starter.player_id not in excluded
+        )
+        remaining = tuple(slot for slot in self._slots if slot.index not in placed)
+        filled = match_retained_starters(retained, remaining)
+        completed = tuple(sorted((*placed.values(), *filled), key=lambda item: item.slot_index))
+        if not self._protected <= {item.player_id for item in completed}:
+            raise WeeklyPlanError("Lineup completion would omit an active starter")
+        return completed
 
 
 # Lock enumeration repeats the same matching often; ~1.7 KB per entry bounds memory.
