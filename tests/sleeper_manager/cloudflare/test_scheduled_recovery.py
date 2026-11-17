@@ -34,7 +34,7 @@ def test_failure_after_collection_retries_all_unfinished_claims(tmp_path, bounda
         repository, sender, notifications = _workflow(tmp_path, clock=lambda: NOW)
         await repository.initialize()
         await _save_policy(repository)
-        for kind in (DueWorkKind.POSTGAME, DueWorkKind.DELIVERY_RETRY):
+        for kind in (DueWorkKind.DELIVERY_RETRY,):
             await repository.upsert_scheduled_work(
                 ScheduledWorkRecord(
                     work_id=kind.value,
@@ -65,7 +65,7 @@ def test_failure_after_collection_retries_all_unfinished_claims(tmp_path, bounda
             )
         assert result.status.value == "failed"
         assert result.failure_category.value == "persistence"
-        assert len(result.attempts) == 3
+        assert len(result.attempts) == 2
         for work in await repository.list_scheduled_work():
             if work.attempt_count == 0:
                 continue

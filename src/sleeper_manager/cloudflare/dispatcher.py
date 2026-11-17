@@ -129,10 +129,25 @@ async def dispatch_due_work(
     tipoff_reads = tuple(item for item in claimed if item.kind is DueWorkKind.TIPOFF_EVIDENCE)
     postgame = tuple(item for item in claimed if item.kind is DueWorkKind.POSTGAME)
     retries = tuple(item for item in claimed if item.kind is DueWorkKind.DELIVERY_RETRY)
+    # Planning and a postgame pass can each use most of the 300 s CPU cap on their own.
+    deferred, postgame = (postgame, ()) if planning else ((), postgame)
     attempts: list[WorkAttemptSummary] = []
     async with recover_claimed_work(
         repository, claimed, attempts, correlation_id=correlation_id, clock=tick
     ):
+        for work in deferred:
+            attempts.append(
+                await _finish_one(
+                    repository,
+                    work,
+                    scheduled_at=tick(),
+                    correlation_id=correlation_id,
+                    outcome=ScheduledRunStatus.NO_ACTION,
+                    status=ScheduledWorkStatus.RETRY,
+                    retry_at=tick(),
+                    detail="deferred_behind_planning",
+                )
+            )
         if tipoff_reads:
             attempts.extend(
                 await dispatch_tipoff_reads(
