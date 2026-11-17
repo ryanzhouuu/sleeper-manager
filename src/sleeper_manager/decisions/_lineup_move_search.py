@@ -65,18 +65,20 @@ class LineupMoveSearch:
         raise WeeklyPlanError("No legal lineup sequence preserves roster constraints")
 
     @cached_property
-    def _roster_order(self) -> tuple[str, ...]:
-        return tuple(sorted(self.roster))
+    def _eligible_by_offset(self) -> tuple[tuple[str, ...], ...]:
+        """List each slot's eligible roster players in sorted order, as neighbor ties require."""
+        roster_order = sorted(self.roster)
+        return tuple(
+            tuple(player for player in roster_order if index in self.eligible_slots[player])
+            for index in self.slot_indices
+        )
 
     def _neighbors(self, current: Lineup) -> Iterator[tuple[Lineup, RawMove]]:
         """Yield only exchanges with two legal destinations and moves into vacancies."""
         locations = {player: offset for offset, player in enumerate(current) if player is not None}
         for target, occupant in enumerate(current):
-            for player in self._roster_order:
-                if (
-                    player == occupant
-                    or self.slot_indices[target] not in self.eligible_slots[player]
-                ):
+            for player in self._eligible_by_offset[target]:
+                if player == occupant:
                     continue
                 source = locations.get(player)
                 if occupant is not None:
