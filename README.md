@@ -133,7 +133,8 @@ notification callback setup.
 Stable completed scores remain available for joint comparison with later games.
 Observed bench transitions permanently forfeit that performance; returning the player
 to a starting slot does not restore it. An extra attempt is preferred at equal
-modeled value only when an executable recovery preserves the baseline choices.
+modeled value only when its projection can score above zero and an executable
+recovery preserves the baseline choices, so a confirmed absence never adds one.
 Recovery obligations persist across runs, including after a recovery recommendation
 is ignored. A named recovery may explicitly forfeit its own active attempt; it
 cannot discard another active starter or relocate an accepted lock.

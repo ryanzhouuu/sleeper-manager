@@ -3,6 +3,8 @@
 from dataclasses import replace
 from datetime import timedelta
 
+from sleeper_manager.decisions._weekly_plan_recovery import prove_recovery
+from sleeper_manager.decisions.lineup import SlotAssignment
 from sleeper_manager.decisions.team_recommendation import build_team_recommendation
 from sleeper_manager.decisions.weekly_plan import WeeklyPlanPolicyConfig
 from sleeper_manager.domain.lock_in import LockInDecisionKind
@@ -13,7 +15,6 @@ from sleeper_manager.domain.planning import (
     PlanStatus,
     StarterSlot,
 )
-from sleeper_manager.domain.projection import ProjectionDistribution
 from tests.sleeper_manager.decisions.test_joint_completed_scores import _completed
 from tests.sleeper_manager.decisions.test_recoverable_attempts import POLICY, _trial
 from tests.sleeper_manager.decisions.weekly_plan_support import NOW, _opportunity, _state
@@ -128,20 +129,17 @@ def test_negative_final_trial_can_be_discarded_before_week_end() -> None:
     state = _trial()
     state = replace(
         state,
-        opportunities=(
-            replace(
-                state.opportunities[0],
-                projection=replace(
-                    state.opportunities[0].projection,
-                    distribution=ProjectionDistribution.from_weighted_observations(((-5, 1),)),
-                ),
-            ),
-        ),
+        opportunities=(state.opportunities[0],),
         week_ends_at=NOW + timedelta(days=1),
         roster_eligibility=(("early", ("PG",)), ("later", ("PG",))),
     )
-    first = build_team_recommendation(state, policy=POLICY)
-    assert first.recovery_obligations
+    proof = prove_recovery(
+        state,
+        (SlotAssignment(0, "UTIL", None, "later", None, 0.0),),
+        (SlotAssignment(0, "UTIL", None, "early", "tonight", 0.0),),
+        state.opportunities,
+    )
+    assert proof is not None
     at = state.week_ends_at - timedelta(minutes=5)
     final = replace(
         state.opportunities[0],
@@ -154,7 +152,7 @@ def test_negative_final_trial_can_be_discarded_before_week_end() -> None:
         decision_time=at,
         observed_starters=(ObservedStarter(0, "early", ("PG",)),),
         opportunities=(final,),
-        recovery_obligations=first.recovery_obligations,
+        recovery_obligations=(proof,),
     )
     result = build_team_recommendation(current, policy=POLICY)
     assert result.fixed_slots == ()

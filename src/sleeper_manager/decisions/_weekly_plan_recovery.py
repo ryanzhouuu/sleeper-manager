@@ -37,8 +37,13 @@ def prove_recovery(
         for game in batch
         if game.sleeper_player_id in candidate_players
     }
+    scoreless = {
+        (game.sleeper_player_id, game.game_id)
+        for game in batch
+        if game.projection is not None and game.projection.distribution.upper_bound <= 0
+    }
     added = tuple(sorted(candidate_games - base_games))
-    if not added or not base_games < candidate_games:
+    if not added or not base_games < candidate_games or scoreless.intersection(added):
         return None
     added_players = {player for player, _ in added}
     displaced = base_players - candidate_players - {None}

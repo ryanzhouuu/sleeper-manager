@@ -17,7 +17,13 @@ from sleeper_manager.domain.planning import (
     PlanningReasonCode,
     StarterSlot,
 )
-from tests.sleeper_manager.decisions.weekly_plan_support import NOW, _opportunity, _planned, _state
+from tests.sleeper_manager.decisions.weekly_plan_support import (
+    NOW,
+    _opportunity,
+    _planned,
+    _projection,
+    _state,
+)
 
 POLICY = WeeklyPlanPolicyConfig(scenario_count=32, postgame_scenario_count=8)
 
@@ -59,6 +65,19 @@ def test_zero_modeled_gain_still_prefers_a_verified_recoverable_attempt() -> Non
     assert proof.added_player_games == (("early", "tonight"),)
     assert proof.deadline == state.opportunities[1].scheduled_start - timedelta(minutes=10)
     assert proof.recovery_moves[0].player_id == "later"
+
+
+def test_a_confirmed_absence_is_not_an_extra_attempt() -> None:
+    state = _trial()
+    absent = replace(
+        state.opportunities[0],
+        projection=_projection("early", "tonight", ((0, 1),)),
+    )
+    plan = build_weekly_plan(
+        replace(state, opportunities=(absent, state.opportunities[1])), policy=POLICY
+    )
+    assert plan.desired_assignments[0].player_id == "later"
+    assert plan.recovery_obligations == ()
 
 
 def test_unknown_capacity_can_recover_through_an_atomic_swap() -> None:
