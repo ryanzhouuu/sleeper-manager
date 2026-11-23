@@ -5,6 +5,7 @@ from datetime import tzinfo
 
 from sleeper_manager.domain.lock_in import LockInDecisionKind
 from sleeper_manager.domain.planning import PlanStatus, WeeklyPlan
+from sleeper_manager.domain.planning_actions import PlannedScoreAction
 
 
 def score_action_phrases(
@@ -19,18 +20,31 @@ def score_action_phrases(
         player = (names or {}).get(action.player_id, action.player_id)
         if action.kind is LockInDecisionKind.LOCK:
             assert action.slot_index is not None
-            phrases.append(
-                f"Lock {player}'s {action.score:.2f} pts in {labels[action.slot_index]} in Sleeper."
+            phrase = (
+                f"Lock {player}'s {action.score:.2f} pts in {labels[action.slot_index]} in Sleeper"
             )
         else:
-            phrases.append(f"Pass on {player}'s {action.score:.2f} pts.")
+            phrase = f"Pass on {player}'s {action.score:.2f} pts"
+        phrases.append(f"{phrase}{_margin(action)}.")
     return phrases
+
+
+def _margin(action: PlannedScoreAction) -> str:
+    """Show how close the call is; the shares fall short of 100% by the tied simulations."""
+    if action.confidence is None or action.alternative_confidence is None:
+        return ""
+    other = "passing" if action.kind is LockInDecisionKind.LOCK else "locking"
+    return (
+        f" (wins {action.confidence:.0%} of simulations; "
+        f"{other} wins {action.alternative_confidence:.0%})"
+    )
 
 
 def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list[str]:
     """Lay out each close call with the comparisons that kept it from being advised.
 
-    Each percentage is the share of simulations in which the lock plan finishes ahead.
+    Lock percentages are the share of simulations in which the lock plan finishes ahead; the
+    passing share is how often the advised plan beats it.
     """
     labels = slot_labels(plan)
     phrases = []
@@ -68,14 +82,9 @@ def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list
                 f" and the best plan without {player} ({row.best_pass_expected_score:.1f} pts) "
                 f"in {row.lock_vs_best_pass_confidence:.0%}"
             )
-        phrases.append(f"Up to you on {final}. {lock}. {comparisons}{_threshold(plan)}.")
+        comparisons += f"; passing wins {row.pass_confidence:.0%}"
+        phrases.append(f"Up to you on {final}. {lock}. {comparisons}.")
     return phrases
-
-
-def _threshold(plan: WeeklyPlan) -> str:
-    summary = plan.distribution_summary
-    minimum = None if summary is None else summary.minimum_lock_in_confidence
-    return "" if minimum is None else f"; advice needs {minimum:.0%}"
 
 
 def _joined(items: list[str]) -> str:

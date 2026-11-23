@@ -156,6 +156,7 @@ def action(kind: str, player_id: str = "p1", score: float = 41.5) -> dict[str, o
         "slot_position": "PG" if kind == "lock" else None,
         "alternative_expected_score": 30.2,
         "confidence": 0.81,
+        "alternative_confidence": 0.16,
     }
 
 
@@ -196,6 +197,7 @@ def test_lock_action_attaches_to_its_player_row() -> None:
     assert decision["game_id"] == "g1"
     assert decision["alternative_expected"] == 30.2
     assert decision["confidence"] == 0.81
+    assert decision["alternative_confidence"] == 0.16
     assert decision["deadline"] == DEADLINE.isoformat()
     assert (decision["team_before"], decision["team_after"]) == (300.0, 312.5)
     assert rows[1]["decision"] is None

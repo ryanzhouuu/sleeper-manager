@@ -264,9 +264,9 @@ def test_undecided_finals_show_each_comparison_a_lock_must_clear() -> None:
     assert sections[2] == (
         "• Up to you on Bob's 56.70 pts. Lock in G with Ann and Ben: 402.1 pts projected. "
         "It beats passing (389.6 pts) in 73% of simulations and the best plan without Bob "
-        "(398.0 pts) in 55%; advice needs 70%.\n"
+        "(398.0 pts) in 55%; passing wins 27%.\n"
         "• Up to you on Alice's 62.20 pts. Lock in UTIL: 428.4 pts projected, 59% to win. "
-        "It beats passing (430.0 pts, 61% to win) in 34% of simulations; advice needs 70%."
+        "It beats passing (430.0 pts, 61% to win) in 34% of simulations; passing wins 66%."
     )
 
 

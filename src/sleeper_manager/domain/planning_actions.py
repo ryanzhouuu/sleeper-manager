@@ -17,7 +17,12 @@ from sleeper_manager.domain.planning_evidence import PlannedAssignment
 
 @dataclass(frozen=True, slots=True)
 class PlannedScoreAction:
-    """A proposed Lock/Pass never becomes accepted state until manager confirmation."""
+    """A proposed Lock/Pass never becomes accepted state until manager confirmation.
+
+    ``confidence`` is the share of simulations in which this choice finishes ahead of the best
+    plan that makes the opposite call, and ``alternative_confidence`` the share in which that plan
+    finishes ahead; ties count for neither.
+    """
 
     player_id: str
     game_id: str
@@ -29,6 +34,7 @@ class PlannedScoreAction:
     placement_values: tuple[tuple[int, float], ...] = ()
     alternative_expected_score: float | None = None
     confidence: float | None = None
+    alternative_confidence: float | None = None
 
     def __post_init__(self) -> None:
         _require_text(self.player_id, "Score action player")

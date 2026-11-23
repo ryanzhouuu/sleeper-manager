@@ -125,6 +125,11 @@ def build_team_recommendation(
             if alternative is not None and selected is not None
             else 1.0
         )
+        alternative_confidence = (
+            _win_rate(alternative, selected, config.tie_tolerance)
+            if alternative is not None and selected is not None
+            else None
+        )
         if slot is None and (alternative is None or confidence < config.minimum_lock_in_confidence):
             undecided.append(
                 undecided_score(
@@ -135,11 +140,7 @@ def build_team_recommendation(
                     selected,
                     alternative,
                     pass_confidence=confidence,
-                    lock_confidence=(
-                        _win_rate(alternative, selected, config.tie_tolerance)
-                        if alternative is not None and selected is not None
-                        else 0.0
-                    ),
+                    lock_confidence=alternative_confidence or 0.0,
                     objective=config.win_objective,
                     alternatives=comparison.alternatives,
                     tie_tolerance=config.tie_tolerance,
@@ -165,6 +166,7 @@ def build_team_recommendation(
                 tuple(sorted(placement_values.items())),
                 alternative.expected_score if alternative else None,
                 confidence,
+                alternative_confidence,
             )
         )
     virtual_fixed = tuple(

@@ -159,4 +159,7 @@ def test_live_advice_takes_whichever_side_wins_most_simulations() -> None:
         "a": LockInDecisionKind.LOCK,
         "b": LockInDecisionKind.LOCK,
     }
-    assert all(0.5 <= (row.confidence or 0) < 0.7 for row in plan.score_actions)
+    for row in plan.score_actions:
+        assert row.confidence is not None and row.alternative_confidence is not None
+        assert 0.5 <= row.confidence < 0.7
+        assert row.confidence + row.alternative_confidence <= 1

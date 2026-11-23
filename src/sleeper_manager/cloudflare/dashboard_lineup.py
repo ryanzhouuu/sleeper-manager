@@ -250,6 +250,7 @@ def _score_decision(
         "score": score,
         "alternative_expected": _number(action.get("alternative_expected_score")),
         "confidence": _number(action.get("confidence")),
+        "alternative_confidence": _number(action.get("alternative_confidence")),
         "deadline": _text(action.get("deadline")),
     }
     if action["kind"] == "lock":
@@ -283,6 +284,7 @@ def _move_decision(move: Mapping[str, Any], desired: Mapping[str, str]) -> dict[
         "score": None,
         "alternative_expected": None,
         "confidence": None,
+        "alternative_confidence": None,
         "deadline": _text(move.get("deadline")),
     }
 

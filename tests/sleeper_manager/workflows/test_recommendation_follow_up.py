@@ -129,6 +129,42 @@ def test_passes_precede_moves_and_locks_follow_required_moves(pre_lock_move_coun
     assert trace["score_actions"][1]["placement_values"] == [[0, 100]]
 
 
+def test_each_lock_and_pass_shows_how_often_both_sides_win() -> None:
+    plan = _plan(
+        moves=(),
+        desired_assignments=_plan().observed_assignments,
+        score_actions=(
+            PlannedScoreAction(
+                "p2",
+                "old",
+                LockInDecisionKind.PASS,
+                10,
+                DEADLINE,
+                confidence=0.61,
+                alternative_confidence=0.35,
+            ),
+            PlannedScoreAction(
+                "p1",
+                "new",
+                LockInDecisionKind.LOCK,
+                25,
+                DEADLINE,
+                0,
+                "G",
+                confidence=0.58,
+                alternative_confidence=0.39,
+            ),
+        ),
+    )
+
+    actions = render_weekly_plan(plan, player_names=NAMES).message.split("\n\n")[1]
+
+    assert actions.splitlines() == [
+        "• Pass on Bob's 10.00 pts (wins 61% of simulations; locking wins 35%).",
+        "• Lock Alice's 25.00 pts in G in Sleeper (wins 58% of simulations; passing wins 39%).",
+    ]
+
+
 def test_score_only_advice_does_not_imply_a_pass_requires_a_sleeper_move() -> None:
     plan = _plan(
         moves=(),
