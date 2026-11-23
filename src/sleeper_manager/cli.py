@@ -212,7 +212,7 @@ async def _bootstrap(settings: Settings) -> int:
     print(f"Rostered players: {len(manager_roster.player_ids)}")
     print(f"Starting slots: {_format_slots(profile)}")
     print(f"Scoring: {_format_scoring(profile)}")
-    print(f"Manager policy: {policy.decision.preset} ({policy.version})")
+    print(f"Manager policy: {policy.version}")
     print(f"Configuration fingerprint: {profile.configuration_fingerprint}")
     print(f"Configuration changed: {result.configuration_changed}")
     return 0

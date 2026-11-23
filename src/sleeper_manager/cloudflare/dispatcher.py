@@ -367,7 +367,6 @@ async def _run_planning(
             local_timezone=assembly.local_timezone,
             policy=replace(
                 plan_policy or WeeklyPlanPolicyConfig(),
-                minimum_lock_in_confidence=policy.manager_intent.minimum_confidence,
                 win_objective=win_objective,
             ),
             clock=clock,

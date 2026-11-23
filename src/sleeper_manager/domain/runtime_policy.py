@@ -4,12 +4,10 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import time, timedelta
-from math import isfinite
 from types import MappingProxyType
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-PolicyPreset = Literal["conservative", "balanced", "aggressive"]
 DecisionObjective = Literal["points", "win_chance"]
 
 
@@ -21,8 +19,6 @@ class RuntimePolicyError(ValueError):
 class ManagerIntent:
     """Versioned manager-authored decision and notification preferences."""
 
-    preset: PolicyPreset
-    minimum_confidence: float
     quiet_hours_start: str
     quiet_hours_end: str
     urgent_actions_override_quiet_hours: bool
@@ -32,14 +28,6 @@ class ManagerIntent:
     def __post_init__(self) -> None:
         if self.objective not in ("points", "win_chance"):
             raise RuntimePolicyError("Manager intent objective must be points or win_chance")
-        if self.preset not in ("conservative", "balanced", "aggressive"):
-            raise RuntimePolicyError(
-                "Manager intent preset must be conservative, balanced, or aggressive"
-            )
-        if not isfinite(self.minimum_confidence) or not 0 <= self.minimum_confidence <= 1:
-            raise RuntimePolicyError(
-                "Manager intent minimum confidence must be between zero and one"
-            )
         object.__setattr__(
             self,
             "quiet_hours_start",
@@ -55,6 +43,7 @@ class ManagerIntent:
 
     @classmethod
     def from_json(cls, payload: Mapping[str, object]) -> ManagerIntent:
+        """Ignore the retired preset and confidence threshold so older policies still load."""
         allowed = {
             "preset",
             "minimum_confidence",
@@ -75,18 +64,10 @@ class ManagerIntent:
             raise RuntimePolicyError(
                 "protected_sleeper_ids is removed from version one; resync manager policy"
             )
-        preset = payload.get("preset", "balanced")
-        if not isinstance(preset, str):
-            raise RuntimePolicyError("preset must be a string")
         quiet_override = payload.get("urgent_actions_override_quiet_hours", True)
         if not isinstance(quiet_override, bool):
             raise RuntimePolicyError("urgent_actions_override_quiet_hours must be a boolean")
-        confidence = payload.get("minimum_confidence", 0.70)
-        if isinstance(confidence, bool) or not isinstance(confidence, int | float):
-            raise RuntimePolicyError("minimum_confidence must be a number")
         return cls(
-            preset=preset,  # type: ignore[arg-type]
-            minimum_confidence=float(confidence),
             quiet_hours_start=_required_string(payload, "quiet_hours_start", default="23:00"),
             quiet_hours_end=_required_string(payload, "quiet_hours_end", default="07:00"),
             urgent_actions_override_quiet_hours=quiet_override,
@@ -96,8 +77,6 @@ class ManagerIntent:
 
     def to_json(self) -> dict[str, object]:
         return {
-            "preset": self.preset,
-            "minimum_confidence": self.minimum_confidence,
             "quiet_hours_start": self.quiet_hours_start,
             "quiet_hours_end": self.quiet_hours_end,
             "urgent_actions_override_quiet_hours": self.urgent_actions_override_quiet_hours,
@@ -298,7 +277,6 @@ def _positive_number(payload: Mapping[str, object], key: str) -> float:
 __all__ = (
     "ManagerIntent",
     "DecisionObjective",
-    "PolicyPreset",
     "RuntimePolicy",
     "RuntimePolicyError",
     "default_runtime_policy",

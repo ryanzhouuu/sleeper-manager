@@ -5,21 +5,19 @@ import pytest
 from sleeper_manager.config import ManagerPolicy, load_manager_policy
 
 
-def test_default_policy_is_balanced() -> None:
+def test_missing_policy_file_uses_defaults() -> None:
     policy = load_manager_policy(Path("does-not-exist.toml"))
 
-    assert policy.decision.preset == "balanced"
-    assert policy.decision.minimum_confidence == 0.70
+    assert policy == ManagerPolicy()
     assert policy.version
 
 
-def test_policy_preset_is_overridden_by_toml(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_policy_defaults_are_overridden_by_toml(tmp_path) -> None:  # type: ignore[no-untyped-def]
     path = tmp_path / "policy.toml"
     path.write_text(
         """
 [decision]
-preset = "conservative"
-minimum_confidence = 0.85
+objective = "win_chance"
 
 [notifications]
 quiet_hours_start = "22:00"
@@ -34,8 +32,7 @@ mapping_overrides = { "player-1" = "provider-1" }
 
     policy = load_manager_policy(path)
 
-    assert policy.decision.preset == "conservative"
-    assert policy.decision.minimum_confidence == 0.85
+    assert policy.decision.objective == "win_chance"
     assert policy.notifications.quiet_hours_start == "22:00"
     assert policy.notifications.quiet_hours_end == "06:30"
     assert policy.notifications.urgent_actions_override_quiet_hours is False
@@ -69,19 +66,27 @@ injury_alerts = false
 [players]
 protected_sleeper_ids = ["player-1"]
 """,
+        """
+[decision]
+preset = "balanced"
+""",
+        """
+[decision]
+minimum_confidence = 0.70
+""",
     ),
 )
 def test_removed_policy_keys_fail_closed(tmp_path, toml_text: str) -> None:  # type: ignore[no-untyped-def]
     path = tmp_path / "policy.toml"
     path.write_text(toml_text, encoding="utf-8")
 
-    with pytest.raises(ValueError, match="Removed from version one"):
+    with pytest.raises(ValueError, match="Removed from the manager policy"):
         load_manager_policy(path)
 
 
 def test_to_manager_intent_translates_surviving_fields() -> None:
     policy = ManagerPolicy(
-        decision={"preset": "aggressive", "minimum_confidence": 0.62},
+        decision={"objective": "win_chance"},
         notifications={
             "quiet_hours_start": "21:00",
             "quiet_hours_end": "05:00",
@@ -92,8 +97,7 @@ def test_to_manager_intent_translates_surviving_fields() -> None:
 
     intent = policy.to_manager_intent()
 
-    assert intent.preset == "aggressive"
-    assert intent.minimum_confidence == 0.62
+    assert intent.objective == "win_chance"
     assert intent.quiet_hours_start == "21:00"
     assert intent.quiet_hours_end == "05:00"
     assert intent.urgent_actions_override_quiet_hours is False

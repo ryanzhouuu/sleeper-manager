@@ -45,7 +45,6 @@ async def deliver_coordinated_postgame(
             policy.config.scenario_count if policy else LIVE_PLAN_POLICY.postgame_scenario_count
         ),
         seed=policy.config.seed if policy else 0,
-        minimum_lock_in_confidence=runtime_policy.manager_intent.minimum_confidence,
         win_objective=win_objective,
     )
     if not state.is_blocked and not state.recovery_obligations:

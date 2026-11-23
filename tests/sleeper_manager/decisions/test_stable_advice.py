@@ -7,6 +7,7 @@ from datetime import timedelta
 from sleeper_manager.decisions.team_recommendation import build_team_recommendation
 from sleeper_manager.decisions.weekly_plan import WeeklyPlanPolicyConfig
 from sleeper_manager.decisions.win_probability import Finish, WinObjective
+from sleeper_manager.domain.lock_in import LockInDecisionKind
 from sleeper_manager.domain.planning import (
     GameOpportunity,
     ObservedStarter,
@@ -14,6 +15,7 @@ from sleeper_manager.domain.planning import (
     TeamWeekState,
 )
 from sleeper_manager.workflows.plan_rendering import serialize_weekly_plan_trace
+from sleeper_manager.workflows.planning_policy import LIVE_PLAN_POLICY
 from tests.sleeper_manager.decisions.test_joint_completed_scores import _completed
 from tests.sleeper_manager.decisions.weekly_plan_support import NOW, _opportunity, _state
 
@@ -146,3 +148,15 @@ def test_an_undecided_final_reports_each_sides_win_chance_under_a_win_objective(
     (undecided,) = plan.undecided_scores
     assert undecided.pass_win_chance is not None and 0 < undecided.pass_win_chance < 1
     assert undecided.lock_win_chance is not None and 0 < undecided.lock_win_chance < 1
+
+
+def test_live_advice_takes_whichever_side_wins_most_simulations() -> None:
+    """Locks that win 58-63% of draws are advised, not left up to the manager."""
+    plan = build_team_recommendation(_two_close_finals(), policy=LIVE_PLAN_POLICY)
+
+    assert plan.undecided_scores == ()
+    assert {row.player_id: row.kind for row in plan.score_actions} == {
+        "a": LockInDecisionKind.LOCK,
+        "b": LockInDecisionKind.LOCK,
+    }
+    assert all(0.5 <= (row.confidence or 0) < 0.7 for row in plan.score_actions)

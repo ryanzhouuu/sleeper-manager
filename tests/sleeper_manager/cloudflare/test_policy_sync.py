@@ -100,14 +100,14 @@ def test_absent_projection_table_preserves_current_selection_and_preferences_upd
         await state.save_runtime_policy(
             RuntimePolicyRecord(selected.version, selected.to_json(), NOW)
         )
-        manager = ManagerPolicy(decision={"preset": "conservative", "minimum_confidence": 0.85})
+        manager = ManagerPolicy(decision={"objective": "win_chance"})
         await sync_runtime_policy(
             manager, state=state, store=store, scoring_policy=scoring, apply=True, now=NOW
         )
         record = await state.load_runtime_policy()
         loaded = RuntimePolicy.from_json(record.version, record.payload_json)
         assert loaded.active_projection_provider == "hybrid"
-        assert loaded.manager_intent.minimum_confidence == 0.85
+        assert loaded.manager_intent.objective == "win_chance"
 
     asyncio.run(exercise())
 

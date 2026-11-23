@@ -44,8 +44,6 @@ def test_runtime_policy_without_manager_intent_uses_defaults() -> None:
 
 def test_manager_intent_round_trips_through_runtime_policy_json() -> None:
     intent = ManagerIntent(
-        preset="conservative",
-        minimum_confidence=0.85,
         quiet_hours_start="22:30",
         quiet_hours_end="06:15",
         urgent_actions_override_quiet_hours=False,
@@ -92,19 +90,7 @@ def test_manager_intent_round_trips_through_runtime_policy_json() -> None:
             "availability_freshness_minutes":15,
             "team_data_freshness_hours":12,
             "projection_history_version":"history-2026",
-            "manager_intent":{"preset":"balanced","minimum_confidence":2}
-        }""",
-        """{
-            "manager_timezone":"America/Chicago",
-            "daily_plan_time":"07:00",
-            "move_lead_minutes":10,
-            "sleeper_freshness_minutes":15,
-            "availability_freshness_minutes":15,
-            "team_data_freshness_hours":12,
-            "projection_history_version":"history-2026",
             "manager_intent":{
-                "preset":"balanced",
-                "minimum_confidence":0.7,
                 "quiet_hours_start":"bad",
                 "quiet_hours_end":"07:00",
                 "urgent_actions_override_quiet_hours":true,
@@ -129,6 +115,19 @@ def test_manager_intent_accepts_empty_legacy_protected_ids() -> None:
     restored = RuntimePolicy.from_json("runtime-policy-v1", json.dumps(decoded))
 
     assert restored.manager_intent == ManagerPolicy().to_manager_intent()
+
+
+def test_manager_intent_ignores_the_retired_confidence_threshold() -> None:
+    """Policies synced before the fixed majority rule still load, and the next sync drops them."""
+
+    payload = default_runtime_policy(history_version="history-2026").to_json()
+    decoded = json.loads(payload)
+    decoded["manager_intent"].update(preset="conservative", minimum_confidence=0.85)
+
+    restored = RuntimePolicy.from_json("runtime-policy-v1", json.dumps(decoded))
+
+    assert restored.manager_intent == ManagerPolicy().to_manager_intent()
+    assert json.loads(restored.to_json()) == json.loads(payload)
 
 
 def test_manager_intent_rejects_nonempty_legacy_protected_ids() -> None:

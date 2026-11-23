@@ -42,7 +42,7 @@ class WeeklyPlanPolicyConfig:
     seed: int = 0
     tie_tolerance: float = 0.01
     postgame_scenario_count: int = 128
-    minimum_lock_in_confidence: float = 0.70
+    minimum_lock_in_confidence: float = 0.50
     win_objective: WinObjective | None = None
 
     def __post_init__(self) -> None:

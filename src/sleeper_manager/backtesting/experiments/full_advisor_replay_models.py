@@ -39,7 +39,7 @@ class FullAdvisorReplayRequest:
     projection_surface: HistoricalProjectionSurface
     weekly_policy_config: WeeklyPlanPolicyConfig = field(default_factory=WeeklyPlanPolicyConfig)
     lock_in_policy_config: LockInPolicyConfig = field(default_factory=LockInPolicyConfig)
-    minimum_confidence: float = 0.70
+    minimum_confidence: float = 0.50
     planning_lead_time: timedelta = timedelta(minutes=10)
     policy_name: str = "current_projection_current_policy"
     forecast_archive: ForecastArchiveRepository | None = None

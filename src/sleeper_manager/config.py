@@ -9,28 +9,24 @@ import json
 import tomllib
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from sleeper_manager.domain.runtime_policy import ManagerIntent
 
-PolicyPreset = Literal["conservative", "balanced", "aggressive"]
-
-_REMOVED_DECISION_KEYS = frozenset({"use_matchup_context", "protect_elite_upside"})
+_REMOVED_DECISION_KEYS = frozenset(
+    {"use_matchup_context", "protect_elite_upside", "preset", "minimum_confidence"}
+)
 _REMOVED_NOTIFICATION_KEYS = frozenset({"daily_summary", "injury_alerts"})
 _REMOVED_PLAYER_KEYS = frozenset({"protected_sleeper_ids"})
-_REMOVED_FROM_VERSION_ONE = (
-    _REMOVED_DECISION_KEYS | _REMOVED_NOTIFICATION_KEYS | _REMOVED_PLAYER_KEYS
-)
+_REMOVED_POLICY_KEYS = _REMOVED_DECISION_KEYS | _REMOVED_NOTIFICATION_KEYS | _REMOVED_PLAYER_KEYS
 
 
 class DecisionPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    preset: PolicyPreset = "balanced"
-    minimum_confidence: float = Field(default=0.70, ge=0, le=1)
     objective: Literal["points", "win_chance"] | None = None
 
 
@@ -83,8 +79,6 @@ class ManagerPolicy(BaseModel):
         """Translate local manager intent into the runtime policy envelope."""
 
         return ManagerIntent(
-            preset=self.decision.preset,
-            minimum_confidence=self.decision.minimum_confidence,
             objective=self.decision.objective or "points",
             quiet_hours_start=self.notifications.quiet_hours_start,
             quiet_hours_end=self.notifications.quiet_hours_end,
@@ -95,18 +89,11 @@ class ManagerPolicy(BaseModel):
         )
 
 
-_PRESET_VALUES: dict[PolicyPreset, dict[str, Any]] = {
-    "conservative": {"minimum_confidence": 0.80},
-    "balanced": {"minimum_confidence": 0.70},
-    "aggressive": {"minimum_confidence": 0.60},
-}
-
-
 def load_manager_policy(path: Path) -> ManagerPolicy:
-    """Load policy TOML, applying preset defaults then file overrides.
+    """Load policy TOML over defaults.
 
-    Missing files return defaults. Unknown presets raise ValueError. Extra keys
-    inside known tables are rejected. Removed version-one keys fail closed.
+    Missing files return defaults. Extra keys inside known tables are rejected.
+    Removed keys fail closed.
     """
     if not path.exists():
         return ManagerPolicy()
@@ -127,17 +114,8 @@ def load_manager_policy(path: Path) -> ManagerPolicy:
         raise ValueError("The [players] policy section must be a TOML table")
     _reject_removed_policy_keys(player_values, section="players")
 
-    preset = decision_values.get("preset", "balanced")
-    if preset not in _PRESET_VALUES:
-        raise ValueError(f"Unknown manager policy preset: {preset!r}")
-
-    resolved_decision = {
-        "preset": preset,
-        **_PRESET_VALUES[preset],
-        **decision_values,
-    }
     resolved = {
-        "decision": resolved_decision,
+        "decision": decision_values,
         "notifications": notification_values,
         "players": player_values,
     }
@@ -149,11 +127,11 @@ def load_manager_policy(path: Path) -> ManagerPolicy:
 
 
 def _reject_removed_policy_keys(values: dict[str, object], *, section: str) -> None:
-    removed = sorted(key for key in values if key in _REMOVED_FROM_VERSION_ONE)
+    removed = sorted(key for key in values if key in _REMOVED_POLICY_KEYS)
     if removed:
         joined = ", ".join(removed)
         raise ValueError(
-            f"Removed from version one in [{section}]: {joined}. "
+            f"Removed from the manager policy in [{section}]: {joined}. "
             "Delete these keys from the manager policy file."
         )
 

@@ -110,8 +110,7 @@ def test_runtime_policy_for_history_translates_manager_intent(tmp_path) -> None:
     policy_path.write_text(
         """
 [decision]
-preset = "conservative"
-minimum_confidence = 0.85
+objective = "win_chance"
 
 [notifications]
 quiet_hours_start = "22:00"
@@ -130,8 +129,7 @@ mapping_overrides = { "sleeper-1" = "espn-1" }
 
     assert policy.mapping_overrides == {"sleeper-1": "espn-1"}
     assert policy.manager_intent == manager_policy.to_manager_intent()
-    assert policy.manager_intent.preset == "conservative"
-    assert policy.manager_intent.minimum_confidence == 0.85
+    assert policy.manager_intent.objective == "win_chance"
     assert policy.manager_intent.version == manager_policy.version
 
 

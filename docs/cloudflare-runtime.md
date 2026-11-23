@@ -79,7 +79,9 @@ twice with short jittered backoff. Work claims and other writes do not gain thos
 Postgame wakes fetch ESPN game summaries directly to detect finals, score rostered
 players from Sleeper's per-game stats, wait while a played game's row is missing or
 empty, stabilize finals, and may send Lock, Pass, or unavailable-warning notifications.
-A final whose Lock and Pass confidences both fall below the minimum is sent as "Up to you":
+Lock or Pass is advised when that side finishes ahead in at least half of the simulations.
+Simulations within the tie tolerance favor neither side, so a final where neither side reaches
+half is sent as "Up to you":
 the message gives the lock slot, each side's projected week, the share of simulations in
 which each side finishes ahead, and each side's win chance under a win objective. Its
 `up_to_you` advice record settles the row like Lock or Pass advice. Plan identity counts
@@ -253,11 +255,12 @@ writes nothing. `--apply` writes the observations to D1, verifies count and hash
 activates runtime policy last.
 
 The sync also translates the local manager policy TOML (`.local/policy.toml` by default) into
-the runtime policy envelope. That translation copies decision preset and confidence, quiet-hour
+the runtime policy envelope. That translation copies the decision objective, quiet-hour
 settings, mapping overrides, and a content hash used as `manager_policy_version` on live plans.
 `protected_sleeper_ids` is rejected in new TOML and accepted only as an empty legacy runtime
-value. Quiet-hour fields are stored for later use; quiet-hour suppression is not enforced.
-Live Lock-In evaluation consumes the resolved minimum-confidence threshold. Operational fields
+value. `preset` and `minimum_confidence` are rejected in new TOML; runtime policies synced with
+them still load, ignore them, and drop them on the next sync. Quiet-hour fields are stored for
+later use; quiet-hour suppression is not enforced. Operational fields
 such as freshness windows and the pinned projection-history version remain runtime defaults
 unless changed in code.
 

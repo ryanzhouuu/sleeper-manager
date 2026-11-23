@@ -1,6 +1,4 @@
 [decision]
-preset = "balanced"
-minimum_confidence = 0.70
 # "win_chance" picks starters, locks, and passes by the chance of beating this week's
 # opponent instead of expected points; without an opponent projection it uses points.
 # objective = "points"
