@@ -164,6 +164,7 @@
         "score": 41.5,
         "alternative_expected": 30.2,
         "confidence": 0.81,
+        "alternative_confidence": 0.16,
         "deadline": "2026-10-23T23:20:00Z",
         "team_before": 300.0,
         "team_after": 312.5

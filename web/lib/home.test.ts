@@ -92,7 +92,11 @@ describe("parseHomeDocument", () => {
       score: 41.5,
       deadline: new Date("2026-10-23T23:20:00Z"),
     });
-    expect(first.decision).toMatchObject({ kind: "lock", confidence: 0.81 });
+    expect(first.decision).toMatchObject({
+      kind: "lock",
+      confidence: 0.81,
+      alternative_confidence: 0.16,
+    });
     expect(bench.games[0]).toMatchObject({ overridable: true, version: 3 });
   });
 

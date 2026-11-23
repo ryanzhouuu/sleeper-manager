@@ -62,7 +62,7 @@ function WithheldPlanBlock({ plan }: { plan: PlanSummary }) {
   );
 }
 
-// Percentages are how often the lock plan finishes ahead; advice needs both to clear the minimum.
+// A side is advised once it finishes ahead in half the simulations; ties favor neither.
 function undecidedLine(final: UndecidedFinal): string {
   const versusPass =
     final.lock_confidence === null
@@ -72,7 +72,11 @@ function undecidedLine(final: UndecidedFinal): string {
     final.lock_vs_best_pass_confidence === null
       ? null
       : `beats best plan without ${formatPercent(final.lock_vs_best_pass_confidence)}`;
-  return [final.name ?? MISSING, versusPass, versusBest]
+  const passShare =
+    final.pass_confidence === null
+      ? null
+      : `pass wins ${formatPercent(final.pass_confidence)}`;
+  return [final.name ?? MISSING, versusPass, versusBest, passShare]
     .filter(Boolean)
     .join(" · ");
 }
@@ -175,6 +179,15 @@ function GameBox({
   );
 }
 
+// Workers deployed before the opposing share was reported send only the advised side's.
+function simulationShares(decision: Decision): string | null {
+  if (decision.confidence === null) return null;
+  if (decision.alternative_confidence === null) {
+    return formatPercent(decision.confidence);
+  }
+  return `wins ${formatPercent(decision.confidence)} vs ${formatPercent(decision.alternative_confidence)}`;
+}
+
 function DecisionLine({
   decision,
   timeZone,
@@ -189,7 +202,7 @@ function DecisionLine({
     decision.alternative_expected === null
       ? null
       : `alt ${formatScore(decision.alternative_expected)}`,
-    decision.confidence === null ? null : formatPercent(decision.confidence),
+    simulationShares(decision),
     decision.deadline === null
       ? null
       : `by ${formatGameMoment(decision.deadline, timeZone)}`,

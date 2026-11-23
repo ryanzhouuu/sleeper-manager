@@ -84,6 +84,7 @@ export interface Decision {
   score: number | null;
   alternative_expected: number | null;
   confidence: number | null;
+  alternative_confidence: number | null;
   deadline: Date | null;
   team_before: number | null;
   team_after: number | null;
@@ -254,6 +255,7 @@ function decision(value: unknown): Decision {
     score: nullableNumber(fields.score),
     alternative_expected: nullableNumber(fields.alternative_expected),
     confidence: nullableNumber(fields.confidence),
+    alternative_confidence: nullableNumber(fields.alternative_confidence),
     deadline:
       fields.deadline === null || fields.deadline === undefined
         ? null

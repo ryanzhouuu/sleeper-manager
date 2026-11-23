@@ -72,6 +72,16 @@ describe("LineupBlock", () => {
     );
   });
 
+  it("shows how often each side of a lock wins", () => {
+    const brunson = rows(
+      renderToStaticMarkup(
+        <LineupBlock lineup={document.lineup} timeZone={timeZone} />,
+      ),
+    )[0];
+
+    expect(brunson).toContain("alt 30.2 · wins 81% vs 16%");
+  });
+
   it("shows a sacrifice decision with before and after totals", () => {
     const tatum = rows(
       renderToStaticMarkup(
@@ -150,9 +160,8 @@ describe("PlanBlock", () => {
     expect(html).toContain("team 426.1 if passed");
     expect(html).toContain("undecided finals too close to call");
     expect(html).toContain(
-      "LaMelo Ball · lock beats pass 73% · beats best plan without 55%",
+      "LaMelo Ball · lock beats pass 73% · beats best plan without 55% · pass wins 27%",
     );
-    expect(html).toContain("Ace Bailey · lock beats pass 34%");
-    expect(html).not.toContain("Ace Bailey · lock beats pass 34% ·");
+    expect(html).toContain("Ace Bailey · lock beats pass 34% · pass wins 66%");
   });
 });
