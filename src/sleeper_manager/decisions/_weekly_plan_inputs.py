@@ -178,6 +178,7 @@ def scenario_input(opportunity: GameOpportunity) -> ScenarioInput:
         eligible_positions=opportunity.eligible_positions,
         projection=opportunity.projection,
         eligible_slot_indices=opportunity.eligible_slot_indices,
+        scheduled_start=opportunity.scheduled_start,
     )
 
 

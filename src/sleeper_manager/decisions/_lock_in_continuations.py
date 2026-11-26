@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 
-from sleeper_manager.decisions._weekly_plan_continuations import PreparedContinuationTopology
+from sleeper_manager.decisions._weekly_plan_continuations import (
+    ContinuationRule,
+    PreparedContinuationTopology,
+)
 from sleeper_manager.decisions.simulation import Scenario, ScenarioInput
 from sleeper_manager.domain.planning import StarterSlot
 
@@ -27,7 +30,7 @@ def lock_in_continuations(
     locked_score: float,
 ) -> LockInContinuations:
     """Match generic rollout semantics while solving each sampled topology only once."""
-    topology = PreparedContinuationTopology(inputs, open_slots)
+    topology = PreparedContinuationTopology(inputs, open_slots, rule=ContinuationRule.HINDSIGHT)
     full_mask = topology.full_slot_mask
     masks = {
         slot.index: full_mask ^ (1 << position)

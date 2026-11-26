@@ -172,8 +172,8 @@ not block an otherwise supported full replay. Original bundle coverage is preser
 standalone Lock-In diagnostics retain their embedded-projection requirements.
 Identity, outcome, membership, schedule, and unsupported-scoring failures still block.
 
-The default reference configuration is `full-advisor-replay-v6` with
-`weekly-planner-v6`: weekly planner and
+The default reference configuration is `full-advisor-replay-v7` with
+`weekly-planner-v7`: weekly planner and
 Lock-In policy each use 2,000 scenarios, seed 0, and tie tolerance 0.01; lineup moves use
 a ten-minute lead, and Lock/Pass advice uses the live 0.50 majority rule. A run fails closed
 on blocked point-in-time projections, omitted or position-ineligible active starters,
@@ -205,8 +205,9 @@ The postgame stage uses 128 independent future scenarios by default
 the outer future realization being scored. `minimum_lock_in_confidence` defaults to
 0.50, the live majority rule; full replays may override it for experiments. The bounded
 stage resolves the current batch together before the modeled future. It does not model overlapping finalizations, relocation of accepted scores,
-repeated Waits, or later reforecasting. Future assignment value remains a hindsight
-approximation, and the separate perfect-information bound remains an upper bound.
+repeated Waits, or later reforecasting. Each later player counts the first game that
+meets the projected value of waiting, else his last game; later lineups still see those
+counted scores. The separate perfect-information bound remains an upper bound.
 
 Lock placement can restore a previously started player from the current bench and
 realign active starters to other eligible slots. Every active player and fixed slot

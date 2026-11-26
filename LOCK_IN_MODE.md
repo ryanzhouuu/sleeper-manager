@@ -90,8 +90,10 @@ continuation-count cutoff. Enumeration rejects repeated players and occupied slo
 before exploring their remaining combinations. Known scores and upcoming starts
 share paired scenario draws and the same value model. All-Pass, opposing Lock/Pass
 choices, and placement values remain available for confidence and tie-breaking.
-The later-week continuation remains approximate, and move verification and runtime
-resource limits still apply. Interrupted searches do not publish partial advice.
+The later-week continuation counts the game a lock-or-wait rule keeps for each player.
+It remains approximate because later lineups still see those counted scores, and move
+verification and runtime resource limits still apply. Interrupted searches do not
+publish partial advice.
 
 Scenario seeds exclude the clock, so replanning identical inputs reproduces the same
 advice. Published advice is replaced only when evidence changes materially: a

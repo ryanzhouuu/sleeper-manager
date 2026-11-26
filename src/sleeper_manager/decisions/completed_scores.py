@@ -8,7 +8,10 @@ from functools import lru_cache, partial
 
 from sleeper_manager.decisions._lock_flexibility import future_player_sets
 from sleeper_manager.decisions._weekly_plan_completion import PreparedCompletion
-from sleeper_manager.decisions._weekly_plan_continuations import PreparedContinuationTopology
+from sleeper_manager.decisions._weekly_plan_continuations import (
+    ContinuationRule,
+    PreparedContinuationTopology,
+)
 from sleeper_manager.decisions._weekly_plan_inputs import (
     fixed_assignments,
     future_opportunities,
@@ -234,7 +237,7 @@ def compare_completed_scores(
             roster_id=state.roster_id,
         ),
     )
-    topology = PreparedContinuationTopology(inputs, slots)
+    topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
     bits = {slot.index: 1 << i for i, slot in enumerate(slots)}
     shared_keys: dict[tuple[frozenset[str], int], tuple[frozenset[str], int]] = {}
     keys = tuple(

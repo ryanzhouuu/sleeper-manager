@@ -1,8 +1,9 @@
 """Reuse identical inner and outer draws across hypothetical states at one decision cutoff."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
+from sleeper_manager.decisions._lock_or_wait import WaitingValueCache
 from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanPolicyConfig
 from sleeper_manager.decisions.simulation import (
     Scenario,
@@ -22,6 +23,7 @@ class PreparedPlanSamples:
     inputs: tuple[ScenarioInput, ...]
     outer: tuple[Scenario, ...]
     inner: tuple[Scenario, ...]
+    waiting: WaitingValueCache = field(default_factory=WaitingValueCache, compare=False, repr=False)
 
     @classmethod
     def prepare(

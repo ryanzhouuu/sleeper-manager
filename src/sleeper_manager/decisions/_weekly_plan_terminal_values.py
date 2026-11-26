@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sleeper_manager.decisions._weekly_plan_continuations import (
+    ContinuationRule,
     PreparedContinuationTopology,
 )
 from sleeper_manager.decisions.lineup import AssignmentCandidate, AssignmentResult
@@ -49,7 +50,9 @@ def assignment_terminal_values(
         raise SimulationError("Scenario assignment rollout requires scenarios")
     candidates_by_id = {candidate.candidate_id: candidate for candidate in candidates}
     slot_bits = {slot.index: 1 << position for position, slot in enumerate(open_slots)}
-    topology = PreparedContinuationTopology(future_inputs, open_slots)
+    topology = PreparedContinuationTopology(
+        future_inputs, open_slots, rule=ContinuationRule.HINDSIGHT
+    )
     states: dict[_SemanticState, _StateEvaluation] = {}
     assignment_keys: dict[AssignmentResult, _SemanticState] = {}
     for assignment in assignments:

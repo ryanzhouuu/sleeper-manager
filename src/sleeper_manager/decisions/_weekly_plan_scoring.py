@@ -166,6 +166,7 @@ def score_weekly_options(
         ignored_candidate_ids=active_candidate_ids,
         placement_options=recourse_lock_targets(state, batch, completions),
         score_samples=samples,
+        waiting_cache=_samples.waiting if _samples is not None else None,
     )
     baseline = terminal_values[empty_assignment]
 

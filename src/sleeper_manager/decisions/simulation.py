@@ -35,9 +35,10 @@ class ScenarioInput:
     eligible_positions: tuple[str, ...]
     projection: ProjectionSnapshot
     eligible_slot_indices: tuple[int, ...] | None = None
+    scheduled_start: datetime | None = None
 
     def __post_init__(self) -> None:
-        """Reject unstable identities and impossible slot restrictions."""
+        """Reject unstable identities, impossible slot restrictions, and naive tipoffs."""
 
         if not self.candidate_id.strip() or not self.player_id.strip() or not self.game_id.strip():
             raise SimulationError("Scenario inputs require stable candidate, player, and game IDs")
@@ -48,6 +49,8 @@ class ScenarioInput:
                 raise SimulationError("Scenario input slot indices must be unique")
             if any(index < 0 for index in self.eligible_slot_indices):
                 raise SimulationError("Scenario input slot indices must be non-negative")
+        if self.scheduled_start is not None and self.scheduled_start.tzinfo is None:
+            raise SimulationError("Scenario input tipoff must be timezone-aware")
 
 
 @dataclass(frozen=True, slots=True)

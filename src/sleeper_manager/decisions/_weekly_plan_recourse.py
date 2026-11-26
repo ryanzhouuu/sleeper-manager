@@ -1,11 +1,15 @@
-"""Value a bounded observe/Lock/Pass stage before the future assignment approximation."""
+"""Value a bounded observe/Lock/Pass stage before a lock-or-wait future continuation."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import ceil
 
 from sleeper_manager.decisions._lock_flexibility import future_player_sets
-from sleeper_manager.decisions._weekly_plan_continuations import PreparedContinuationTopology
+from sleeper_manager.decisions._lock_or_wait import WaitingValueCache
+from sleeper_manager.decisions._weekly_plan_continuations import (
+    ContinuationRule,
+    PreparedContinuationTopology,
+)
 from sleeper_manager.decisions._weekly_plan_lock_targets import LockChoices
 from sleeper_manager.decisions.lineup import AssignmentCandidate, AssignmentResult
 from sleeper_manager.decisions.simulation import Scenario, ScenarioInput, SimulationError
@@ -53,16 +57,19 @@ def recourse_terminal_values(
     ignored_candidate_ids: frozenset[str] = frozenset(),
     placement_options: Mapping[AssignmentResult, LockChoices] | None = None,
     score_samples: dict[AssignmentResult, tuple[float, ...]] | None = None,
+    waiting_cache: WaitingValueCache | None = None,
 ) -> dict[AssignmentResult, float]:
     """Choose joint batch locks using inner draws, then score them on outer draws.
 
     Supplied placements include executable pre-lock realignment. The stage resolves the batch
-    together and leaves later opportunities to the existing hindsight assignment
-    approximation; it does not simulate later reforecasting or repeated Waits.
+    together; each later player then counts the game a lock-or-wait rule keeps. It does not
+    simulate later reforecasting, and later lineups still see each player's counted score.
     """
     if not scenarios or not postgame_scenarios:
         raise SimulationError("Postgame recourse rollout requires scenarios")
-    topology = PreparedContinuationTopology(future_inputs, open_slots)
+    topology = PreparedContinuationTopology(
+        future_inputs, open_slots, rule=ContinuationRule.LOCK_OR_WAIT, waiting_cache=waiting_cache
+    )
     slot_bits = {slot.index: 1 << i for i, slot in enumerate(open_slots)}
     by_id = {candidate.candidate_id: candidate for candidate in candidates}
     assignment_keys = {

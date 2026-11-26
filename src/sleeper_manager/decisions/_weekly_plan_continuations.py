@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 
+from sleeper_manager.decisions._lock_or_wait import WaitingValueCache, kept_game
 from sleeper_manager.decisions.lineup import (
     AssignmentCandidate,
     candidate_eligible_for_slot,
@@ -18,6 +20,18 @@ from sleeper_manager.decisions.simulation import ScenarioInput, SimulationError
 from sleeper_manager.domain.planning import StarterSlot
 
 _TIE_TOLERANCE = 1e-9
+
+
+class ContinuationRule(StrEnum):
+    """Choose which of a player's remaining games counts in each sampled week.
+
+    Hindsight counts the best game, so only upper bounds may use it. Lock-or-wait keeps the
+    first game that meets the projected value of waiting, else the last. Slot assignment across
+    players still sees the counted scores, so bench substitutions keep some foresight.
+    """
+
+    HINDSIGHT = "hindsight"
+    LOCK_OR_WAIT = "lock_or_wait"
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,10 +47,15 @@ class _CandidateEdge:
 
 @dataclass(frozen=True, slots=True)
 class _PositionCandidates:
-    """Group one player's mutually exclusive candidates for a starter slot."""
+    """Group one player's mutually exclusive candidates for a starter slot.
+
+    Under lock-or-wait, candidates are in tipoff order and ``waiting_values[k]`` is the
+    projected value of passing game ``k``.
+    """
 
     position: int
     candidate_ids: tuple[str, ...]
+    waiting_values: tuple[float, ...] = ()
 
 
 class PreparedContinuationTopology:
@@ -46,10 +65,16 @@ class PreparedContinuationTopology:
         self,
         inputs: Sequence[ScenarioInput],
         open_slots: tuple[StarterSlot, ...],
+        *,
+        rule: ContinuationRule,
+        waiting_cache: WaitingValueCache | None = None,
     ) -> None:
         """Prepare stable player edges and deterministic tie codes once per decision."""
 
         records = tuple(inputs)
+        self._rule = rule
+        self._waiting = WaitingValueCache() if waiting_cache is None else waiting_cache
+        records_by_id = {record.candidate_id: record for record in records}
         candidate_ids = tuple(record.candidate_id for record in records)
         if len(set(candidate_ids)) != len(candidate_ids):
             raise SimulationError("Continuation inputs require unique candidate IDs")
@@ -89,7 +114,7 @@ class PreparedContinuationTopology:
                 (
                     player_id,
                     tuple(
-                        _PositionCandidates(position, tuple(candidate_ids))
+                        self._position_candidates(position, candidate_ids, records_by_id)
                         for position, candidate_ids in sorted(candidate_ids_by_position.items())
                     ),
                 )
@@ -109,6 +134,33 @@ class PreparedContinuationTopology:
         self._submasks = tuple(
             tuple(mask for mask in range(self._state_count) if mask & ~allowed_mask == 0)
             for allowed_mask in range(self._state_count)
+        )
+
+    def _position_candidates(
+        self,
+        position: int,
+        candidate_ids: Sequence[str],
+        records_by_id: Mapping[str, ScenarioInput],
+    ) -> _PositionCandidates:
+        """Order a player's games by tipoff and price waiting when only one may be kept."""
+
+        if self._rule is ContinuationRule.HINDSIGHT or len(candidate_ids) == 1:
+            return _PositionCandidates(position, tuple(candidate_ids))
+        records = tuple(records_by_id[candidate_id] for candidate_id in candidate_ids)
+        timed = tuple(
+            (record.scheduled_start, record.candidate_id, record)
+            for record in records
+            if record.scheduled_start is not None
+        )
+        if len(timed) != len(records):
+            raise SimulationError(
+                f"Lock-or-wait needs each game's tipoff to order player {records[0].player_id}"
+            )
+        ordered = tuple(record for *_, record in sorted(timed, key=lambda item: item[:2]))
+        return _PositionCandidates(
+            position,
+            tuple(record.candidate_id for record in ordered),
+            self._waiting.values_for(ordered),
         )
 
     @property
@@ -204,7 +256,7 @@ class PreparedContinuationTopology:
         scenario_values: Mapping[str, float],
         active_slot_mask: int,
     ) -> tuple[tuple[str, tuple[_CandidateEdge, ...]], ...]:
-        """Choose each player-slot transition's exact scenario winner once."""
+        """Choose each player-slot transition's counted game once per scenario."""
 
         players: list[tuple[str, tuple[_CandidateEdge, ...]]] = []
         for player_id, position_candidates in self._players:
@@ -214,18 +266,23 @@ class PreparedContinuationTopology:
                     continue
                 best_candidate_id: str | None = None
                 best_candidate_score = float("-inf")
-                for candidate_id in group.candidate_ids:
-                    candidate_score = scenario_values.get(candidate_id, 0.0)
-                    if candidate_score > best_candidate_score + _TIE_TOLERANCE or (
-                        abs(candidate_score - best_candidate_score) <= _TIE_TOLERANCE
-                        and (
-                            best_candidate_id is None
-                            or self._candidate_ranks[candidate_id]
-                            < self._candidate_ranks[best_candidate_id]
-                        )
-                    ):
-                        best_candidate_id = candidate_id
-                        best_candidate_score = candidate_score
+                if group.waiting_values:
+                    best_candidate_id, best_candidate_score = kept_game(
+                        group.candidate_ids, group.waiting_values, scenario_values
+                    )
+                else:
+                    for candidate_id in group.candidate_ids:
+                        candidate_score = scenario_values.get(candidate_id, 0.0)
+                        if candidate_score > best_candidate_score + _TIE_TOLERANCE or (
+                            abs(candidate_score - best_candidate_score) <= _TIE_TOLERANCE
+                            and (
+                                best_candidate_id is None
+                                or self._candidate_ranks[candidate_id]
+                                < self._candidate_ranks[best_candidate_id]
+                            )
+                        ):
+                            best_candidate_id = candidate_id
+                            best_candidate_score = candidate_score
                 if best_candidate_id is not None:
                     active_edges.append(
                         _CandidateEdge(

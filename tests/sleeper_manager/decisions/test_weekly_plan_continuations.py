@@ -1,8 +1,11 @@
 """Prove shared continuation tables match the reference assignment rollout."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from sleeper_manager.decisions._weekly_plan_continuations import (
+    ContinuationRule,
     PreparedContinuationTopology,
 )
 from sleeper_manager.decisions._weekly_plan_evaluations import (
@@ -11,7 +14,7 @@ from sleeper_manager.decisions._weekly_plan_evaluations import (
 )
 from sleeper_manager.decisions._weekly_plan_terminal_values import assignment_terminal_values
 from sleeper_manager.decisions.lineup import AssignmentCandidate, maximum_weight_assignment
-from sleeper_manager.decisions.simulation import Scenario, ScenarioInput
+from sleeper_manager.decisions.simulation import Scenario, ScenarioInput, SimulationError
 from sleeper_manager.domain.planning import StarterSlot
 from sleeper_manager.domain.projection import ProjectionDistribution, ProjectionSnapshot
 
@@ -23,6 +26,9 @@ def _input(
     player_id: str,
     positions: tuple[str, ...],
     slot_indices: tuple[int, ...] | None = None,
+    *,
+    start: datetime | None = None,
+    observations: tuple[tuple[float, float], ...] = ((0.0, 1.0),),
 ) -> ScenarioInput:
     """Build topology input whose projection values are supplied by scenarios."""
 
@@ -38,11 +44,58 @@ def _input(
             model_version="fixture-model",
             input_version="fixture-inputs",
             scoring_policy_version="fixture-scoring",
-            distribution=ProjectionDistribution.from_weighted_observations(((0.0, 1.0),)),
+            distribution=ProjectionDistribution.from_weighted_observations(observations),
             reasons=(),
         ),
         eligible_slot_indices=slot_indices,
+        scheduled_start=start,
     )
+
+
+_SPREAD = ((0.0, 1.0), (20.0, 1.0), (40.0, 1.0))
+
+
+def _three_game_topology(rule: ContinuationRule) -> PreparedContinuationTopology:
+    """Candidate IDs sort opposite to schedule order, so order must come from tipoffs."""
+
+    inputs = tuple(
+        _input(candidate_id, "p1", ("PG",), start=NOW + timedelta(days=day), observations=_SPREAD)
+        for day, candidate_id in enumerate(("z-first", "m-second", "a-third"), start=1)
+    )
+    return PreparedContinuationTopology(inputs, (StarterSlot(0, "UTIL"),), rule=rule)
+
+
+def _counted(topology: PreparedContinuationTopology, *scores: float) -> float:
+    values = dict(zip(("z-first", "m-second", "a-third"), scores, strict=True))
+    return topology.best_scores_by_allowed_mask(values)[topology.full_slot_mask]
+
+
+def test_lock_or_wait_keeps_the_first_game_that_beats_waiting() -> None:
+    """Waiting is worth 26.67 after the first game and 20 after the second."""
+
+    topology = _three_game_topology(ContinuationRule.LOCK_OR_WAIT)
+
+    assert _counted(topology, 26.0, 20.0, 40.0) == 20.0
+    assert _counted(topology, 30.0, 0.0, 40.0) == 30.0
+    assert _counted(topology, 10.0, 5.0, 0.0) == 0.0
+
+
+def test_hindsight_counts_each_players_best_game() -> None:
+    """The perfect-information bound may still see every later score."""
+
+    topology = _three_game_topology(ContinuationRule.HINDSIGHT)
+
+    assert _counted(topology, 26.0, 20.0, 40.0) == 40.0
+    assert _counted(topology, 10.0, 5.0, 0.0) == 10.0
+
+
+def test_lock_or_wait_requires_tipoffs_to_order_a_players_games() -> None:
+    inputs = (_input("a", "p1", ("PG",)), _input("b", "p1", ("PG",)))
+
+    with pytest.raises(SimulationError, match="tipoff"):
+        PreparedContinuationTopology(
+            inputs, (StarterSlot(0, "UTIL"),), rule=ContinuationRule.LOCK_OR_WAIT
+        )
 
 
 def test_continuation_table_matches_reference_for_every_allowed_mask() -> None:
@@ -63,7 +116,7 @@ def test_continuation_table_matches_reference_for_every_allowed_mask() -> None:
         "c-later": 10.0,
         "negative": -4.0,
     }
-    topology = PreparedContinuationTopology(inputs, slots)
+    topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
     exclusion_groups = (
         frozenset(),
         frozenset({"p1"}),
@@ -111,7 +164,7 @@ def test_exclusion_tables_do_not_depend_on_group_order() -> None:
         _input("c", "p3", ("SF",)),
     )
     values = {"a": 12.0, "b": 11.0, "c": 10.0}
-    topology = PreparedContinuationTopology(inputs, slots)
+    topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
     groups = (
         frozenset({"p1", "p2"}),
         frozenset({"p1"}),
@@ -240,7 +293,7 @@ def test_optimized_player_application_matches_the_reference_including_ties() -> 
             for player in range(generator.randint(3, 9))
             for game in range(generator.randint(1, 3))
         )
-        topology = PreparedContinuationTopology(inputs, slots)
+        topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
         values = {item.candidate_id: float(generator.randint(-2, 6)) for item in inputs}
         mask = generator.randrange(1, 1 << len(slots))
         players = topology._scenario_players(values, mask)
