@@ -44,11 +44,12 @@ def coordinate_completed_continuations(
     config: WeeklyPlanPolicyConfig,
     lead_time: timedelta,
 ) -> CompletedScoreComparison:
-    """Score only placements whose hindsight bound can still change what is recommended.
+    """Score only placements whose bound can still change what is recommended.
 
-    Every continuation is a feasible lineup within its scenario, so a placement's hindsight total
-    on the same outer draws bounds its value. Those draws must come from `comparison`. Win chance
-    rises with the total in every draw, so the bound's win chance bounds the placement's too.
+    A continuation resolves its next batch and then plays lock-or-wait, so crediting next-batch
+    players with the better of that game and waiting bounds its total on the same outer draws.
+    Those draws must come from `comparison`. Win chance rises with the total in every draw, so
+    the bound's win chance bounds the placement's too.
     """
     objective = config.win_objective
     universe = tuple(
@@ -70,7 +71,7 @@ def coordinate_completed_continuations(
     cache: dict[tuple[object, ...], array[float]] = {}
 
     def evaluate(option: CompletedPlacement) -> CompletedPlacement:
-        """Replace an option's hindsight bound with its full continuation on the same draws."""
+        """Replace an option's bound with its full continuation on the same draws."""
         locked_keys = {(row.player_id, row.game_id) for row in option.locks}
         occupied = {row.slot_index for row in option.locks}
         key = (

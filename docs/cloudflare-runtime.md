@@ -69,8 +69,9 @@ also read the opponent's live locks and that cache. Starters and Lock/Pass choic
 maximize the chance of beating the opponent; choices within half a percentage point fall
 back to expected points. Simulated later Lock/Pass choices inside a continuation still
 maximize points. Completed-score search prunes on the win chance of each placement's
-hindsight bound, which never understates its real win chance. Without opponent evidence
-the run uses expected points, and each trace records `decision_objective`.
+bound, which foresees only next-batch games and never understates its real win chance.
+Without opponent evidence the run uses expected points, and each trace records
+`decision_objective`.
 Pre-tipoff watches cover only the current fantasy week. Unchanged watches do not
 write or reset retry timing. Each reconciliation cancels at most 50 obsolete future
 watches, so legacy rows retire gradually without a large cleanup burst.

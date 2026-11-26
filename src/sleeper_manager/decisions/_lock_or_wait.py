@@ -40,7 +40,23 @@ def waiting_values(distributions: Sequence[ProjectionDistribution]) -> tuple[flo
     return tuple(reversed(waiting))
 
 
-def kept_game(
+def counted_game(
+    candidate_ids: Sequence[str],
+    waiting: Sequence[float],
+    scenario_values: Mapping[str, float],
+    *,
+    next_game_foreseen: bool,
+) -> tuple[str, float]:
+    """Return the kept game, or the next game when foreseen and better than waiting."""
+    if not next_game_foreseen:
+        return _kept_game(candidate_ids, waiting, scenario_values)
+    next_id = candidate_ids[0]
+    next_score = scenario_values.get(next_id, 0.0)
+    rest_id, rest_score = _kept_game(candidate_ids[1:], waiting[1:], scenario_values)
+    return (next_id, next_score) if next_score >= rest_score else (rest_id, rest_score)
+
+
+def _kept_game(
     candidate_ids: Sequence[str],
     waiting: Sequence[float],
     scenario_values: Mapping[str, float],

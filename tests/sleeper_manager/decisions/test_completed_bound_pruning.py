@@ -1,4 +1,4 @@
-"""Skipping placements by hindsight bound must not change any recommendation."""
+"""Skipping placements by their bound must not change any recommendation."""
 
 from dataclasses import replace
 from datetime import timedelta
@@ -47,6 +47,37 @@ def _stochastic_state(scores=(70, 44, 31, 18)):
     )
 
 
+def _multi_game_state(scores=(41, 36, 30, 22)):
+    """Only p0 plays first, so locking p0 moves the next batch to a later tipoff."""
+    players = tuple(f"p{i}" for i in range(len(scores)))
+    slots = tuple(StarterSlot(i, "UTIL") for i in range(4))
+    finals = tuple(
+        _completed(player, score, indices=tuple(range(4)))
+        for player, score in zip(players, scores, strict=True)
+    )
+    spread = ((0, 0.3), (40, 0.4), (60, 0.3))
+    later = tuple(
+        _opportunity(
+            player,
+            f"later-{player}-{game}",
+            NOW + timedelta(hours=6 + 10 * index + 24 * game),
+            ("PG",),
+            spread,
+            eligible_slot_indices=tuple(range(4)),
+        )
+        for index, player in enumerate((*players, "bench"))
+        for game in range(3 - index % 2)
+    )
+    return replace(
+        _state(
+            (*finals, *later),
+            starter_slots=slots,
+            observed=tuple(ObservedStarter(i, player, ("PG",)) for i, player in enumerate(players)),
+        ),
+        week_ends_at=NOW + timedelta(days=6),
+    )
+
+
 def _full_search(monkeypatch, state, config):
     monkeypatch.setattr(continuations, "_BOUND_MARGIN_TOLERANCES", 1e12)
     plan = build_team_recommendation(state, policy=config)
@@ -60,6 +91,8 @@ def _full_search(monkeypatch, state, config):
         (_stochastic_state(), CONFIG),
         (_stochastic_state((55, 52, 49, 46)), CONFIG),
         (_stochastic_state((95, 12, 11, 10)), replace(CONFIG, minimum_lock_in_confidence=0.95)),
+        (_multi_game_state(), CONFIG),
+        (_multi_game_state((58, 25, 24, 3)), replace(CONFIG, minimum_lock_in_confidence=0.5)),
         (
             _six_player_state(),
             WeeklyPlanPolicyConfig(scenario_count=2, postgame_scenario_count=2),
@@ -78,17 +111,26 @@ def test_skipping_bounded_placements_matches_the_full_search(monkeypatch, state,
     assert pruned.observed_terminal_score == full.observed_terminal_score
 
 
-def test_hindsight_totals_bound_every_continuation_on_the_same_draws() -> None:
-    state = _stochastic_state()
+@pytest.mark.parametrize("confidence", (0, 0.7))
+@pytest.mark.parametrize("state", (_stochastic_state(), _multi_game_state()))
+def test_bounds_hold_for_every_continuation_on_the_same_draws(
+    monkeypatch, state, confidence
+) -> None:
+    """A confidence gate makes batch players pass scores that lock-or-wait would keep.
+
+    The multi-game state includes placements that lock p0 and so move the next batch later.
+    """
+    monkeypatch.setattr(continuations, "_BOUND_MARGIN_TOLERANCES", 1e12)
     bounds = compare_completed_scores(state, scenario_count=CONFIG.scenario_count)
     full = continuations.coordinate_completed_continuations(
         state,
         bounds,
-        replace(CONFIG, minimum_lock_in_confidence=0),
+        replace(CONFIG, minimum_lock_in_confidence=confidence),
         timedelta(minutes=10),
     )
     by_locks = {option.locks: option for option in bounds.alternatives}
-    assert full.alternatives
+    assert len(full.alternatives) == len(bounds.alternatives)
+    assert any(lock.player_id == "p0" for option in full.alternatives for lock in option.locks)
     for option in full.alternatives:
         assert all(
             value <= bound + 1e-5

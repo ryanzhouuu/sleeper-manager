@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
-from sleeper_manager.decisions._lock_or_wait import WaitingValueCache, kept_game
+from sleeper_manager.decisions._lock_or_wait import WaitingValueCache, counted_game
 from sleeper_manager.decisions.lineup import (
     AssignmentCandidate,
     candidate_eligible_for_slot,
@@ -25,12 +26,15 @@ _TIE_TOLERANCE = 1e-9
 class ContinuationRule(StrEnum):
     """Choose which of a player's remaining games counts in each sampled week.
 
-    Hindsight counts the best game, so only upper bounds may use it. Lock-or-wait keeps the
-    first game that meets the projected value of waiting, else the last. Slot assignment across
-    players still sees the counted scores, so bench substitutions keep some foresight.
+    Lock-or-wait keeps the first game that meets the projected value of waiting, else the last.
+    Batch foresight also lets a player whose next game tips off at ``foresight_start`` count the
+    better of that game and lock-or-wait on the rest, bounding a planner that resolves that batch
+    before playing lock-or-wait. Hindsight counts the best game. Slot assignment across players
+    still sees the counted scores.
     """
 
     HINDSIGHT = "hindsight"
+    BATCH_FORESIGHT = "batch_foresight"
     LOCK_OR_WAIT = "lock_or_wait"
 
 
@@ -56,6 +60,7 @@ class _PositionCandidates:
     position: int
     candidate_ids: tuple[str, ...]
     waiting_values: tuple[float, ...] = ()
+    next_game_foreseen: bool = False
 
 
 class PreparedContinuationTopology:
@@ -68,11 +73,15 @@ class PreparedContinuationTopology:
         *,
         rule: ContinuationRule,
         waiting_cache: WaitingValueCache | None = None,
+        foresight_start: datetime | None = None,
     ) -> None:
         """Prepare stable player edges and deterministic tie codes once per decision."""
 
         records = tuple(inputs)
+        if (rule is ContinuationRule.BATCH_FORESIGHT) != (foresight_start is not None):
+            raise SimulationError("Only batch foresight takes a foresight tipoff")
         self._rule = rule
+        self._foresight_start = foresight_start
         self._waiting = WaitingValueCache() if waiting_cache is None else waiting_cache
         records_by_id = {record.candidate_id: record for record in records}
         candidate_ids = tuple(record.candidate_id for record in records)
@@ -161,6 +170,7 @@ class PreparedContinuationTopology:
             position,
             tuple(record.candidate_id for record in ordered),
             self._waiting.values_for(ordered),
+            ordered[0].scheduled_start == self._foresight_start,
         )
 
     @property
@@ -267,8 +277,11 @@ class PreparedContinuationTopology:
                 best_candidate_id: str | None = None
                 best_candidate_score = float("-inf")
                 if group.waiting_values:
-                    best_candidate_id, best_candidate_score = kept_game(
-                        group.candidate_ids, group.waiting_values, scenario_values
+                    best_candidate_id, best_candidate_score = counted_game(
+                        group.candidate_ids,
+                        group.waiting_values,
+                        scenario_values,
+                        next_game_foreseen=group.next_game_foreseen,
                     )
                 else:
                     for candidate_id in group.candidate_ids:

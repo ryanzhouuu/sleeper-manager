@@ -6,12 +6,9 @@ from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache, partial
 
+from sleeper_manager.decisions._completed_bounds import placement_bound_scores
 from sleeper_manager.decisions._lock_flexibility import future_player_sets
 from sleeper_manager.decisions._weekly_plan_completion import PreparedCompletion
-from sleeper_manager.decisions._weekly_plan_continuations import (
-    ContinuationRule,
-    PreparedContinuationTopology,
-)
 from sleeper_manager.decisions._weekly_plan_inputs import (
     fixed_assignments,
     future_opportunities,
@@ -218,7 +215,9 @@ def compare_completed_scores(
 ) -> CompletedScoreComparison:
     """Choose joint locks from visible scores and independent future draws.
 
-    Totals here are hindsight bounds, so with an objective each win chance is an upper bound.
+    Totals bound the coordinated continuation on the same draws: it resolves the next batch,
+    then plays lock-or-wait, so only next-batch games are foreseen here. With an objective,
+    each win chance is therefore an upper bound.
     """
     if state.is_blocked:
         raise WeeklyPlanError("Cannot compare completed scores from a blocked snapshot")
@@ -237,7 +236,7 @@ def compare_completed_scores(
             roster_id=state.roster_id,
         ),
     )
-    topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
+    full_mask = (1 << len(slots)) - 1
     bits = {slot.index: 1 << i for i, slot in enumerate(slots)}
     shared_keys: dict[tuple[frozenset[str], int], tuple[frozenset[str], int]] = {}
     keys = tuple(
@@ -245,20 +244,13 @@ def compare_completed_scores(
         for key in (
             (
                 frozenset(item.player_id for item in placement.locks if item.player_id is not None),
-                topology.full_slot_mask & ~sum(bits[item.slot_index] for item in placement.locks),
+                full_mask & ~sum(bits[item.slot_index] for item in placement.locks),
             )
             for placement in placements
         )
     )
-    requested: dict[frozenset[str], frozenset[int]] = {}
-    for excluded, mask in keys:
-        requested[excluded] = requested.get(excluded, frozenset()) | {mask}
+    scores = placement_bound_scores(future, inputs, slots, keys, scenarios)
     fixed_score = sum(item.score for item in fixed_assignments(state.fixed_slots))
-    scores: dict[tuple[frozenset[str], int], array[float]] = {key: array("d") for key in keys}
-    for scenario in scenarios:
-        tables = topology.best_scores_by_excluded_players(dict(scenario.values), requested)
-        for key, values in scores.items():
-            values.append(tables[key[0]][key[1]])
     prove_flexibility = lru_cache(maxsize=16)(
         lambda excluded, mask: future_player_sets(inputs, slots, excluded=excluded, slot_mask=mask)
     )
