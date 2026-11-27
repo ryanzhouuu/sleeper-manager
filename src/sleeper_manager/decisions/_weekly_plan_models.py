@@ -35,7 +35,8 @@ class WeeklyPlanPolicyConfig:
     """Control scenario sampling and deterministic tie handling.
 
     With ``win_objective`` set, choices maximize the chance of beating the opponent instead of
-    expected points.
+    expected points. ``move_gain_threshold`` is the projected points a lineup change must add
+    over keeping every current starter in place, since smaller edges are within sampling noise.
     """
 
     scenario_count: int = 2000
@@ -43,6 +44,7 @@ class WeeklyPlanPolicyConfig:
     tie_tolerance: float = 0.01
     postgame_scenario_count: int = 128
     minimum_lock_in_confidence: float = 0.50
+    move_gain_threshold: float = 1.0
     win_objective: WinObjective | None = None
 
     def __post_init__(self) -> None:
@@ -58,6 +60,8 @@ class WeeklyPlanPolicyConfig:
             raise ValueError("Postgame Lock-In confidence must be between zero and one")
         if not isfinite(self.tie_tolerance) or self.tie_tolerance < 0:
             raise ValueError("Weekly plan tie tolerance must be finite and non-negative")
+        if not isfinite(self.move_gain_threshold) or self.move_gain_threshold < 0:
+            raise ValueError("Weekly plan move gain threshold must be finite and non-negative")
 
 
 @dataclass(frozen=True, slots=True)

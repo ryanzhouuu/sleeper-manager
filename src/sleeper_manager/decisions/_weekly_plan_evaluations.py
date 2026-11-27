@@ -290,7 +290,7 @@ def option(
     """Describe the complete target without feeding retained players into scoring."""
 
     retained = _retained_observed_count(assignments, state)
-    moves = _move_count(assignments, state)
+    moves = move_count(assignments, state)
     return WeeklyPlanOption(
         assignments=assignments,
         expected_terminal_value=round(expected_terminal_value, 6),
@@ -306,7 +306,7 @@ def tie_key(state: TeamWeekState) -> AssignmentTieKey:
     def key(assignments: tuple[SlotAssignment, ...]) -> tuple[object, ...]:
         """Prefer fewer moves, retained starters, then stable identifiers."""
 
-        moves = _move_count(assignments, state)
+        moves = move_count(assignments, state)
         retained = _retained_observed_count(assignments, state)
         stable = tuple(
             sorted(
@@ -324,7 +324,7 @@ def tie_key(state: TeamWeekState) -> AssignmentTieKey:
     return key
 
 
-def _move_count(assignments: tuple[SlotAssignment, ...], state: TeamWeekState) -> int:
+def move_count(assignments: tuple[SlotAssignment, ...], state: TeamWeekState) -> int:
     """Count assigned slots that differ from the observed lineup."""
 
     observed = {starter.slot_index: starter.player_id for starter in state.observed_starters}

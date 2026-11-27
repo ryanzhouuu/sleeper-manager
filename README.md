@@ -135,6 +135,9 @@ Observed bench transitions permanently forfeit that performance; returning the p
 to a starting slot does not restore it. An extra attempt is preferred at equal
 modeled value only when its projection can score above zero and an executable
 recovery preserves the baseline choices, so a confirmed absence never adds one.
+Other lineup changes are advised only when they add at least one projected point
+(`move_gain_threshold`) over keeping every current starter in place, because smaller
+edges are within sampling noise.
 Recovery obligations persist across runs, including after a recovery recommendation
 is ignored. A named recovery may explicitly forfeit its own active attempt; it
 cannot discard another active starter or relocate an accepted lock.

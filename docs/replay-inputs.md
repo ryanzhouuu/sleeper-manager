@@ -175,7 +175,8 @@ Identity, outcome, membership, schedule, and unsupported-scoring failures still 
 The default reference configuration is `full-advisor-replay-v8` with
 `weekly-planner-v8`: weekly planner and
 Lock-In policy each use 2,000 scenarios, seed 0, and tie tolerance 0.01; lineup moves use
-a ten-minute lead, and Lock/Pass advice uses the live 0.50 majority rule. A run fails closed
+a ten-minute lead and must add one projected point over keeping current starters, and
+Lock/Pass advice uses the live 0.50 majority rule. A run fails closed
 on blocked point-in-time projections, omitted or position-ineligible active starters,
 infeasible Lock placement, automatic-final cardinality gaps, and oracle deadline
 violations. Callers running a sample must retain those failures and bind outputs to

@@ -74,3 +74,9 @@ def test_simulated_batch_locks_stay_in_place_without_move_searches(monkeypatch) 
 
     assert len(decision.batch_game_ids) == 3
     assert verified == []
+
+
+@pytest.mark.parametrize("threshold", (-0.5, float("nan"), float("inf")))
+def test_move_gain_threshold_must_be_finite_and_non_negative(threshold: float) -> None:
+    with pytest.raises(ValueError, match="move gain threshold"):
+        WeeklyPlanPolicyConfig(move_gain_threshold=threshold)

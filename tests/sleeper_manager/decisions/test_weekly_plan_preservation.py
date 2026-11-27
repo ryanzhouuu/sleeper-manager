@@ -135,3 +135,29 @@ def test_starter_without_remaining_opportunities_is_not_silently_removed() -> No
 
     assert plan.desired_assignments == plan.observed_assignments
     assert plan.status is PlanStatus.NO_ACTION
+
+
+def _bench_upgrade(bench_points: float):
+    return _state(
+        tuple(
+            _opportunity(player, player, NOW + timedelta(hours=1), ("PG",), ((points, 1),))
+            for player, points in (("p1", 30), ("p2", 20), ("p3", bench_points))
+        ),
+        observed=(ObservedStarter(0, "p1", ("PG",)), ObservedStarter(1, "p2", ("PG",))),
+    )
+
+
+def test_lineup_moves_gaining_under_a_point_keep_the_current_lineup() -> None:
+    plan = build_weekly_plan(_bench_upgrade(20.5), policy=POLICY)
+
+    assert plan.moves == ()
+    assert plan.desired_assignments == plan.observed_assignments
+    assert plan.expected_terminal_score == plan.observed_terminal_score == 50
+
+
+def test_lineup_moves_gaining_a_point_are_still_recommended() -> None:
+    plan = build_weekly_plan(_bench_upgrade(22), policy=POLICY)
+
+    assert {item.player_id for item in plan.desired_assignments} == {"p1", "p3"}
+    assert plan.moves
+    assert plan.expected_terminal_score == 52

@@ -13,6 +13,7 @@ from sleeper_manager.decisions._weekly_plan_completion import executable_complet
 from sleeper_manager.decisions._weekly_plan_evaluations import (
     EvaluatedAssignment,
     enumerate_current_assignments,
+    move_count,
     observed_assignment_result,
     option,
     placement_evaluations,
@@ -60,7 +61,8 @@ def score_weekly_options(
     """Rank current-batch assignments against simulated continuation value.
 
     A win objective keeps the assignments within its tolerance of the best win chance and ranks
-    those by expected points; simulated later Lock/Pass choices still maximize points.
+    those by expected points; simulated later Lock/Pass choices still maximize points. Keeping
+    every current starter in place ranks ``move_gain_threshold`` points ahead of its value.
 
     Joint comparison can defer the diagnostic bound until its selected decision is finalized.
 
@@ -181,26 +183,34 @@ def score_weekly_options(
         )
         for assignment in assignments
     )
-    contenders = evaluated
+    ranked = tuple(
+        replace(
+            item,
+            expected_terminal_value=item.expected_terminal_value
+            + policy_config.move_gain_threshold,
+        )
+        if move_count(completions[item.result], state) == 0
+        else item
+        for item in evaluated
+    )
+    contenders = ranked
     if objective is not None:
         assert samples is not None
-        chances = {item.result: objective.chance(samples[item.result]) for item in evaluated}
+        chances = {item.result: objective.chance(samples[item.result]) for item in ranked}
         best_chance = max(chances.values())
         contenders = tuple(
-            item
-            for item in evaluated
-            if chances[item.result] >= best_chance - objective.tie_tolerance
+            item for item in ranked if chances[item.result] >= best_chance - objective.tie_tolerance
         )
     ordered = select_top_evaluations(
         contenders,
         tie_tolerance=policy_config.tie_tolerance,
         selection_limit=2,
     )
-    if objective is not None and len(ordered) < 2 and len(contenders) < len(evaluated):
+    if objective is not None and len(ordered) < 2 and len(contenders) < len(ranked):
         ordered = (
             *ordered,
             max(
-                (item for item in evaluated if item not in contenders),
+                (item for item in ranked if item not in contenders),
                 key=lambda item: chances[item.result],
             ),
         )
@@ -210,7 +220,9 @@ def score_weekly_options(
     best_count = sum(item.player_id is not None for item in selected_evaluation.result.assignments)
     recovery_rank: tuple[object, ...] | None = None
     for candidate in contenders:
-        if candidate.expected_terminal_value + 1e-6 < selected_evaluation.expected_terminal_value:
+        if current_terminal_value(candidate.result) + 1e-6 < current_terminal_value(
+            selected_evaluation.result
+        ):
             continue
         count = sum(item.player_id is not None for item in candidate.result.assignments)
         if count < best_count:
@@ -230,7 +242,7 @@ def score_weekly_options(
     )[:2]
     selected = option(
         completions[selected_evaluation.result],
-        selected_evaluation.expected_terminal_value,
+        current_terminal_value(selected_evaluation.result),
         baseline,
         state,
     )
@@ -243,7 +255,7 @@ def score_weekly_options(
         alternative_evaluation = ordered[1]
         alternative = option(
             completions[alternative_evaluation.result],
-            alternative_evaluation.expected_terminal_value,
+            current_terminal_value(alternative_evaluation.result),
             baseline,
             state,
         )
