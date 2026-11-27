@@ -7,18 +7,12 @@ the assignment-search helpers before returning the public decision model.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import timedelta
 
-from sleeper_manager.decisions._weekly_plan_completion import executable_completions
+from sleeper_manager.decisions._weekly_plan_completion import CompletedLineups
 from sleeper_manager.decisions._weekly_plan_evaluations import (
-    EvaluatedAssignment,
     enumerate_current_assignments,
-    move_count,
     observed_assignment_result,
     option,
-    placement_evaluations,
-    select_top_evaluations,
-    tie_key,
 )
 from sleeper_manager.decisions._weekly_plan_inputs import (
     active_assignment_candidates,
@@ -34,10 +28,9 @@ from sleeper_manager.decisions._weekly_plan_models import (
     WeeklyPlanError,
     WeeklyPlanPolicyConfig,
 )
-from sleeper_manager.decisions._weekly_plan_moves import plan_moves
 from sleeper_manager.decisions._weekly_plan_recourse import recourse_terminal_values
-from sleeper_manager.decisions._weekly_plan_recovery import prove_recovery
 from sleeper_manager.decisions._weekly_plan_samples import PreparedPlanSamples
+from sleeper_manager.decisions._weekly_plan_selection import select_lineups
 from sleeper_manager.decisions._weekly_plan_terminal_values import assignment_terminal_values
 from sleeper_manager.decisions.lineup import AssignmentCandidate, AssignmentResult
 from sleeper_manager.decisions.simulation import (
@@ -130,9 +123,8 @@ def score_weekly_options(
         open_slots,
         required_player_ids=required_active_players,
     )
-    completions = executable_completions(state, batch, assignments)
-    assignments = tuple(completions)
-    assignment_tie_key = tie_key(state)
+    lineups = CompletedLineups(state, batch, assignments)
+    assignments = tuple(lineups.targets)
     observed_result = observed_assignment_result(state, open_slots, candidates)
     empty_assignment = AssignmentResult(0.0, ())
     assignments_to_evaluate = (
@@ -175,98 +167,37 @@ def score_weekly_options(
 
         return terminal_values[assignment]
 
-    evaluated = tuple(
-        EvaluatedAssignment(
-            assignment,
-            current_terminal_value(assignment),
-            assignment_tie_key(completions[assignment]),
-        )
-        for assignment in assignments
+    selection = select_lineups(
+        state,
+        batch,
+        open_slots,
+        batch_candidates,
+        lineups,
+        terminal_values,
+        baseline,
+        policy=policy_config,
+        samples=samples,
     )
-    ranked = tuple(
-        replace(
-            item,
-            expected_terminal_value=item.expected_terminal_value
-            + policy_config.move_gain_threshold,
-        )
-        if move_count(completions[item.result], state) == 0
-        else item
-        for item in evaluated
-    )
-    contenders = ranked
-    if objective is not None:
-        assert samples is not None
-        chances = {item.result: objective.chance(samples[item.result]) for item in ranked}
-        best_chance = max(chances.values())
-        contenders = tuple(
-            item for item in ranked if chances[item.result] >= best_chance - objective.tie_tolerance
-        )
-    ordered = select_top_evaluations(
-        contenders,
-        tie_tolerance=policy_config.tie_tolerance,
-        selection_limit=2,
-    )
-    if objective is not None and len(ordered) < 2 and len(contenders) < len(ranked):
-        ordered = (
-            *ordered,
-            max(
-                (item for item in ranked if item not in contenders),
-                key=lambda item: chances[item.result],
-            ),
-        )
-    selected_evaluation = ordered[0]
-    recovery = None
-    baseline_target = completions[selected_evaluation.result]
-    best_count = sum(item.player_id is not None for item in selected_evaluation.result.assignments)
-    recovery_rank: tuple[object, ...] | None = None
-    for candidate in contenders:
-        if current_terminal_value(candidate.result) + 1e-6 < current_terminal_value(
-            selected_evaluation.result
-        ):
-            continue
-        count = sum(item.player_id is not None for item in candidate.result.assignments)
-        if count < best_count:
-            continue
-        proof = prove_recovery(state, baseline_target, completions[candidate.result], batch)
-        if proof is not None:
-            action_count = len(
-                plan_moves(state, proof.attempt_assignments, batch[0].scheduled_start, timedelta(0))
-            )
-            rank = (-count, action_count, candidate.assignment_tie_key)
-            if recovery_rank is None or rank < recovery_rank:
-                selected_evaluation, recovery, best_count = candidate, proof, count
-                recovery_rank = rank
-    ordered = (
-        selected_evaluation,
-        *tuple(item for item in ordered if item != selected_evaluation),
-    )[:2]
+    selected_evaluation = selection.ordered[0]
     selected = option(
-        completions[selected_evaluation.result],
-        current_terminal_value(selected_evaluation.result),
+        lineups.targets[selected_evaluation.result],
+        selected_evaluation.expected_terminal_value,
         baseline,
         state,
     )
     if capture_samples and samples is not None:
         selected = replace(selected, scenario_terminal_scores=samples[selected_evaluation.result])
-    if recovery is not None:
-        selected = replace(selected, recovery_obligations=(recovery,))
+    if selection.recovery is not None:
+        selected = replace(selected, recovery_obligations=(selection.recovery,))
     alternative = None
-    if len(ordered) > 1:
-        alternative_evaluation = ordered[1]
+    if len(selection.ordered) > 1:
+        alternative_evaluation = selection.ordered[1]
         alternative = option(
-            completions[alternative_evaluation.result],
-            current_terminal_value(alternative_evaluation.result),
+            lineups.targets[alternative_evaluation.result],
+            alternative_evaluation.expected_terminal_value,
             baseline,
             state,
         )
-    evaluations = placement_evaluations(
-        batch,
-        open_slots,
-        batch_candidates,
-        evaluated,
-        baseline,
-        tie_tolerance=policy_config.tie_tolerance,
-    )
     observed_value = (
         current_terminal_value(observed_result) if observed_result is not None else baseline
     )
@@ -281,7 +212,7 @@ def score_weekly_options(
         scenario_count=policy_config.scenario_count,
         seed=seed,
         approximation=TerminalValueApproximation.POSTGAME_RECOURSE_ROLLOUT,
-        evaluations=evaluations,
+        evaluations=selection.evaluations,
         perfect_information_bound=perfect_information_bound,
     )
 

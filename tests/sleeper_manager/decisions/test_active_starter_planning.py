@@ -8,7 +8,7 @@ import pytest
 
 import sleeper_manager.decisions._weekly_plan_continuations as continuations_module
 import sleeper_manager.decisions._weekly_plan_evaluations as evaluations_module
-import sleeper_manager.decisions._weekly_plan_scoring as scoring_module
+import sleeper_manager.decisions._weekly_plan_selection as selection_module
 from sleeper_manager.backtesting.experiments.full_advisor_replay_legality import (
     active_target_slots,
 )
@@ -245,7 +245,7 @@ def test_equivalent_slot_variants_reuse_continuation_and_tie_evaluations(
         opportunities=state.opportunities + (second_scheduled,),
     )
     original = continuations_module.PreparedContinuationTopology.best_scores_by_excluded_players
-    original_tie_key = scoring_module.tie_key
+    original_tie_key = selection_module.tie_key
     original_comparison = evaluations_module._better_evaluation
     calls = 0
     tie_calls = 0
@@ -286,7 +286,7 @@ def test_equivalent_slot_variants_reuse_continuation_and_tie_evaluations(
         "best_scores_by_excluded_players",
         counted,
     )
-    monkeypatch.setattr(scoring_module, "tie_key", counted_tie_key)
+    monkeypatch.setattr(selection_module, "tie_key", counted_tie_key)
     monkeypatch.setattr(evaluations_module, "_better_evaluation", counted_comparison)
 
     score_weekly_options(state, config=WeeklyPlanPolicyConfig(scenario_count=5))

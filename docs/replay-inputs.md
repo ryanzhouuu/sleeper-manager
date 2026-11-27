@@ -193,8 +193,9 @@ intermediate position. Known bench capacity and IR membership constrain moves;
 replays without capacity evidence cannot increase the observed bench count.
 Retained starters with completed, unpassed scores also stay in starting slots
 throughout the sequence to preserve their Lock-In eligibility.
-Unreachable targets and searches exceeding 10,000 lineup states are excluded
-before scoring, so replay never receives partial move instructions.
+Cheap legality checks run before scoring; the full move search runs only for lineups
+that could be advised. Unreachable targets and searches exceeding 10,000 lineup states
+are never advised, so replay never receives partial move instructions.
 
 The planner uses `postgame_recourse_rollout`: it samples current scores, then values
 keeping or passing them before the later assignment continuation. Joint retained

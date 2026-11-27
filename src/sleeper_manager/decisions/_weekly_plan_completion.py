@@ -21,32 +21,50 @@ from sleeper_manager.domain.planning import (
 )
 
 
-def executable_completions(
-    state: TeamWeekState,
-    batch: tuple[GameOpportunity, ...],
-    assignments: tuple[AssignmentResult, ...],
-) -> dict[AssignmentResult, tuple[SlotAssignment, ...]]:
-    """Exclude options whose completed targets cannot preserve active eligibility."""
-    completion = PreparedCompletion(state)
-    moves = PreparedMoves(state)
-    completed = {}
-    for assignment in assignments:
-        try:
-            target = completion.complete(batch, assignment.assignments)
-            moves.plan(
-                tuple(
-                    PlannedAssignment(item.slot_index, item.slot_position, item.player_id)
-                    for item in target
-                ),
-                batch[0].scheduled_start,
-                timedelta(0),
-            )
-        except WeeklyPlanError:
-            continue
-        completed[assignment] = target
-    if not completed:
-        raise WeeklyPlanError("No safe complete lineup remains")
-    return completed
+class CompletedLineups:
+    """Hold batch lineups that pass every cheap check; move searches run only on request.
+
+    Completion and the cheap checks reject every lineup the move search would refuse up front,
+    so only a reachable-looking lineup can later fail its search.
+    """
+
+    def __init__(
+        self,
+        state: TeamWeekState,
+        batch: tuple[GameOpportunity, ...],
+        assignments: tuple[AssignmentResult, ...],
+    ) -> None:
+        completion = PreparedCompletion(state)
+        self._moves = PreparedMoves(state)
+        self._batch_start = batch[0].scheduled_start
+        self._reachable: dict[AssignmentResult, bool] = {}
+        self.targets: dict[AssignmentResult, tuple[SlotAssignment, ...]] = {}
+        for assignment in assignments:
+            try:
+                target = completion.complete(batch, assignment.assignments)
+            except WeeklyPlanError:
+                continue
+            if self._moves.admits(_view(target), self._batch_start):
+                self.targets[assignment] = target
+        if not self.targets:
+            raise WeeklyPlanError("No safe complete lineup remains")
+
+    def reachable(self, assignment: AssignmentResult) -> bool:
+        """Search legal moves to this lineup once, before the batch tips off."""
+        if assignment not in self._reachable:
+            try:
+                self._moves.plan(_view(self.targets[assignment]), self._batch_start, timedelta(0))
+            except WeeklyPlanError:
+                self._reachable[assignment] = False
+            else:
+                self._reachable[assignment] = True
+        return self._reachable[assignment]
+
+
+def _view(target: tuple[SlotAssignment, ...]) -> tuple[PlannedAssignment, ...]:
+    return tuple(
+        PlannedAssignment(item.slot_index, item.slot_position, item.player_id) for item in target
+    )
 
 
 def complete_assignment(

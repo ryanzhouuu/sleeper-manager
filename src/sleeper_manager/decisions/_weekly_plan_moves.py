@@ -91,6 +91,31 @@ class PreparedMoves:
         lead_time: timedelta,
     ) -> tuple[LineupMove, ...]:
         """Reach one target lineup, failing closed on any constraint it would break."""
+        search, desired = self._search(desired_view, batch_start)
+        moves = search.find(self._observed_lineup, desired)
+        affected = {
+            player
+            for move in moves
+            for player in (move.player_id, move.swap_player_id)
+            if player is not None
+        }
+        sequence_deadline = min(
+            (self._first_starts.get(player, batch_start) - lead_time for player in affected),
+            default=batch_start,
+        )
+        return tuple(replace(move, deadline=sequence_deadline) for move in moves)
+
+    def admits(self, desired_view: tuple[PlannedAssignment, ...], batch_start: datetime) -> bool:
+        """Apply every check but the move search, which only some lineups ever need."""
+        try:
+            search, desired = self._search(desired_view, batch_start)
+        except WeeklyPlanError:
+            return False
+        return search.fits_bench(desired)
+
+    def _search(
+        self, desired_view: tuple[PlannedAssignment, ...], batch_start: datetime
+    ) -> tuple[LineupMoveSearch, tuple[str | None, ...]]:
         slots = self._slots
         desired = {item.slot_index: item.player_id for item in desired_view}
         if len(desired) != len(desired_view) or not set(desired) <= slots.keys():
@@ -127,15 +152,4 @@ class PreparedMoves:
             bench_capacity=self._bench_capacity,
             deadline=batch_start,
         )
-        moves = search.find(self._observed_lineup, tuple(desired[i] for i in self._indices))
-        affected = {
-            player
-            for move in moves
-            for player in (move.player_id, move.swap_player_id)
-            if player is not None
-        }
-        sequence_deadline = min(
-            (self._first_starts.get(player, batch_start) - lead_time for player in affected),
-            default=batch_start,
-        )
-        return tuple(replace(move, deadline=sequence_deadline) for move in moves)
+        return search, tuple(desired[i] for i in self._indices)

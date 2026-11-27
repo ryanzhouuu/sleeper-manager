@@ -27,12 +27,16 @@ class LineupMoveSearch:
     bench_capacity: int | None
     deadline: datetime
 
+    def fits_bench(self, desired: Lineup) -> bool:
+        """Return whether the players left on the bench fit its capacity."""
+        desired_bench_count = len(self.roster) - sum(player is not None for player in desired)
+        return self.bench_capacity is None or desired_bench_count <= self.bench_capacity
+
     def find(self, observed: Lineup, desired: Lineup) -> tuple[LineupMove, ...]:
         """Find a shortest legal sequence, failing closed at the exploration limit."""
         if observed == desired:
             return ()
-        desired_bench_count = len(self.roster) - sum(player is not None for player in desired)
-        if self.bench_capacity is not None and desired_bench_count > self.bench_capacity:
+        if not self.fits_bench(desired):
             raise WeeklyPlanError("No legal lineup sequence fits the bench capacity")
         serial = count()
         mismatch = _mismatches(observed, desired)
