@@ -45,3 +45,32 @@ def test_postgame_sample_count_must_be_positive(count: int) -> None:
 def test_postgame_confidence_must_be_a_probability(confidence: float) -> None:
     with pytest.raises(ValueError, match="confidence must be between zero and one"):
         WeeklyPlanPolicyConfig(minimum_lock_in_confidence=confidence)
+
+
+def test_simulated_batch_locks_stay_in_place_without_move_searches(monkeypatch) -> None:
+    """Locking a just-finished player in the slot he played needs no moves to verify."""
+    from sleeper_manager.decisions import completed_scores
+
+    verified = []
+    original = completed_scores.PreparedCompletion
+
+    def counted(state):
+        verified.append(state)
+        return original(state)
+
+    monkeypatch.setattr(completed_scores, "PreparedCompletion", counted)
+    spread = ((0, 1), (25, 2), (50, 1))
+    state = _state(
+        tuple(
+            _opportunity(
+                player, f"{player}-{day}", NOW + timedelta(hours=1, days=day), ("PG",), spread
+            )
+            for player in ("p1", "p2", "p3")
+            for day in (0, 1, 2)
+        ),
+    )
+
+    decision = score_weekly_options(state, config=WeeklyPlanPolicyConfig(scenario_count=16))
+
+    assert len(decision.batch_game_ids) == 3
+    assert verified == []

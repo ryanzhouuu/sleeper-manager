@@ -14,7 +14,7 @@ from sleeper_manager.decisions.lineup import SlotAssignment
 from sleeper_manager.decisions.win_probability import WinObjective
 from sleeper_manager.domain.planning_actions import RecoveryObligation
 
-WEEKLY_PLANNER_VERSION = "weekly-planner-v7"
+WEEKLY_PLANNER_VERSION = "weekly-planner-v8"
 DEFAULT_MOVE_LEAD_TIME = timedelta(minutes=10)
 
 

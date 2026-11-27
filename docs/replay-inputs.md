@@ -172,8 +172,8 @@ not block an otherwise supported full replay. Original bundle coverage is preser
 standalone Lock-In diagnostics retain their embedded-projection requirements.
 Identity, outcome, membership, schedule, and unsupported-scoring failures still block.
 
-The default reference configuration is `full-advisor-replay-v7` with
-`weekly-planner-v7`: weekly planner and
+The default reference configuration is `full-advisor-replay-v8` with
+`weekly-planner-v8`: weekly planner and
 Lock-In policy each use 2,000 scenarios, seed 0, and tie tolerance 0.01; lineup moves use
 a ten-minute lead, and Lock/Pass advice uses the live 0.50 majority rule. A run fails closed
 on blocked point-in-time projections, omitted or position-ineligible active starters,

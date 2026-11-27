@@ -27,7 +27,6 @@ from sleeper_manager.decisions._weekly_plan_inputs import (
     option_candidates,
     scenario_input,
 )
-from sleeper_manager.decisions._weekly_plan_lock_targets import recourse_lock_targets
 from sleeper_manager.decisions._weekly_plan_models import (
     TerminalValueApproximation,
     WeeklyPlanDecision,
@@ -164,7 +163,6 @@ def score_weekly_options(
         minimum_confidence=policy_config.minimum_lock_in_confidence,
         tie_tolerance=policy_config.tie_tolerance,
         ignored_candidate_ids=active_candidate_ids,
-        placement_options=recourse_lock_targets(state, batch, completions),
         score_samples=samples,
         waiting_cache=_samples.waiting if _samples is not None else None,
     )

@@ -142,7 +142,9 @@ cannot discard another active starter or relocate an accepted lock.
 Completed-score comparisons evaluate every placement accepted by move verification
 and every distinct continuation, using shared scenario draws and an approximate
 later-week continuation in which each player counts the game a lock-or-wait rule
-keeps. Duplicate player/slot combinations are pruned before evaluation. Move-verification limits, runtime limits, or uncertain evidence can
+keeps. Simulated locks for the next tipoff stay in the slot each player started, so
+they need no move checks. Duplicate player/slot combinations are pruned before
+evaluation. Move-verification limits, runtime limits, or uncertain evidence can
 still make advice or totals unavailable. These changes do not claim a weekly
 scoring improvement or automatic lock detection.
 

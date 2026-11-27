@@ -1,6 +1,6 @@
 """Value a bounded observe/Lock/Pass stage before a lock-or-wait future continuation."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import ceil
 
@@ -10,7 +10,6 @@ from sleeper_manager.decisions._weekly_plan_continuations import (
     ContinuationRule,
     PreparedContinuationTopology,
 )
-from sleeper_manager.decisions._weekly_plan_lock_targets import LockChoices
 from sleeper_manager.decisions.lineup import AssignmentCandidate, AssignmentResult
 from sleeper_manager.decisions.simulation import Scenario, ScenarioInput, SimulationError
 from sleeper_manager.domain.planning import StarterSlot
@@ -55,15 +54,15 @@ def recourse_terminal_values(
     minimum_confidence: float,
     tie_tolerance: float,
     ignored_candidate_ids: frozenset[str] = frozenset(),
-    placement_options: Mapping[AssignmentResult, LockChoices] | None = None,
     score_samples: dict[AssignmentResult, tuple[float, ...]] | None = None,
     waiting_cache: WaitingValueCache | None = None,
 ) -> dict[AssignmentResult, float]:
     """Choose joint batch locks using inner draws, then score them on outer draws.
 
-    Supplied placements include executable pre-lock realignment. The stage resolves the batch
-    together; each later player then counts the game a lock-or-wait rule keeps. It does not
-    simulate later reforecasting, and later lineups still see each player's counted score.
+    Current placements are the modeled lock slots, so simulated locks need no move checks.
+    The stage resolves the batch together; each later player then counts the game a
+    lock-or-wait rule keeps. It does not simulate later reforecasting, and later lineups still
+    see each player's counted score.
     """
     if not scenarios or not postgame_scenarios:
         raise SimulationError("Postgame recourse rollout requires scenarios")
@@ -89,21 +88,7 @@ def recourse_terminal_values(
         )
         for key in set(assignment_keys.values())
     }
-    if placement_options:
-        for assignment, options in placement_options.items():
-            key = assignment_keys[assignment]
-            subsets[key] = tuple(
-                tuple(
-                    _Placement(sample, player, slot_bits[index]) for sample, player, index in choice
-                )
-                for choice in options
-            )
     continuation_subsets = {subset for options in subsets.values() for subset in options}
-    for subset in tuple(continuation_subsets):
-        continuation_subsets.update(
-            tuple(item for index, item in enumerate(subset) if mask & (1 << index))
-            for mask in range(1 << len(subset))
-        )
     continuations = {
         subset: _Continuation(
             (fixed_players | frozenset(item.player_id for item in subset)) & topology.player_ids,

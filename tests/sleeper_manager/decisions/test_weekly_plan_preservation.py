@@ -59,7 +59,8 @@ def test_first_tipoff_does_not_clear_eight_later_starters() -> None:
     assert plan.expected_terminal_score == 216
 
 
-def test_valuable_center_util_swap_preserves_both_starters() -> None:
+def test_valuable_center_util_swap_happens_before_the_early_game() -> None:
+    """Simulated locks stay where a player played, so the swap precedes his tipoff."""
     state = _state(
         (
             _opportunity("early", "early", NOW + timedelta(hours=1), ("C",), ((60, 1),)),
@@ -72,10 +73,11 @@ def test_valuable_center_util_swap_preserves_both_starters() -> None:
 
     plan = build_weekly_plan(state, policy=POLICY)
 
-    assert tuple(item.player_id for item in plan.desired_assignments) == ("later", "early")
+    assert tuple(item.player_id for item in plan.desired_assignments) == ("early", "later")
     assert plan.expected_terminal_score == 160
-    assert plan.observed_terminal_score == 160
-    assert plan.moves == ()
+    assert plan.observed_terminal_score == 130
+    assert [(move.player_id, move.swap_player_id) for move in plan.moves] == [("early", "later")]
+    assert plan.moves[0].deadline < NOW + timedelta(hours=1)
 
 
 def test_selected_bench_player_can_still_replace_a_later_starter() -> None:
