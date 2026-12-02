@@ -136,6 +136,33 @@ def test_latest_pre_tipoff_nonstarter_snapshot_replaces_stale_slot(tmp_path) -> 
     asyncio.run(exercise())
 
 
+def test_schedules_cached_at_different_times_keep_the_game_watched(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """A stale in-progress status cannot drop a game the other team's schedule shows final."""
+
+    async def exercise() -> None:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        final = _game("g1", start=NOW - timedelta(hours=10), status=GameStatus.FINAL)
+        halftime = replace(
+            final,
+            status=GameStatus.UNKNOWN,
+            source=replace(final.source, retrieved_at=NOW - timedelta(hours=9)),
+        )
+        inputs = _inputs(schedule_results=(_schedule_result(final), _schedule_result(halftime)))
+
+        await sync_live_lock_in_opportunities(inputs, repository=repository, observed_at=NOW)
+
+        stored = await repository.get_lock_in_opportunity(
+            LockInOpportunityKey("league-1", 1, 1, "p1", "g1")
+        )
+        work = await repository.list_scheduled_work(kind=DueWorkKind.POSTGAME)
+        assert stored is not None
+        assert stored.status is LockInOpportunityStatus.FINALIZING
+        assert [item.game_id for item in work] == ["g1"]
+
+    asyncio.run(exercise())
+
+
 def test_missing_starter_or_conflicting_eligibility_suppresses_action(tmp_path) -> None:  # type: ignore[no-untyped-def]
     """Mark unsafe pre-tipoff evidence ineligible instead of inventing a slot."""
 

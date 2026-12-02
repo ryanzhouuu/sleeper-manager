@@ -22,6 +22,7 @@ from sleeper_manager.persistence.lock_in_opportunities import (
     LockInOpportunityKey,
     LockInOpportunityRecord,
 )
+from sleeper_manager.workflows.game_reports import reconciled_game
 from sleeper_manager.workflows.lock_in_evidence import merge_lock_in_opportunity_evidence
 from sleeper_manager.workflows.planning_inputs import (
     LivePlanningInputs,
@@ -113,27 +114,16 @@ def _in_window_games(inputs: LivePlanningInputs) -> tuple[ScheduledGame, ...]:
             if not inputs.week_window.contains(game.start_time):
                 continue
             previous = indexed.get(game.provider_id)
-            if previous is not None and _game_facts(previous) != _game_facts(game):
+            reconciled = game if previous is None else reconciled_game(previous, game)
+            if reconciled is None:
                 conflicts.add(game.provider_id)
                 continue
-            indexed[game.provider_id] = game
+            indexed[game.provider_id] = reconciled
     return tuple(
         sorted(
             (game for key, game in indexed.items() if key not in conflicts),
             key=lambda game: (game.start_time, game.provider_id),
         )
-    )
-
-
-def _game_facts(game: ScheduledGame) -> tuple[object, ...]:
-    """Return schedule facts whose conflict would make an opportunity unsafe."""
-
-    return (
-        game.start_time,
-        game.status,
-        game.home_team_id,
-        game.away_team_id,
-        game.finalized_at,
     )
 
 

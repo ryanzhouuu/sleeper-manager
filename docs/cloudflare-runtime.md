@@ -120,7 +120,9 @@ resources, invalid JSON, and schema drift fail explicitly; custom base URLs stay
 
 Each planning run fetches a fresh ESPN injury snapshot, shared by manager and opponent
 collection, and updates the persisted cache with the provider's original timestamps.
-Team rosters and schedules retain their existing cache windows. Injury fetch failures
+Team rosters and schedules retain their existing cache windows. When two cached team
+schedules report one game differently, the newest game status wins; differing tipoffs,
+teams, or venues still block advice as ambiguous event ordering. Injury fetch failures
 produce the `injury_data_unavailable` warning instead of blocking advice; planning does
 not substitute the previous cached snapshot or treat missing designations as healthy.
 Valid official game reports still apply. Actionable lineup and Lock/Pass notifications

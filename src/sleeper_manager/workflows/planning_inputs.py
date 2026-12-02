@@ -37,6 +37,7 @@ from sleeper_manager.domain.player_game_evidence import PlayerGameEvidence
 from sleeper_manager.domain.projection import ProjectionSnapshot
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.projections.live_baseline import LiveProjectionTarget
+from sleeper_manager.workflows.game_reports import reconciled_game
 from sleeper_manager.workflows.planning_history import reconcile_player_games
 from sleeper_manager.workflows.retained_weekly_locks import retained_weekly_locks
 
@@ -513,21 +514,21 @@ def _in_window_games(
     blocking: list[PlanningReasonCode],
 ) -> tuple[tuple[ScheduledGame, ...], dict[str, tuple[str, ...]]]:
     indexed: dict[str, ScheduledGame] = {}
-    facts_by_id: dict[str, tuple[object, ...]] = {}
     provenance: dict[str, list[str]] = {}
     for result in results:
         if result.quality.state is DataQualityState.ERROR:
             continue
         for game in result.games:
-            facts = _canonical_game_facts(game)
             previous = indexed.get(game.provider_id)
             if previous is not None:
                 provenance[game.provider_id].append(result.resource)
-                if facts_by_id[game.provider_id] != facts:
+                reconciled = reconciled_game(previous, game)
+                if reconciled is None:
                     blocking.append(PlanningReasonCode.AMBIGUOUS_EVENT_ORDER)
+                else:
+                    indexed[game.provider_id] = reconciled
                 continue
             indexed[game.provider_id] = game
-            facts_by_id[game.provider_id] = facts
             provenance[game.provider_id] = [result.resource]
     games = tuple(
         game
@@ -535,18 +536,6 @@ def _in_window_games(
         if window.contains(game.start_time)
     )
     return games, {game.provider_id: tuple(provenance.get(game.provider_id, ())) for game in games}
-
-
-def _canonical_game_facts(game: ScheduledGame) -> tuple[object, ...]:
-    return (
-        game.start_time,
-        game.status.value,
-        game.home_team_id,
-        game.away_team_id,
-        game.finalized_at,
-        game.venue_id,
-        game.neutral_site,
-    )
 
 
 def _availability_by_provider(

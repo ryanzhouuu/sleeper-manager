@@ -1,6 +1,7 @@
 """Live team-week state assembly from complete and degraded planning inputs."""
 
-from datetime import timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -8,6 +9,7 @@ from sleeper_manager.domain.nba import (
     DataQualityReport,
     DataQualityState,
     GameStatus,
+    ScheduledGame,
     SourceMetadata,
 )
 from sleeper_manager.domain.planning import (
@@ -204,6 +206,57 @@ def test_conflicting_game_facts_still_block() -> None:
                 games=(conflicting,),
                 quality=_quality(resource="espn:team-schedule:14"),
             ),
+        ),
+    )
+    state = build_live_team_week_state(inputs, decision_time=NOW)
+
+    assert PlanningReasonCode.AMBIGUOUS_EVENT_ORDER in state.blocking_reasons
+
+
+def _retrieved(game: ScheduledGame, at: datetime) -> ScheduledGame:
+    return replace(game, source=replace(game.source, retrieved_at=at))
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_schedules_cached_at_different_times_use_the_newest_game_status(
+    newest_first: bool,
+) -> None:
+    """A halftime snapshot cached for one team cannot contradict the other team's final."""
+    tipoff = NOW - timedelta(hours=10)
+    halftime = _retrieved(
+        _game(start=tipoff, status=GameStatus.UNKNOWN), tipoff + timedelta(minutes=70)
+    )
+    final = _retrieved(_game(start=tipoff, status=GameStatus.FINAL), RETRIEVED_AT)
+    results = (
+        _schedule_result(halftime, resource="espn:team-schedule:12"),
+        _schedule_result(final, resource="espn:team-schedule:14"),
+    )
+    inputs = _inputs(schedule_results=results[::-1] if newest_first else results)
+    state = build_live_team_week_state(inputs, decision_time=NOW)
+
+    assert PlanningReasonCode.AMBIGUOUS_EVENT_ORDER not in state.blocking_reasons
+    assert {game.status for game in state.opportunities} == {PlanningGameStatus.FINAL}
+
+
+def test_conflicting_statuses_retrieved_together_still_block() -> None:
+    inputs = _inputs(
+        schedule_results=(
+            _schedule_result(_game()),
+            _schedule_result(_game(status=GameStatus.POSTPONED), resource="espn:team-schedule:14"),
+        ),
+    )
+    state = build_live_team_week_state(inputs, decision_time=NOW)
+
+    assert PlanningReasonCode.AMBIGUOUS_EVENT_ORDER in state.blocking_reasons
+
+
+def test_newer_schedule_with_a_different_tipoff_still_blocks() -> None:
+    older = _retrieved(_game(), RETRIEVED_AT - timedelta(hours=6))
+    moved = _game(start=NOW + timedelta(hours=5))
+    inputs = _inputs(
+        schedule_results=(
+            _schedule_result(older),
+            _schedule_result(moved, resource="espn:team-schedule:14"),
         ),
     )
     state = build_live_team_week_state(inputs, decision_time=NOW)
