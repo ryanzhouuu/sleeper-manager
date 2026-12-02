@@ -9,7 +9,8 @@ import pytest
 
 from sleeper_manager.decisions.team_recommendation import build_team_recommendation
 from sleeper_manager.domain.lock_in import LockInOpportunityStatus as Status
-from sleeper_manager.domain.planning import PlanningReasonCode
+from sleeper_manager.domain.planning import PlanningReasonCode, PlanStatus
+from sleeper_manager.workflows.planning_inputs import LiveProjectionResult
 from sleeper_manager.workflows.recommendation_state import refreshed_team_state
 from tests.sleeper_manager.persistence.test_lock_in_opportunity_persistence import (
     _opportunity,
@@ -17,10 +18,13 @@ from tests.sleeper_manager.persistence.test_lock_in_opportunity_persistence impo
 )
 from tests.sleeper_manager.workflows.planning_inputs_support import (
     NOW,
+    _eligibility,
     _game,
+    _identity,
     _inputs,
     _profile,
     _schedule_result,
+    _snapshot,
 )
 
 
@@ -83,6 +87,39 @@ def test_departed_lock_retains_score_and_slot_without_future_opportunities(
         assert plan.fixed_slots == state.fixed_slots
         assert all(action.player_id != "p1" for action in plan.score_actions)
         assert all(move.outgoing_player_id != "p1" for move in plan.moves)
+
+    asyncio.run(exercise())
+
+
+def test_replacing_a_departed_locked_player_does_not_overfill_the_bench(tmp_path: Path) -> None:
+    """The retained score fills a starter slot without using the replacement's roster spot."""
+
+    async def exercise() -> None:
+        repository = await _repository("sqlite", tmp_path)
+        await repository.upsert_lock_in_opportunity(departed_lock())
+        players = ("p2", "p3", "p4")
+        inputs = replace(
+            _inputs(
+                _profile(player_ids=players, starter_ids=(None, "p2")),
+                schedule_results=(_schedule_result(_game("g2")),),
+                projections=(LiveProjectionResult("p2", "g2", _snapshot("p2", "g2"), None),),
+            ),
+            player_eligibility=tuple(_eligibility(player, ("C",)) for player in players),
+            identities=tuple(
+                _identity(
+                    player,
+                    provider_player_id=f"provider-{player}",
+                    provider_team_id="12" if player == "p2" else "99",
+                )
+                for player in players
+            ),
+        )
+
+        state = await refreshed_team_state(inputs, repository, NOW)
+        plan = build_team_recommendation(state)
+
+        assert [row.player_id for row in state.fixed_slots] == ["p1"]
+        assert plan.status is not PlanStatus.BLOCKED, plan.blocking_detail
 
     asyncio.run(exercise())
 

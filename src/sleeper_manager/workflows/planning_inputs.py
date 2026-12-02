@@ -346,7 +346,9 @@ def build_live_team_week_state(
             decision_time=decision_time,
             starter_slots=starter_slots,
             roster_player_ids=tuple(dict.fromkeys(roster_player_ids)),
-            bench_capacity=sum(slot.position == "BN" for slot in profile.roster_slots),
+            # A retained lock fills a starter slot without using a Sleeper roster spot.
+            bench_capacity=sum(slot.position == "BN" for slot in profile.roster_slots)
+            + len(retained),
             reserve_player_ids=roster.reserve_ids if roster is not None else (),
             week_ends_at=inputs.week_window.ends_at,
             roster_eligibility=tuple(sorted(positions_by_player.items())),
