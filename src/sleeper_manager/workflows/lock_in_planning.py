@@ -37,6 +37,15 @@ from sleeper_manager.workflows.postgame_observations import (
 from sleeper_manager.workflows.postgame_types import DirectGameSummarySource
 
 _POSTGAME_INITIAL_DELAY = timedelta(hours=2)
+_UNDECIDED_STATUSES = frozenset(
+    {
+        LockInOpportunityStatus.SCHEDULED,
+        LockInOpportunityStatus.ACTIVE,
+        LockInOpportunityStatus.FINALIZING,
+        LockInOpportunityStatus.ACTIONABLE,
+        LockInOpportunityStatus.RECONCILIATION_REQUIRED,
+    }
+)
 
 
 async def sync_live_lock_in_opportunities(
@@ -82,9 +91,48 @@ async def sync_live_lock_in_opportunities(
             previous = watched_games.get(game.provider_id)
             watch_deadline = max(deadline, previous[1]) if previous else deadline
             watched_games[game.provider_id] = (game, watch_deadline)
+    await _close_departed_opportunities(
+        inputs, roster.player_ids, repository=repository, observed_at=observed_at
+    )
     for game, deadline in watched_games.values():
         await repository.upsert_scheduled_work(
             _postgame_work(game, deadline=deadline, observed_at=observed_at)
+        )
+
+
+async def _close_departed_opportunities(
+    inputs: LivePlanningInputs,
+    roster_player_ids: tuple[str, ...],
+    *,
+    repository: AsyncRuntimeStateRepository,
+    observed_at: datetime,
+) -> None:
+    """Forfeit undecided games of players who left; a Sleeper lock still restores its game."""
+
+    if not roster_player_ids:
+        return
+    profile = inputs.league_profile
+    records = await repository.list_week_lock_in_opportunities(
+        profile.league_id, inputs.week_window.week
+    )
+    for record in records:
+        if (
+            record.key.roster_id != profile.manager_roster_id
+            or record.key.player_id in roster_player_ids
+            or record.status not in _UNDECIDED_STATUSES
+        ):
+            continue
+        # Only a started game is lost for good; re-adding the player reopens an unplayed one.
+        forfeited = profile.retrieved_at >= record.scheduled_start
+        trace = {**json.loads(record.trace_json), "eligibility_forfeited": forfeited}
+        await repository.update_lock_in_opportunity(
+            replace(
+                record,
+                status=LockInOpportunityStatus.INELIGIBLE,
+                updated_at=observed_at,
+                trace_json=json.dumps(trace),
+            ),
+            expected_version=record.row_version,
         )
 
 

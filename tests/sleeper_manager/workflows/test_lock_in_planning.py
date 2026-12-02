@@ -4,6 +4,8 @@ import asyncio
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
+
 from sleeper_manager.domain.lock_in import LockInOpportunityStatus
 from sleeper_manager.domain.nba import GameStatus
 from sleeper_manager.persistence.async_sqlite import AsyncSQLiteStateRepository
@@ -159,6 +161,116 @@ def test_schedules_cached_at_different_times_keep_the_game_watched(tmp_path) -> 
         assert stored is not None
         assert stored.status is LockInOpportunityStatus.FINALIZING
         assert [item.game_id for item in work] == ["g1"]
+
+    asyncio.run(exercise())
+
+
+def test_departed_player_games_close_without_reopening_started_scores(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Leaving the roster forfeits a started game but only suspends an unplayed one."""
+
+    async def exercise() -> None:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        started = _game("g1", start=NOW + timedelta(hours=2))
+        upcoming = _game("g2", start=NOW + timedelta(days=1))
+        before = _inputs(schedule_results=(_schedule_result(started, upcoming),))
+        await sync_live_lock_in_opportunities(before, repository=repository, observed_at=NOW)
+        after_tipoff = started.start_time + timedelta(hours=3)
+        departed = replace(
+            before,
+            league_profile=_profile(
+                player_ids=("p2",), starter_ids=(None, "p2"), retrieved_at=after_tipoff
+            ),
+        )
+
+        await sync_live_lock_in_opportunities(
+            departed, repository=repository, observed_at=after_tipoff
+        )
+
+        for game_id in ("g1", "g2"):
+            for player_id in ("p1", "p2"):
+                row = await repository.get_lock_in_opportunity(
+                    LockInOpportunityKey("league-1", 1, 1, player_id, game_id)
+                )
+                assert row is not None
+                closed = row.status is LockInOpportunityStatus.INELIGIBLE
+                assert closed is (player_id == "p1")
+
+        returned = replace(
+            before,
+            league_profile=_profile(retrieved_at=after_tipoff + timedelta(hours=1)),
+        )
+        await sync_live_lock_in_opportunities(
+            returned, repository=repository, observed_at=after_tipoff + timedelta(hours=1)
+        )
+
+        statuses = {
+            game_id: (
+                await repository.get_lock_in_opportunity(
+                    LockInOpportunityKey("league-1", 1, 1, "p1", game_id)
+                )
+            ).status
+            for game_id in ("g1", "g2")
+        }
+        assert statuses == {
+            "g1": LockInOpportunityStatus.INELIGIBLE,
+            "g2": LockInOpportunityStatus.SCHEDULED,
+        }
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        LockInOpportunityStatus.ACKNOWLEDGED_LOCKED,
+        LockInOpportunityStatus.ACKNOWLEDGED_PASSED,
+        LockInOpportunityStatus.AUTOMATIC_FINAL,
+        LockInOpportunityStatus.EXPIRED,
+    ],
+)
+def test_departed_player_settled_games_stay_settled(  # type: ignore[no-untyped-def]
+    tmp_path, status: LockInOpportunityStatus
+) -> None:
+    async def exercise() -> None:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        inputs = _inputs(schedule_results=(_schedule_result(_game("g1")),))
+        await sync_live_lock_in_opportunities(inputs, repository=repository, observed_at=NOW)
+        key = LockInOpportunityKey("league-1", 1, 1, "p1", "g1")
+        row = await repository.get_lock_in_opportunity(key)
+        assert row is not None
+        await repository.update_lock_in_opportunity(
+            replace(row, status=status), expected_version=row.row_version
+        )
+        departed = replace(
+            inputs, league_profile=_profile(player_ids=("p2",), starter_ids=(None, "p2"))
+        )
+
+        await sync_live_lock_in_opportunities(departed, repository=repository, observed_at=NOW)
+
+        stored = await repository.get_lock_in_opportunity(key)
+        assert stored is not None and stored.status is status
+
+    asyncio.run(exercise())
+
+
+def test_an_empty_roster_read_closes_no_games(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """A missing player list is not evidence that every player departed."""
+
+    async def exercise() -> None:
+        repository = AsyncSQLiteStateRepository(tmp_path / "state.db")
+        await repository.initialize()
+        inputs = _inputs(schedule_results=(_schedule_result(_game("g1")),))
+        await sync_live_lock_in_opportunities(inputs, repository=repository, observed_at=NOW)
+        unread = replace(inputs, league_profile=_profile(player_ids=(), starter_ids=()))
+
+        await sync_live_lock_in_opportunities(unread, repository=repository, observed_at=NOW)
+
+        stored = await repository.get_lock_in_opportunity(
+            LockInOpportunityKey("league-1", 1, 1, "p1", "g1")
+        )
+        assert stored is not None and stored.status is LockInOpportunityStatus.SCHEDULED
 
     asyncio.run(exercise())
 
