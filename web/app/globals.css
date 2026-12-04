@@ -93,10 +93,32 @@ ul {
   white-space: pre-line;
 }
 
-.day {
+.day > summary {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  gap: 1ch;
+  cursor: pointer;
+  list-style: none;
+}
+
+.day > summary::-webkit-details-marker {
+  display: none;
+}
+
+.day > summary::before {
+  content: "▸";
+  color: var(--accent);
+}
+
+.day[open] > summary::before {
+  content: "▾";
+}
+
+.day[data-past] > summary {
+  opacity: 0.6;
+}
+
+.day > .rows {
+  margin-top: 0.25rem;
 }
 
 .day + .day {

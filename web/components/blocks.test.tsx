@@ -150,7 +150,11 @@ describe("RecommendationBlock", () => {
 describe("GamesBlock", () => {
   it("groups by local day in start order", () => {
     const html = renderToStaticMarkup(
-      <GamesBlock games={document.games} timeZone={document.league.timezone} />,
+      <GamesBlock
+        games={document.games}
+        timeZone={document.league.timezone}
+        now={new Date("2026-10-22T15:00:00Z")}
+      />,
     );
 
     expect(html.indexOf("Wed Oct 21")).toBeLessThan(html.indexOf("Thu Oct 22"));
@@ -162,12 +166,48 @@ describe("GamesBlock", () => {
     );
   });
 
+  it("opens today and collapses and dims earlier days", () => {
+    const html = renderToStaticMarkup(
+      <GamesBlock
+        games={document.games}
+        timeZone={document.league.timezone}
+        now={new Date("2026-10-22T15:00:00Z")}
+      />,
+    );
+
+    expect(html).toContain(
+      '<details class="day" data-past="true"><summary><h3 class="label">Wed Oct 21 · 2 games</h3>',
+    );
+    expect(html).toContain(
+      '<details class="day" open=""><summary><h3 class="label">Thu Oct 22 · 1 game</h3>',
+    );
+  });
+
+  it("opens today by the league's clock rather than UTC", () => {
+    const html = renderToStaticMarkup(
+      <GamesBlock
+        games={document.games}
+        timeZone={document.league.timezone}
+        now={new Date("2026-10-22T04:00:00Z")}
+      />,
+    );
+
+    expect(html).toContain(
+      '<details class="day" open=""><summary><h3 class="label">Wed Oct 21',
+    );
+    expect(html).not.toContain("data-past");
+  });
+
   it.each([
     ["empty", "no games this week."],
     ["unavailable", "games could not be loaded."],
   ] as const)("shows only the %s sentence", (status, sentence) => {
     const html = renderToStaticMarkup(
-      <GamesBlock games={{ status, items: [] }} timeZone="America/Chicago" />,
+      <GamesBlock
+        games={{ status, items: [] }}
+        timeZone="America/Chicago"
+        now={new Date("2026-10-22T15:00:00Z")}
+      />,
     );
 
     expect(html).toContain(sentence);

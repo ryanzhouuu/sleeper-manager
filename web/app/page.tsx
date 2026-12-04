@@ -65,7 +65,13 @@ export default async function HomePage() {
             {
               id: "week",
               label: "this week",
-              content: <GamesBlock games={games} timeZone={league.timezone} />,
+              content: (
+                <GamesBlock
+                  games={games}
+                  timeZone={league.timezone}
+                  now={new Date()}
+                />
+              ),
             },
             { id: "help", label: "help", content: <HelpPanel /> },
           ]}

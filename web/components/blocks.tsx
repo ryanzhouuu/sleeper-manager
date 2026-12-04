@@ -1,5 +1,6 @@
 import {
   MISSING,
+  calendarDayKey,
   formatLocalTime,
   formatLockProgress,
   formatPercent,
@@ -7,6 +8,7 @@ import {
   formatRecord,
   formatScore,
   groupGamesByDay,
+  openDayKey,
   opponentLabel,
 } from "@/lib/format";
 import type {
@@ -129,12 +131,18 @@ function PlayerName({
   );
 }
 
+function gameCount(count: number): string {
+  return `${count} ${count === 1 ? "game" : "games"}`;
+}
+
 export function GamesBlock({
   games,
   timeZone,
+  now,
 }: {
   games: HomeDocument["games"];
   timeZone: string;
+  now: Date;
 }) {
   if (games.status !== "ready") {
     return (
@@ -144,12 +152,22 @@ export function GamesBlock({
       </section>
     );
   }
+  const days = groupGamesByDay(games.items, timeZone);
+  const todayKey = calendarDayKey(now, timeZone);
+  const openKey = openDayKey(days, todayKey);
   return (
     <section className="block">
       <h2 className="label">this week</h2>
-      {groupGamesByDay(games.items, timeZone).map((day) => (
-        <div key={day.key} className="day">
-          <h3 className="label">{day.label}</h3>
+      {days.map((day) => (
+        <details
+          key={day.key}
+          className="day"
+          open={day.key === openKey}
+          data-past={day.key < todayKey ? "true" : undefined}
+        >
+          <summary>
+            <h3 className="label">{`${day.label} · ${gameCount(day.games.length)}`}</h3>
+          </summary>
           <ul className="rows">
             {day.games.map((game, index) => (
               <li key={index} className="row game-row">
@@ -178,7 +196,7 @@ export function GamesBlock({
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ))}
     </section>
   );
