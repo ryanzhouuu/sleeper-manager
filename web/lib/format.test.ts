@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  calendarDayKey,
   formatLocalTime,
   formatPointsFor,
   formatRecord,
   formatScore,
   groupGamesByDay,
+  openDayKey,
   opponentLabel,
 } from "./format";
 import type { GameItem } from "./home";
@@ -39,6 +41,39 @@ describe("groupGamesByDay", () => {
     const days = groupGamesByDay([game("2026-10-22T04:30:00Z")], "UTC");
 
     expect(days[0].label).toBe("Thu Oct 22");
+  });
+});
+
+describe("calendarDayKey", () => {
+  it("names the calendar day in the given timezone", () => {
+    const instant = new Date("2026-10-22T04:30:00Z");
+
+    expect(calendarDayKey(instant, "America/Chicago")).toBe("2026-10-21");
+    expect(calendarDayKey(instant, "UTC")).toBe("2026-10-22");
+  });
+});
+
+describe("openDayKey", () => {
+  const days = groupGamesByDay(
+    [game("2026-10-21T23:00:00Z"), game("2026-10-23T23:00:00Z")],
+    "America/Chicago",
+  );
+
+  it("opens today when today has games", () => {
+    expect(openDayKey(days, "2026-10-21")).toBe("2026-10-21");
+  });
+
+  it("opens the next day with games when today has none", () => {
+    expect(openDayKey(days, "2026-10-22")).toBe("2026-10-23");
+    expect(openDayKey(days, "2026-10-19")).toBe("2026-10-21");
+  });
+
+  it("opens the last day once the week is over", () => {
+    expect(openDayKey(days, "2026-10-25")).toBe("2026-10-23");
+  });
+
+  it("opens nothing without games", () => {
+    expect(openDayKey([], "2026-10-21")).toBeNull();
   });
 });
 

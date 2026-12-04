@@ -8,16 +8,29 @@ export interface GameDay {
   games: GameItem[];
 }
 
-export function groupGamesByDay(
-  items: readonly GameItem[],
-  timeZone: string,
-): GameDay[] {
-  const keyFormat = new Intl.DateTimeFormat("en-CA", {
+/** `YYYY-MM-DD` in the given timezone, so keys compare chronologically as strings. */
+export function calendarDayKey(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  });
+  }).format(instant);
+}
+
+/** Today if it has games, else the next day with games, else the last day. */
+export function openDayKey(
+  days: readonly GameDay[],
+  todayKey: string,
+): string | null {
+  const current = days.find((day) => day.key >= todayKey);
+  return (current ?? days.at(-1))?.key ?? null;
+}
+
+export function groupGamesByDay(
+  items: readonly GameItem[],
+  timeZone: string,
+): GameDay[] {
   const labelFormat = new Intl.DateTimeFormat("en-US", {
     timeZone,
     weekday: "short",
@@ -29,7 +42,7 @@ export function groupGamesByDay(
     (a, b) => a.start.getTime() - b.start.getTime(),
   );
   for (const game of ordered) {
-    const key = keyFormat.format(game.start);
+    const key = calendarDayKey(game.start, timeZone);
     let day = days.get(key);
     if (!day) {
       day = {
