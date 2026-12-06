@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import datetime, timedelta
 from hashlib import sha256
 
 from sleeper_manager.domain.eligibility import eligible_for_slot
-from sleeper_manager.domain.lock_in import LockInOpportunityStatus
+from sleeper_manager.domain.lock_in import UNDECIDED_LOCK_IN_STATUSES, LockInOpportunityStatus
 from sleeper_manager.domain.nba import GameStatus, ScheduledGame
 from sleeper_manager.domain.scoring import calculate_fantasy_points
 from sleeper_manager.persistence.base import (
@@ -37,15 +38,6 @@ from sleeper_manager.workflows.postgame_observations import (
 from sleeper_manager.workflows.postgame_types import DirectGameSummarySource
 
 _POSTGAME_INITIAL_DELAY = timedelta(hours=2)
-_UNDECIDED_STATUSES = frozenset(
-    {
-        LockInOpportunityStatus.SCHEDULED,
-        LockInOpportunityStatus.ACTIVE,
-        LockInOpportunityStatus.FINALIZING,
-        LockInOpportunityStatus.ACTIONABLE,
-        LockInOpportunityStatus.RECONCILIATION_REQUIRED,
-    }
-)
 
 
 async def sync_live_lock_in_opportunities(
@@ -53,8 +45,9 @@ async def sync_live_lock_in_opportunities(
     *,
     repository: AsyncRuntimeStateRepository,
     observed_at: datetime,
-) -> None:
-    """Persist current roster schedule evidence and one postgame row per NBA game."""
+    refresh_locks: Callable[[LivePlanningInputs], Awaitable[LivePlanningInputs]] | None = None,
+) -> LivePlanningInputs:
+    """Seed rows for lock reconciliation before deriving the shared postgame watches."""
 
     profile = inputs.league_profile
     roster = next(item for item in profile.rosters if item.roster_id == profile.manager_roster_id)
@@ -63,7 +56,7 @@ async def sync_live_lock_in_opportunities(
     games = _in_window_games(inputs)
     games_by_team = _games_by_team(games)
     starters = _starter_evidence(inputs, roster.starter_ids, eligibility)
-    watched_games: dict[str, tuple[ScheduledGame, datetime]] = {}
+    watch_candidates: dict[str, list[tuple[str, datetime]]] = {}
     for player_id in roster.player_ids:
         identity = identities.get(player_id)
         if (
@@ -88,16 +81,23 @@ async def sync_live_lock_in_opportunities(
             await _guarded_upsert(repository, candidate)
             if candidate.status is LockInOpportunityStatus.INELIGIBLE:
                 continue
-            previous = watched_games.get(game.provider_id)
-            watch_deadline = max(deadline, previous[1]) if previous else deadline
-            watched_games[game.provider_id] = (game, watch_deadline)
+            watch_candidates.setdefault(game.provider_id, []).append((player_id, deadline))
     await _close_departed_opportunities(
         inputs, roster.player_ids, repository=repository, observed_at=observed_at
     )
-    for game, deadline in watched_games.values():
-        await repository.upsert_scheduled_work(
-            _postgame_work(game, deadline=deadline, observed_at=observed_at)
-        )
+    if refresh_locks is not None:
+        inputs = await refresh_locks(inputs)
+    for game in games:
+        deadlines = [
+            deadline
+            for player_id, deadline in watch_candidates.get(game.provider_id, ())
+            if player_id not in inputs.confirmed_sleeper_locks
+        ]
+        if deadlines:
+            await repository.upsert_scheduled_work(
+                _postgame_work(game, deadline=max(deadlines), observed_at=observed_at)
+            )
+    return inputs
 
 
 async def _close_departed_opportunities(
@@ -119,7 +119,7 @@ async def _close_departed_opportunities(
         if (
             record.key.roster_id != profile.manager_roster_id
             or record.key.player_id in roster_player_ids
-            or record.status not in _UNDECIDED_STATUSES
+            or record.status not in UNDECIDED_LOCK_IN_STATUSES
         ):
             continue
         # Only a started game is lost for good; re-adding the player reopens an unplayed one.

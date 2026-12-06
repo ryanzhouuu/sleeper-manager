@@ -103,6 +103,11 @@ total, lineup gain, confidence, and essential warnings. Recovery instructions na
 only changed slots and retain the review deadline and forfeiture consequences.
 Full lineups, bench choices, confirmed decisions, placement comparisons, and modeling
 details remain in the stored recommendation trace.
+After Sleeper confirms a weekly lock, the scheduler skips pregame planning, tipoff
+lineup reads, and postgame decisions that only cover locked players. Shared jobs
+continue for unlocked players, and daily score reconciliation can still apply
+corrections to the locked game.
+
 Confirmed weekly locks retain their accepted score and slot when a player leaves
 the current roster. This scoring view does not restore ownership or create future
 opportunities for that player; conflicting occupied slots still block advice.

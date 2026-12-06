@@ -8,6 +8,12 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from sleeper_manager.cloudflare.decision_objective import planning_win_objective
+from sleeper_manager.cloudflare.locked_advisor_work import (
+    advisor_rows,
+    cancel_locked_advisor_work,
+    sync_scheduled_advisor_inputs,
+    unresolved_postgame,
+)
 from sleeper_manager.cloudflare.planning import CloudflarePlanningAssembly
 from sleeper_manager.cloudflare.postgame_gate import unchanged_postgame_skip
 from sleeper_manager.cloudflare.scheduler_types import (
@@ -22,7 +28,6 @@ from sleeper_manager.persistence.base import (
     ScheduledWorkStatus,
 )
 from sleeper_manager.persistence.lock_in_opportunities import LockInOpportunityRecord
-from sleeper_manager.workflows.lock_in_planning import sync_live_lock_in_opportunities
 from sleeper_manager.workflows.notification_loop import NotificationLoop
 from sleeper_manager.workflows.postgame_lock_in import (
     DirectGameSummarySource,
@@ -30,7 +35,7 @@ from sleeper_manager.workflows.postgame_lock_in import (
     observe_postgame,
     recommend_postgame_batch,
 )
-from sleeper_manager.workflows.sleeper_locks import SleeperLockReader, with_sleeper_locks
+from sleeper_manager.workflows.sleeper_locks import SleeperLockReader
 
 _RETRY_DELAY = timedelta(minutes=5)
 _IN_PROGRESS_RETRY_DELAY = timedelta(minutes=15)
@@ -107,19 +112,12 @@ async def dispatch_postgame_work(
             policy=policy,
             scheduled_at=scheduled_at,
         )
-        inputs = assembly.evidence.inputs
-        await sync_live_lock_in_opportunities(
-            inputs,
+        inputs = await sync_scheduled_advisor_inputs(
+            assembly.evidence.inputs,
             repository=repository,
-            observed_at=assembly.evidence.decision_time,
+            reader=lock_reader,
+            now=assembly.evidence.decision_time,
         )
-        if lock_reader is not None:
-            inputs = await with_sleeper_locks(
-                inputs,
-                reader=lock_reader,
-                repository=repository,
-                now=assembly.evidence.decision_time,
-            )
     except Exception as error:
         return await _finish_all(
             repository,
@@ -130,6 +128,13 @@ async def dispatch_postgame_work(
             failure=FailureCategory.PROVIDER,
             detail=str(error),
         )
+    work_items, canceled = await cancel_locked_advisor_work(
+        repository,
+        work_items,
+        now=assembly.evidence.decision_time,
+        correlation_id=correlation_id,
+        inputs=inputs,
+    )
     observed: dict[str, tuple[LockInOpportunityRecord, ...]] = {}
     errors: dict[str, Exception] = {}
     for work in work_items:
@@ -171,7 +176,7 @@ async def dispatch_postgame_work(
         except Exception as error:
             errors.update({work_id: error for work_id, rows in observed.items() if rows})
 
-    attempts: list[WorkAttemptSummary] = []
+    attempts = list(canceled)
     for work in work_items:
         work_error = errors.get(work.work_id)
         failure: FailureCategory | None
@@ -200,6 +205,9 @@ async def dispatch_postgame_work(
             failure = FailureCategory.DELIVERY if game_result.outcome == "delivery_failed" else None
             detail = None
             retry = await repository.has_open_lock_in_watch(work.game_id, scheduled_at)
+            if not retry and lock_reader is not None:
+                rows = await advisor_rows(repository, work, scheduled_at)
+                retry = any(unresolved_postgame(row, scheduled_at) for row in rows)
             recommendation = game_result.recommendation
             if recommendation is not None and recommendation.game_id != work.game_id:
                 recommendation = None

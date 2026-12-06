@@ -197,3 +197,11 @@ WHERE current_recommendation_id = ? AND status = 'actionable'
       WHERE r.recommendation_id = current_recommendation_id AND r.status = 'acknowledged'
   )
 """
+
+
+LIST_ADVISOR_OPPORTUNITIES_SQL = f"""
+SELECT {LOCK_IN_OPPORTUNITY_COLUMNS} FROM lock_in_opportunities
+WHERE (game_id = ?1 OR julianday(scheduled_start) = julianday(?2))
+  AND julianday(fantasy_week_end) > julianday(?3)
+ORDER BY league_id, fantasy_week, roster_id, player_id, game_id
+"""

@@ -49,6 +49,17 @@ class LockInOpportunityStatus(StrEnum):
     RECONCILIATION_REQUIRED = "reconciliation_required"
 
 
+UNDECIDED_LOCK_IN_STATUSES = frozenset(
+    {
+        LockInOpportunityStatus.SCHEDULED,
+        LockInOpportunityStatus.ACTIVE,
+        LockInOpportunityStatus.FINALIZING,
+        LockInOpportunityStatus.ACTIONABLE,
+        LockInOpportunityStatus.RECONCILIATION_REQUIRED,
+    }
+)
+
+
 @dataclass(frozen=True, slots=True)
 class LockInDecision:
     """Capture one policy result with the evidence required to audit it later."""
@@ -193,4 +204,5 @@ __all__ = (
     "LockInEvaluation",
     "LockInEvaluationKind",
     "LockInOpportunityStatus",
+    "UNDECIDED_LOCK_IN_STATUSES",
 )

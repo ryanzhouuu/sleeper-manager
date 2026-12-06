@@ -190,6 +190,7 @@ class LivePlanningInputs:
     projection_history_version: str | None = None
     projection_history_retrieved_at: datetime | None = None
     sleeper_locks_unavailable: bool = False
+    confirmed_sleeper_locks: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if self.week_window.week != self.league_profile.fantasy_week.week:

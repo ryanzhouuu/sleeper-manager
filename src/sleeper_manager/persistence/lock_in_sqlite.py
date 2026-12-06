@@ -24,6 +24,7 @@ from sleeper_manager.persistence.lock_in_statements import (
     INSERT_LOCK_IN_OPPORTUNITY_SQL,
     LIST_ACKNOWLEDGED_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_ACTIONABLE_LOCK_IN_OPPORTUNITIES_SQL,
+    LIST_ADVISOR_OPPORTUNITIES_SQL,
     LIST_DUE_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_OPEN_GAME_LOCK_IN_OPPORTUNITIES_SQL,
     LIST_WEEK_LOCK_IN_OPPORTUNITIES_SQL,
@@ -141,6 +142,15 @@ class SQLiteLockInOpportunityMixin:
                 (now.isoformat(), now.isoformat()),
             )
         return cursor.rowcount
+
+    def list_advisor_opportunities(
+        self, now: datetime, *, game_id: str | None = None, tipoff: datetime | None = None
+    ) -> tuple[LockInOpportunityRecord, ...]:
+        """Include covered players even when the normal due query filters their rows."""
+        params = (game_id, tipoff.isoformat() if tipoff else None, now.isoformat())
+        with self._connect() as connection:
+            rows = connection.execute(LIST_ADVISOR_OPPORTUNITIES_SQL, params).fetchall()
+        return self._records(rows)
 
     def list_open_lock_in_opportunities(
         self, game_id: str, now: datetime

@@ -24,7 +24,7 @@ from tests.sleeper_manager.workflows.test_daily_plan import _workflow
     "boundary",
     [
         "_replace_future_pre_tipoff",
-        "sync_live_lock_in_opportunities",
+        "sync_scheduled_advisor_inputs",
         "refresh_terminal_lock_in_scores",
         "run_daily_plan",
     ],

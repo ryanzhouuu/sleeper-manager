@@ -46,6 +46,8 @@ def scheduled_stage(
     try:
         with timed_stage(name):
             yield
+    except ScheduledStageError:
+        raise
     except Exception as error:
         raise ScheduledStageError(name, category, error) from error
 

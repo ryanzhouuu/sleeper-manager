@@ -153,6 +153,10 @@ class AsyncLockInOpportunityRepository(Protocol):
         self, now: datetime, *, limit: int = 100
     ) -> tuple[LockInOpportunityRecord, ...]: ...
 
+    async def list_advisor_opportunities(
+        self, now: datetime, *, game_id: str | None = None, tipoff: datetime | None = None
+    ) -> tuple[LockInOpportunityRecord, ...]: ...
+
     async def list_open_lock_in_opportunities(
         self, game_id: str, now: datetime
     ) -> tuple[LockInOpportunityRecord, ...]: ...

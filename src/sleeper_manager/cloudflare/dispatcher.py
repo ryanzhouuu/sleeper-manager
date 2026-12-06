@@ -13,6 +13,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from sleeper_manager.cloudflare.decision_objective import planning_win_objective
+from sleeper_manager.cloudflare.locked_advisor_work import (
+    cancel_locked_advisor_work,
+    sync_scheduled_advisor_inputs,
+)
 from sleeper_manager.cloudflare.opponent_outlook import (
     OpponentSourcePreparer,
     project_opponent_before_plan,
@@ -46,14 +50,11 @@ from sleeper_manager.persistence.base import (
 )
 from sleeper_manager.projections.live_baseline import ProjectionHistoryError
 from sleeper_manager.workflows.daily_plan import WeeklyLineupWorkflowResult, run_daily_plan
-from sleeper_manager.workflows.lock_in_planning import (
-    refresh_terminal_lock_in_scores,
-    sync_live_lock_in_opportunities,
-)
+from sleeper_manager.workflows.lock_in_planning import refresh_terminal_lock_in_scores
 from sleeper_manager.workflows.notification_loop import NotificationLoop
 from sleeper_manager.workflows.postgame_lock_in import DirectGameSummarySource
 from sleeper_manager.workflows.pre_tipoff_check import run_pre_tipoff_check
-from sleeper_manager.workflows.sleeper_locks import SleeperLockReader, with_sleeper_locks
+from sleeper_manager.workflows.sleeper_locks import SleeperLockReader
 
 _RETRY_DELAY = timedelta(minutes=5)
 _WORKFLOW_STATUS = {
@@ -120,21 +121,26 @@ async def dispatch_due_work(
             claimed_count=0,
         )
 
-    planning = tuple(
-        item
-        for item in claimed
-        if item.kind
-        not in {DueWorkKind.DELIVERY_RETRY, DueWorkKind.POSTGAME, DueWorkKind.TIPOFF_EVIDENCE}
-    )
-    tipoff_reads = tuple(item for item in claimed if item.kind is DueWorkKind.TIPOFF_EVIDENCE)
-    postgame = tuple(item for item in claimed if item.kind is DueWorkKind.POSTGAME)
-    retries = tuple(item for item in claimed if item.kind is DueWorkKind.DELIVERY_RETRY)
-    # Planning and a postgame pass can each use most of the 300 s CPU cap on their own.
-    deferred, postgame = (postgame, ()) if planning else ((), postgame)
     attempts: list[WorkAttemptSummary] = []
     async with recover_claimed_work(
         repository, claimed, attempts, correlation_id=correlation_id, clock=tick
     ):
+        with scheduled_stage("advisor_lock_check", FailureCategory.PERSISTENCE):
+            runnable, canceled = await cancel_locked_advisor_work(
+                repository, claimed, now=tick(), correlation_id=correlation_id, reader=lock_reader
+            )
+        attempts.extend(canceled)
+        planning = tuple(
+            item
+            for item in runnable
+            if item.kind
+            not in {DueWorkKind.DELIVERY_RETRY, DueWorkKind.POSTGAME, DueWorkKind.TIPOFF_EVIDENCE}
+        )
+        tipoff_reads = tuple(item for item in runnable if item.kind is DueWorkKind.TIPOFF_EVIDENCE)
+        postgame = tuple(item for item in runnable if item.kind is DueWorkKind.POSTGAME)
+        retries = tuple(item for item in runnable if item.kind is DueWorkKind.DELIVERY_RETRY)
+        # Planning and a postgame pass can each use most of the 300 s CPU cap on their own.
+        deferred, postgame = (postgame, ()) if planning else ((), postgame)
         for work in deferred:
             attempts.append(
                 await _finish_one(
@@ -282,9 +288,6 @@ async def _run_planning(
             detail="opponent_outlook_projected",
             retry=True,
         )
-    trigger = (
-        "pre_tipoff" if any(item.kind is DueWorkKind.PRE_TIPOFF for item in claimed) else "daily"
-    )
     try:
         assembly = await collect(
             repository=repository,
@@ -313,7 +316,19 @@ async def _run_planning(
             retry=True,
         )
 
-    planning_inputs = assembly.evidence.inputs
+    planning_inputs = await sync_scheduled_advisor_inputs(
+        assembly.evidence.inputs,
+        repository=repository,
+        reader=lock_reader,
+        now=assembly.evidence.decision_time,
+    )
+    claimed, canceled = await cancel_locked_advisor_work(
+        repository,
+        claimed,
+        now=assembly.evidence.decision_time,
+        correlation_id=correlation_id,
+        inputs=planning_inputs,
+    )
     with scheduled_stage("pre_tipoff_schedule", FailureCategory.PERSISTENCE):
         await _replace_future_pre_tipoff(
             repository,
@@ -323,20 +338,11 @@ async def _run_planning(
         )
         if schedule_tipoff_reads:
             await _replace_future_tipoff_reads(repository, planning_inputs, scheduled_at)
-    with scheduled_stage("lock_in_sync", FailureCategory.PERSISTENCE):
-        await sync_live_lock_in_opportunities(
-            planning_inputs,
-            repository=repository,
-            observed_at=assembly.evidence.decision_time,
-        )
-    if lock_reader is not None:
-        with scheduled_stage("sleeper_lock_sync", FailureCategory.PROVIDER):
-            planning_inputs = await with_sleeper_locks(
-                planning_inputs,
-                reader=lock_reader,
-                repository=repository,
-                now=assembly.evidence.decision_time,
-            )
+    if not claimed:
+        return canceled
+    trigger = (
+        "pre_tipoff" if any(item.kind is DueWorkKind.PRE_TIPOFF for item in claimed) else "daily"
+    )
     if trigger == "daily" and fetch_game_summary is not None:
         with scheduled_stage("terminal_score_refresh", FailureCategory.PROVIDER):
             planning_inputs = await refresh_terminal_lock_in_scores(
@@ -381,7 +387,7 @@ async def _run_planning(
         failure_category = (
             FailureCategory.DELIVERY if outcome is ScheduledRunStatus.DELIVERY_FAILED else None
         )
-        return await _finish_planning(
+        return canceled + await _finish_planning(
             repository,
             claimed,
             scheduled_at=clock(),

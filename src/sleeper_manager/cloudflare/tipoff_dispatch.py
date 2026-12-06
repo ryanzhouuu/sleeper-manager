@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
+from sleeper_manager.cloudflare.locked_advisor_work import tipoff_from_key
 from sleeper_manager.cloudflare.postgame_dispatch import _finish
 from sleeper_manager.cloudflare.scheduler_types import (
     FailureCategory,
@@ -15,11 +16,6 @@ from sleeper_manager.persistence.base import AsyncRuntimeStateRepository, Schedu
 from sleeper_manager.workflows.tipoff_evidence import TipoffLineup, record_tipoff_read
 
 TipoffLineupReader = Callable[[], Awaitable[TipoffLineup]]
-
-
-def tipoff_from_key(dedupe_key: str) -> datetime:
-    """Keys are tipoff_evidence:<before|after>:<ISO tipoff>."""
-    return datetime.fromisoformat(dedupe_key.split(":", 2)[2])
 
 
 async def dispatch_tipoff_reads(

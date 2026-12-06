@@ -59,14 +59,17 @@ async def with_sleeper_locks(
     now: datetime,
 ) -> LivePlanningInputs:
     """Sync locks, then plan from them; without lock data the plan must degrade."""
-    if not await sync_sleeper_locks(inputs, reader=reader, repository=repository, now=now):
-        return replace(inputs, sleeper_locks_unavailable=True)
+    leg = await _sync_sleeper_lock_leg(inputs, reader=reader, repository=repository, now=now)
+    if leg is None:
+        return replace(inputs, sleeper_locks_unavailable=True, confirmed_sleeper_locks=frozenset())
     records = await repository.load_acknowledged_lock_in_opportunities(
         inputs.league_profile.league_id, inputs.week_window.week
     )
     return replace(
         inputs,
         acknowledgements=merge_lock_in_opportunity_evidence(inputs.acknowledgements, records),
+        sleeper_locks_unavailable=False,
+        confirmed_sleeper_locks=confirmed_sleeper_players(leg, records, now),
     )
 
 
@@ -78,17 +81,40 @@ async def sync_sleeper_locks(
     now: datetime,
 ) -> bool:
     """Apply Sleeper's locks to stored rows; False when Sleeper's lock data is unavailable."""
-    profile = inputs.league_profile
-    week = inputs.week_window.week
+    return (
+        await _sync_sleeper_lock_leg(inputs, reader=reader, repository=repository, now=now)
+        is not None
+    )
+
+
+async def read_sleeper_lock_leg(
+    reader: SleeperLockReader, league_id: str, week: int, roster_id: int
+) -> MatchupLeg | None:
+    """Return the requested roster's fresh matchup leg when Sleeper provides one."""
     try:
-        legs = parse_matchup_legs(await reader.matchup_legs(profile.league_id, week))
+        legs = parse_matchup_legs(await reader.matchup_legs(league_id, week))
     except Exception as error:
         print(f"Sleeper lock sync unavailable: {type(error).__name__}", file=sys.stderr)
-        return False
-    leg = next((item for item in legs if item.roster_id == profile.manager_roster_id), None)
+        return None
+    leg = next((item for item in legs if item.roster_id == roster_id), None)
     if leg is None:
         print("Sleeper lock sync unavailable: manager roster missing", file=sys.stderr)
-        return False
+    return leg
+
+
+async def _sync_sleeper_lock_leg(
+    inputs: LivePlanningInputs,
+    *,
+    reader: SleeperLockReader,
+    repository: AsyncRuntimeStateRepository,
+    now: datetime,
+) -> MatchupLeg | None:
+    """Reconcile scores and slots before exposing the fresh leg to advisor scheduling."""
+    profile = inputs.league_profile
+    week = inputs.week_window.week
+    leg = await read_sleeper_lock_leg(reader, profile.league_id, week, profile.manager_roster_id)
+    if leg is None:
+        return None
     season = nba_season_start_year(now.astimezone(_EASTERN).date())
     lock_dates: dict[str, date] = {}
     lock_scores: dict[str, float] = {}
@@ -116,7 +142,26 @@ async def sync_sleeper_locks(
             f"vanished_locks={list(result.vanished_locks)}",
             file=sys.stderr,
         )
-    return True
+    return leg
+
+
+def confirmed_sleeper_players(
+    leg: MatchupLeg, records: tuple[LockInOpportunityRecord, ...], now: datetime
+) -> frozenset[str]:
+    """Match the live leg to reconciled records already scoped to its league and week."""
+    confirmed = set()
+    for row in records:
+        player_id = row.key.player_id
+        if (
+            row.key.roster_id == leg.roster_id
+            and row.acknowledged_at is not None
+            and row.acknowledged_at <= now < row.fantasy_week_end
+            and player_id in leg.starters_games
+            and is_sleeper_synced_lock(row)
+            and json.loads(row.trace_json).get("sleeper_game_id") == leg.starters_games[player_id]
+        ):
+            confirmed.add(player_id)
+    return frozenset(confirmed)
 
 
 async def _locked_game(

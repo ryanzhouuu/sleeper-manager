@@ -304,6 +304,12 @@ class AsyncSQLiteStateRepository(AsyncRuntimeStateRepository):
 
         return self._repository.expire_lock_in_opportunities(now)
 
+    async def list_advisor_opportunities(
+        self, now: datetime, *, game_id: str | None = None, tipoff: datetime | None = None
+    ) -> tuple[LockInOpportunityRecord, ...]:
+        """Include covered players even when the normal due query filters their rows."""
+        return self._repository.list_advisor_opportunities(now, game_id=game_id, tipoff=tipoff)
+
     async def list_open_lock_in_opportunities(
         self, game_id: str, now: datetime
     ) -> tuple[LockInOpportunityRecord, ...]:

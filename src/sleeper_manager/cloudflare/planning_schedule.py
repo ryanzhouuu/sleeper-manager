@@ -81,14 +81,16 @@ async def _replace_future_tipoff_reads(
     inputs: LivePlanningInputs,
     scheduled_at: datetime,
 ) -> None:
-    """Keep one before and one after read per distinct future tipoff, not per game."""
+    """Coalesce shared tipoffs and reopen existing after-reads within their grace window."""
     tipoffs = {
         game.start_time
         for game in _roster_games(inputs)
-        if game.start_time > scheduled_at
-        and game.status is GameStatus.SCHEDULED
+        if game.start_time + AFTER_TIPOFF + _CRON_INTERVAL > scheduled_at
+        and game.status in (GameStatus.SCHEDULED, GameStatus.IN_PROGRESS)
         and inputs.week_window.contains(game.start_time)
     }
+    existing = await repository.list_scheduled_work(kind=DueWorkKind.TIPOFF_EVIDENCE)
+    existing_keys = {work.dedupe_key for work in existing}
     wanted = {
         key: (due_at, deadline)
         for tipoff in tipoffs
@@ -100,20 +102,22 @@ async def _replace_future_tipoff_reads(
                 tipoff + AFTER_TIPOFF + _CRON_INTERVAL,
             ),
         )
+        if tipoff > scheduled_at or key in existing_keys
     }
-    existing = await repository.list_scheduled_work(kind=DueWorkKind.TIPOFF_EVIDENCE)
     for work in existing:
         if (
-            work.status is ScheduledWorkStatus.PENDING
+            work.status in (ScheduledWorkStatus.PENDING, ScheduledWorkStatus.RETRY)
             and work.dedupe_key not in wanted
             and work.due_at > scheduled_at
         ):
             await repository.upsert_scheduled_work(
                 replace(work, status=ScheduledWorkStatus.CANCELED, updated_at=scheduled_at)
             )
-    known = {work.dedupe_key for work in existing}
+    known = {
+        work.dedupe_key for work in existing if work.status is not ScheduledWorkStatus.CANCELED
+    }
     for key, (due_at, deadline) in wanted.items():
-        if key in known:
+        if key in known or deadline <= scheduled_at:
             continue
         await repository.upsert_scheduled_work(
             ScheduledWorkRecord(
@@ -136,7 +140,7 @@ def _roster_games(inputs: LivePlanningInputs) -> tuple[ScheduledGame, ...]:
         for item in inputs.league_profile.rosters
         if item.roster_id == inputs.league_profile.manager_roster_id
     )
-    rostered = set(roster.player_ids)
+    rostered = set(roster.player_ids) - inputs.confirmed_sleeper_locks
     team_ids = {
         identity.provider_team_id
         for identity in inputs.identities
