@@ -109,7 +109,7 @@ def test_first_complete_final_notifies_lock_with_acknowledgement_actions(
         assert first.recommendation is not None
         assert first.recommendation.decision_type == LOCK_IN_DECISION_TYPE
         assert "Projected week: 28.0 pts" in sender.messages[0].message
-        assert "Alternative (pass): 9.0 pts." in sender.messages[0].message
+        assert "Passing instead projects 9.0 pts for the week." in sender.messages[0].message
         assert json.loads(first.recommendation.trace_json)["expected_terminal_score"] == 28.0
         notifications._clock = lambda: SECOND_POLL + timedelta(minutes=5)
         retry = await run_postgame_lock_in(

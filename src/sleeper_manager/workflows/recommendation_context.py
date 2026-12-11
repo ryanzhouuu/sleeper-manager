@@ -25,7 +25,7 @@ def score_action_phrases(
             )
         else:
             phrase = f"Pass on {player}'s {action.score:.2f} pts"
-        phrases.append(f"{phrase}{_margin(action)}.")
+        phrases.append(f"{phrase}{_margin(action)}.{_opposite_total(action)}")
     return phrases
 
 
@@ -38,6 +38,14 @@ def _margin(action: PlannedScoreAction) -> str:
         f" (wins {action.confidence:.0%} of simulations; "
         f"{other} wins {action.alternative_confidence:.0%})"
     )
+
+
+def _opposite_total(action: PlannedScoreAction) -> str:
+    """The best plan making the opposite call on this game, as a projected week total."""
+    if action.alternative_expected_score is None:
+        return ""
+    other = "Passing" if action.kind is LockInDecisionKind.LOCK else "Locking"
+    return f" {other} instead projects {action.alternative_expected_score:.1f} pts for the week."
 
 
 def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list[str]:
@@ -105,12 +113,6 @@ def recommendation_follow_up(
     positions = slot_labels(plan)
     parts = []
     if plan.status is not PlanStatus.BLOCKED:
-        for action in plan.score_actions:
-            if action.alternative_expected_score is not None:
-                alternative = "pass" if action.kind is LockInDecisionKind.LOCK else "lock"
-                parts.append(
-                    f"Alternative ({alternative}): {action.alternative_expected_score:.1f} pts."
-                )
         for recovery in plan.recovery_obligations:
             players = ", ".join(
                 labels.get(player, player) for player, _ in recovery.added_player_games

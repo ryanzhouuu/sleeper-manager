@@ -119,11 +119,13 @@ def test_passes_precede_moves_and_locks_follow_required_moves(pre_lock_move_coun
 
     message = render_weekly_plan(plan, player_names=NAMES).message
     actions = message.split("\n\n")[1].splitlines()
-    lock = "• Lock Alice's 25.00 pts in PG in Sleeper."
+    lock = (
+        "• Lock Alice's 25.00 pts in PG in Sleeper. Passing instead projects 90.0 pts for the week."
+    )
     move = "• Start Cal at SG; bench Bob."
     assert actions[0] == "• Pass on Bob's 10.00 pts."
     assert actions[1:] == ([lock, move] if pre_lock_move_count == 0 else [move, lock])
-    assert "Alternative (pass): 90.0 pts." in message
+    assert "Alternative" not in message
     assert "Lock placement totals" not in message
     trace = json.loads(serialize_weekly_plan_trace(plan))
     assert trace["score_actions"][1]["placement_values"] == [[0, 100]]
@@ -140,6 +142,7 @@ def test_each_lock_and_pass_shows_how_often_both_sides_win() -> None:
                 LockInDecisionKind.PASS,
                 10,
                 DEADLINE,
+                alternative_expected_score=352.9,
                 confidence=0.61,
                 alternative_confidence=0.35,
             ),
@@ -160,7 +163,8 @@ def test_each_lock_and_pass_shows_how_often_both_sides_win() -> None:
     actions = render_weekly_plan(plan, player_names=NAMES).message.split("\n\n")[1]
 
     assert actions.splitlines() == [
-        "• Pass on Bob's 10.00 pts (wins 61% of simulations; locking wins 35%).",
+        "• Pass on Bob's 10.00 pts (wins 61% of simulations; locking wins 35%). "
+        "Locking instead projects 352.9 pts for the week.",
         "• Lock Alice's 25.00 pts in G in Sleeper (wins 58% of simulations; passing wins 39%).",
     ]
 
