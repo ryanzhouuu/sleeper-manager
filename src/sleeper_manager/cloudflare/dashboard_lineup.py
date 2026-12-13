@@ -71,10 +71,12 @@ def plan_summary(
     """Team totals, the plan's 10th-90th range, and finals too close to call.
 
     With undecided finals the planner withholds ``team_after``; ``team_before`` is then the
-    expected total if every undecided final is passed.
+    expected total if every undecided final is passed. While the ``unscored`` starters have a
+    game without a final score, ``team_partial`` is the total that leaves those games out.
     """
     trace = plan_trace or {}
     undecided = trace.get("undecided_scores")
+    unscored = trace.get("unscored_starter_ids")
     return {
         "status": _text(trace.get("status")),
         "team_before": _number(trace.get("observed_terminal_score")),
@@ -86,6 +88,12 @@ def plan_summary(
             _undecided(row, names or {})
             for row in (undecided if isinstance(undecided, list) else ())
             if isinstance(row, Mapping)
+        ],
+        "team_partial": _number(trace.get("partial_expected_score")),
+        "unscored": [
+            (names or {}).get(player_id)
+            for player_id in (unscored if isinstance(unscored, list) else ())
+            if isinstance(player_id, str)
         ],
     }
 

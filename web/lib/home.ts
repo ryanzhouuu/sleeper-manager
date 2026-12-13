@@ -116,6 +116,8 @@ export interface PlanSummary {
   p10: number | null;
   p90: number | null;
   undecided: UndecidedFinal[];
+  team_partial: number | null;
+  unscored: (string | null)[];
 }
 
 export interface HomeDocument {
@@ -279,6 +281,12 @@ function planSummary(value: unknown): PlanSummary {
       fields.undecided === undefined
         ? []
         : array(fields.undecided).map(undecidedFinal),
+    // Workers deployed before partial totals were reported omit both fields.
+    team_partial: nullableNumber(fields.team_partial),
+    unscored:
+      fields.unscored === undefined
+        ? []
+        : array(fields.unscored).map(nullableString),
   };
 }
 

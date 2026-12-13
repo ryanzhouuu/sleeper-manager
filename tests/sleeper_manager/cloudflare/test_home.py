@@ -678,6 +678,8 @@ def test_home_includes_lineup_rows_and_plan_summary(tmp_path) -> None:  # type: 
         "p10": None,
         "p90": None,
         "undecided": [],
+        "team_partial": None,
+        "unscored": [],
     }
     assert document["lock_data"] == "ready"
 

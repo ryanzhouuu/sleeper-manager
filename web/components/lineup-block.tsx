@@ -19,7 +19,8 @@ import { Mark } from "./mark";
 import { OverrideControl } from "./override-control";
 
 export function PlanBlock({ plan }: { plan: PlanSummary }) {
-  if (plan.team_after === null) return <WithheldPlanBlock plan={plan} />;
+  const total = plan.team_after ?? plan.team_partial;
+  if (total === null) return <WithheldPlanBlock plan={plan} />;
   const range =
     plan.p10 === null || plan.p90 === null
       ? null
@@ -27,15 +28,24 @@ export function PlanBlock({ plan }: { plan: PlanSummary }) {
   return (
     <section className="block">
       <h2 className="label">plan</h2>
-      <p className="plan-total">
-        team {formatTotals(plan.team_before, plan.team_after)}
-      </p>
+      <p className="plan-total">team {formatTotals(plan.team_before, total)}</p>
       <p className="plan-detail">
         {[plan.confidence && `${plan.confidence} confidence`, range]
           .filter(Boolean)
           .join(" · ")}
       </p>
+      <UnscoredLine names={plan.unscored} />
     </section>
+  );
+}
+
+function UnscoredLine({ names }: { names: PlanSummary["unscored"] }) {
+  if (names.length === 0) return null;
+  return (
+    <p className="plan-detail">
+      not counting, no final score yet:{" "}
+      {names.map((name) => name ?? MISSING).join(", ")}
+    </p>
   );
 }
 
@@ -53,6 +63,7 @@ function WithheldPlanBlock({ plan }: { plan: PlanSummary }) {
       <p className="plan-detail">
         projection withheld: {subject} too close to call
       </p>
+      <UnscoredLine names={plan.unscored} />
       {plan.undecided.map((final, index) => (
         <p className="plan-detail" key={index}>
           {undecidedLine(final)}

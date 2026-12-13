@@ -83,6 +83,8 @@ describe("parseHomeDocument", () => {
       p10: 290,
       p90: 335,
       undecided: [],
+      team_partial: null,
+      unscored: [],
     });
     const [first, , bench] = document.lineup;
     expect(first.slot_index).toBe(0);
@@ -109,6 +111,19 @@ describe("parseHomeDocument", () => {
     expect(document.plan.team_after).toBeNull();
     expect(document.plan.undecided).toEqual([]);
     expect(document.lock_data).toBe("ready");
+  });
+
+  it("reads a partial total and the games it leaves out", () => {
+    const document = parseHomeDocument(
+      withFields({
+        "plan.team_after": null,
+        "plan.team_partial": 360.2,
+        "plan.unscored": ["LaMelo Ball", null],
+      }),
+    );
+
+    expect(document.plan.team_partial).toBe(360.2);
+    expect(document.plan.unscored).toEqual(["LaMelo Ball", null]);
   });
 
   it("reads undecided finals from the plan summary", () => {

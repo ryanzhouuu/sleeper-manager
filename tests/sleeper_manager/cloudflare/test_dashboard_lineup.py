@@ -268,6 +268,8 @@ def test_plan_summary_reads_before_and_after_totals() -> None:
         "p10": 290.0,
         "p90": 335.0,
         "undecided": [],
+        "team_partial": None,
+        "unscored": [],
     }
     assert plan_summary(None) == {
         "status": None,
@@ -277,7 +279,23 @@ def test_plan_summary_reads_before_and_after_totals() -> None:
         "p10": None,
         "p90": None,
         "undecided": [],
+        "team_partial": None,
+        "unscored": [],
     }
+
+
+def test_plan_summary_names_the_games_a_partial_total_leaves_out() -> None:
+    live = {
+        **trace(),
+        "expected_terminal_score": None,
+        "partial_expected_score": 301.5,
+        "unscored_starter_ids": ["p1", "p9"],
+    }
+
+    summary = plan_summary(live, {"p1": "Ann"})
+
+    assert (summary["team_after"], summary["team_partial"]) == (None, 301.5)
+    assert summary["unscored"] == ["Ann", None]
 
 
 def test_plan_summary_names_undecided_finals() -> None:

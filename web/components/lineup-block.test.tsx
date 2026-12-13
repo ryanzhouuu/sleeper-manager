@@ -132,6 +132,25 @@ describe("PlanBlock", () => {
     expect(html).toBe("");
   });
 
+  it("labels a partial total with the games it leaves out", () => {
+    const html = renderToStaticMarkup(
+      <PlanBlock
+        plan={{
+          ...document.plan,
+          team_after: null,
+          p10: null,
+          p90: null,
+          team_partial: 360.2,
+          unscored: ["LaMelo Ball", null],
+        }}
+      />,
+    );
+
+    expect(html).toContain("300.0 → 360.2");
+    expect(html).toContain("medium confidence");
+    expect(html).toContain("not counting, no final score yet: LaMelo Ball, —");
+  });
+
   it("shows the all-pass total and why the projection is withheld", () => {
     const html = renderToStaticMarkup(
       <PlanBlock
