@@ -9,6 +9,7 @@ from sleeper_manager.domain.planning import (
     FixedSlot,
     ObservedStarter,
     PlanningGameStatus,
+    PlanningReasonCode,
     StarterSlot,
     TeamWeekState,
 )
@@ -64,4 +65,27 @@ def test_a_locked_starter_playing_again_does_not_withhold_the_total() -> None:
     plan = build_team_recommendation(_state_with_live_starter(locked=True), policy=POLICY)
 
     assert plan.expected_terminal_score == 110
+    assert plan.partial_expected_score is None
+    assert plan.unscored_starter_ids == ()
     assert plan.terminal_score_samples
+
+
+def test_a_live_starter_leaves_a_partial_total_comparable_with_its_alternatives() -> None:
+    plan = build_team_recommendation(_state_with_live_starter(), policy=POLICY)
+
+    assert plan.expected_terminal_score is None
+    assert plan.partial_expected_score == 70
+    assert plan.unscored_starter_ids == ("live",)
+    assert [row.alternative_expected_score for row in plan.score_actions] == [20]
+    assert plan.terminal_score_samples == ()
+
+
+def test_unverified_tipoffs_still_withhold_every_total() -> None:
+    state = replace(
+        _state_with_live_starter(), warnings=(PlanningReasonCode.MISSING_TIPOFF_EVIDENCE,)
+    )
+
+    plan = build_team_recommendation(state, policy=POLICY)
+
+    assert plan.expected_terminal_score is None
+    assert plan.partial_expected_score is None

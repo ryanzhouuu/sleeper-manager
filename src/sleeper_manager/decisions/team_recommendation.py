@@ -315,9 +315,11 @@ def build_team_recommendation(
     expected = plan.expected_terminal_score
     if expected is None and comparison is not None:
         expected = comparison.selected.expected_score
-    if unscored_starters(state, forfeitures):
-        expected = None
     if holds_uncertain or PlanningReasonCode.MISSING_TIPOFF_EVIDENCE in state.warnings:
+        expected = None
+    unscored = unscored_starters(state, forfeitures)
+    partial = expected if unscored else None
+    if unscored:
         expected = None
     result = replace(
         plan,
@@ -335,6 +337,8 @@ def build_team_recommendation(
         ),
         forfeited_opportunities=forfeitures,
         expected_terminal_score=expected,
+        partial_expected_score=partial,
+        unscored_starter_ids=unscored,
         terminal_score_p10=plan.terminal_score_p10
         if expected == plan.expected_terminal_score
         else None,

@@ -76,7 +76,7 @@ def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list
                 f"({row.pass_expected_score:.1f} pts projected)."
             )
             continue
-        partners = _joined([(names or {}).get(item, item) for item in row.lock_partner_ids])
+        partners = joined([(names or {}).get(item, item) for item in row.lock_partner_ids])
         lock = (
             f"Lock in {slot}{f' with {partners}' if partners else ''}: "
             f"{row.lock_expected_score:.1f} pts projected{_win_suffix(row.lock_win_chance)}"
@@ -95,7 +95,7 @@ def undecided_phrases(plan: WeeklyPlan, names: Mapping[str, str] | None) -> list
     return phrases
 
 
-def _joined(items: list[str]) -> str:
+def joined(items: list[str]) -> str:
     if len(items) < 2:
         return "".join(items)
     return f"{', '.join(items[:-1])} and {items[-1]}"

@@ -31,6 +31,12 @@ from sleeper_manager.domain.planning_evidence import (
 
 @dataclass(frozen=True, slots=True)
 class WeeklyPlan:
+    """One team-week recommendation.
+
+    ``partial_expected_score`` replaces ``expected_terminal_score`` while the
+    ``unscored_starter_ids`` have an unsettled game that every modeled total leaves out.
+    """
+
     league_id: str
     season: str
     week: int
@@ -71,6 +77,8 @@ class WeeklyPlan:
     bench_player_ids: tuple[str, ...] = ()
     undecided_scores: tuple[UndecidedScore, ...] = ()
     blocking_detail: str | None = None
+    partial_expected_score: float | None = None
+    unscored_starter_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_text(self.league_id, "Plan league ID")
@@ -91,12 +99,19 @@ class WeeklyPlan:
             _require_text(value, name)
         for label, score in (
             ("Expected terminal score", self.expected_terminal_score),
+            ("Partial expected score", self.partial_expected_score),
             ("Best alternative score", self.best_alternative_score),
             ("Observed terminal score", self.observed_terminal_score),
             ("Decision margin", self.decision_margin),
         ):
             if score is not None and not isfinite(score):
                 raise PlanningStateError(f"{label} must be finite when present")
+        if self.partial_expected_score is not None and (
+            self.expected_terminal_score is not None or not self.unscored_starter_ids
+        ):
+            raise PlanningStateError(
+                "A partial total names the games it omits and excludes a complete total"
+            )
         if any(not assumption.strip() for assumption in self.schedule_assumptions):
             raise PlanningStateError("Schedule assumptions must be non-empty")
 
@@ -260,6 +275,11 @@ class WeeklyPlan:
             tuple(
                 (source.source, source.version, source.available_as_of.isoformat())
                 for source in sorted(self.freshness.sources, key=lambda item: item.source)
+            ),
+            *(
+                (_format_optional(self.partial_expected_score), self.unscored_starter_ids)
+                if self.unscored_starter_ids
+                else ()
             ),
         )
 

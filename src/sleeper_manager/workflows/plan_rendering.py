@@ -13,6 +13,7 @@ from sleeper_manager.domain.planning import (
     WeeklyPlan,
 )
 from sleeper_manager.workflows.recommendation_context import (
+    joined,
     recommendation_follow_up,
     score_action_phrases,
     undecided_phrases,
@@ -169,6 +170,9 @@ def _up_to_you(plan: WeeklyPlan, player_names: Mapping[str, str] | None) -> str:
 def _value_clause(plan: WeeklyPlan, player_names: Mapping[str, str] | None) -> str:
     """Combine the modeled team total, optional lineup delta, and confidence."""
     expected = plan.expected_terminal_score
+    if expected is None:
+        expected = plan.partial_expected_score
+    omitted = _omitted_games(plan, player_names)
     observed = plan.observed_terminal_score
     if plan.status is PlanStatus.BLOCKED:
         return "Projected week: unavailable."
@@ -177,16 +181,25 @@ def _value_clause(plan: WeeklyPlan, player_names: Mapping[str, str] | None) -> s
             return "Projected week: unavailable."
         # The observed total is the all-pass baseline whenever finals are undecided.
         names = [_player_name(row.player_id, player_names) for row in plan.undecided_scores]
-        subject = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
         verb = "is" if len(names) == 1 else "are"
-        return f"Projected week: {observed:.1f} pts if {subject} {verb} passed."
+        return f"Projected week: {observed:.1f} pts if {joined(names)} {verb} passed{omitted}."
     total = f"Projected week: {expected:.1f} pts"
     if observed is not None and plan.moves:
         delta = round(expected - observed, 6)
         if abs(delta) < _UNCHANGED_DELTA_EPSILON:
             delta = 0.0
         total += f" ({delta:+.1f})"
-    return f"{total} · {plan.confidence.value.title()} confidence."
+    return f"{total}{omitted} · {plan.confidence.value.title()} confidence."
+
+
+def _omitted_games(plan: WeeklyPlan, player_names: Mapping[str, str] | None) -> str:
+    """Name the unsettled games that the total and every alternative leave out."""
+    owners = [f"{_player_name(player, player_names)}'s" for player in plan.unscored_starter_ids]
+    if not owners:
+        return ""
+    if len(owners) == 1:
+        return f", not counting {owners[0]} game (no final score yet)"
+    return f", not counting {joined(owners)} games (no final scores yet)"
 
 
 def _risk_clause(plan: WeeklyPlan) -> str:
@@ -282,6 +295,8 @@ def serialize_weekly_plan_trace(
         "input_version": plan.input_version,
         "decision_time": plan.decision_time.isoformat(),
         "expected_terminal_score": plan.expected_terminal_score,
+        "partial_expected_score": plan.partial_expected_score,
+        "unscored_starter_ids": plan.unscored_starter_ids,
         "best_alternative_score": plan.best_alternative_score,
         "observed_terminal_score": plan.observed_terminal_score,
         "terminal_score_p10": plan.terminal_score_p10,

@@ -13,6 +13,7 @@ from sleeper_manager.domain.planning import (
     PlanDistributionSummary,
     PlannedAssignment,
     PlanningReasonCode,
+    PlanningStateError,
     PlanStatus,
     WeeklyPlan,
 )
@@ -70,6 +71,36 @@ def test_action_required_messages_show_deadline_actions_and_value() -> None:
         "• Start Alice at UTIL.",
         "Projected week: 104.8 pts (+4.8) · High confidence.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("unscored", "omitted"),
+    (
+        (("p1",), "Bob's game (no final score yet)"),
+        (("p1", "p2"), "Bob's and Alice's games (no final scores yet)"),
+    ),
+)
+def test_partial_total_names_the_games_it_leaves_out(
+    unscored: tuple[str, ...], omitted: str
+) -> None:
+    plan = _plan(
+        expected_terminal_score=None, partial_expected_score=104.8, unscored_starter_ids=unscored
+    )
+
+    message = render_weekly_plan(plan, player_names=NAMES).message
+
+    assert f"Projected week: 104.8 pts (+4.8), not counting {omitted} · High confidence." in message
+    trace = json.loads(serialize_weekly_plan_trace(plan))
+    assert trace["expected_terminal_score"] is None
+    assert trace["partial_expected_score"] == 104.8
+    assert trace["unscored_starter_ids"] == list(unscored)
+
+
+def test_partial_total_requires_a_named_omission_and_no_complete_total() -> None:
+    with pytest.raises(PlanningStateError, match="partial total"):
+        _plan(expected_terminal_score=None, partial_expected_score=104.8)
+    with pytest.raises(PlanningStateError, match="partial total"):
+        _plan(partial_expected_score=104.8, unscored_starter_ids=("p1",))
 
 
 def test_pass_advice_describes_a_decision_with_optional_substitution() -> None:
@@ -209,6 +240,12 @@ def test_undecided_finals_project_the_all_pass_total() -> None:
     message = render_weekly_plan(plan, player_names=NAMES).message
 
     assert "Projected week: 100.0 pts if Bob and Alice are passed." in message.split("\n\n")
+
+    live = render_weekly_plan(replace(plan, unscored_starter_ids=("c",)), player_names=NAMES)
+    assert (
+        "Projected week: 100.0 pts if Bob and Alice are passed, "
+        "not counting Cal's game (no final score yet)."
+    ) in live.message.split("\n\n")
 
 
 def test_undecided_finals_show_each_comparison_a_lock_must_clear() -> None:

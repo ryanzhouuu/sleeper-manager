@@ -169,8 +169,12 @@ after a partial transport failure.
 Lineup and Lock/Pass messages show the expected weekly team total assuming the
 recommendation is followed, including locked scores and modeled remaining slots.
 Lineups show the change versus the current lineup; Lock/Pass messages show the other
-action's team total separately from the completed player's score. Blocked advice or
-missing estimates display `Projected week: unavailable.` in lineup alerts.
+action's team total separately from the completed player's score. Games in
+progress or awaiting a final score are not modeled, so while an unlocked starter has
+one, the projected week names the games it leaves out; the other action's total leaves
+out the same games.
+Blocked advice or missing estimates display `Projected week: unavailable.` in lineup
+alerts.
 
 ## Forecast archive
 
