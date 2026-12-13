@@ -8,7 +8,7 @@ from sleeper_manager.decisions._recovery_refresh import due_recovery_forfeitures
 from sleeper_manager.decisions._undecided_scores import undecided_score
 from sleeper_manager.decisions._weekly_plan_inputs import (
     next_actionable_batch,
-    protected_performances,
+    unscored_starters,
 )
 from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanError
 from sleeper_manager.decisions._weekly_plan_moves import plan_moves
@@ -315,11 +315,7 @@ def build_team_recommendation(
     expected = plan.expected_terminal_score
     if expected is None and comparison is not None:
         expected = comparison.selected.expected_score
-    if any(
-        game.sleeper_player_id in {row.player_id for row in state.observed_starters}
-        and (game.sleeper_player_id, game.game_id) not in forfeitures
-        for game in protected_performances(state)
-    ):
+    if unscored_starters(state, forfeitures):
         expected = None
     if holds_uncertain or PlanningReasonCode.MISSING_TIPOFF_EVIDENCE in state.warnings:
         expected = None

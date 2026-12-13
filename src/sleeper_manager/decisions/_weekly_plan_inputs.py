@@ -75,6 +75,25 @@ def protected_performances(state: TeamWeekState) -> tuple[GameOpportunity, ...]:
     )
 
 
+def unscored_starters(
+    state: TeamWeekState, forfeitures: tuple[tuple[str, str], ...]
+) -> tuple[str, ...]:
+    """Name starters whose unsettled game no total counts; a weekly lock already settles one."""
+    starters = {row.player_id for row in state.observed_starters} - {
+        row.player_id for row in state.fixed_slots
+    }
+    return tuple(
+        sorted(
+            {
+                game.sleeper_player_id
+                for game in protected_performances(state)
+                if game.sleeper_player_id in starters
+                and (game.sleeper_player_id, game.game_id) not in forfeitures
+            }
+        )
+    )
+
+
 def active_assignment_candidates(
     state: TeamWeekState,
     open_slots: tuple[StarterSlot, ...],
