@@ -239,18 +239,26 @@ class PreparedContinuationTopology:
         branch_states = {0: (base_scores, base_codes)}
 
         def states_for(player_mask: int) -> tuple[list[float], list[int]]:
-            """Build one relevant-player subset from its cached ordered parent."""
+            """Build one relevant-player subset from its cached ordered parents.
 
-            if player_mask not in branch_states:
-                player_bit = 1 << (player_mask.bit_length() - 1)
-                parent_scores, parent_codes = states_for(player_mask ^ player_bit)
-                branch_states[player_mask] = self._apply_players(
+            Iterative so the closure does not reference itself: a self-referencing closure
+            forms a cycle that keeps every subset's tables alive until garbage collection.
+            """
+
+            missing = []
+            while player_mask not in branch_states:
+                missing.append(player_mask)
+                player_mask ^= 1 << (player_mask.bit_length() - 1)
+            for subset in reversed(missing):
+                player_bit = 1 << (subset.bit_length() - 1)
+                parent_scores, parent_codes = branch_states[subset ^ player_bit]
+                branch_states[subset] = self._apply_players(
                     (branching_players[player_bit.bit_length() - 1],),
                     active_slot_mask=active_slot_mask,
                     initial_scores=parent_scores,
                     initial_codes=parent_codes,
                 )
-            return branch_states[player_mask]
+            return branch_states[missing[0] if missing else player_mask]
 
         results: dict[frozenset[str], tuple[float, ...]] = {}
         for excluded_players, masks in allowed_masks_by_exclusion.items():

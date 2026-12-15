@@ -1,5 +1,6 @@
 """Prove shared continuation tables match the reference assignment rollout."""
 
+import gc
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -96,6 +97,30 @@ def test_lock_or_wait_requires_tipoffs_to_order_a_players_games() -> None:
         PreparedContinuationTopology(
             inputs, (StarterSlot(0, "UTIL"),), rule=ContinuationRule.LOCK_OR_WAIT
         )
+
+
+def test_subset_tables_are_freed_without_the_cycle_collector() -> None:
+    """Planning calls this per draw; tables left in a reference cycle exhausted Worker memory."""
+
+    slots = (StarterSlot(2, "G"), StarterSlot(5, "UTIL"), StarterSlot(9, "C"))
+    inputs = (
+        _input("a-later", "p1", ("PG",), (2, 5)),
+        _input("b-later", "p2", ("C",), (5, 9)),
+        _input("c-later", "p3", ("PG",), (2, 5)),
+    )
+    topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
+    requested = {
+        group: frozenset(range(1 << len(slots)))
+        for group in (frozenset(), frozenset({"p1"}), frozenset({"p2", "p3"}))
+    }
+    values = {"a-later": 10.0, "b-later": 14.0, "c-later": 9.0}
+    gc.collect()
+    gc.disable()
+    try:
+        topology.best_scores_by_excluded_players(values, requested)
+        assert gc.collect() == 0
+    finally:
+        gc.enable()
 
 
 def test_continuation_table_matches_reference_for_every_allowed_mask() -> None:
