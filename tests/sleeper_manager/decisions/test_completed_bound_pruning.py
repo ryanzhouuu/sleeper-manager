@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 
 from sleeper_manager.decisions import _coordinated_continuations as continuations
-from sleeper_manager.decisions.completed_scores import compare_completed_scores
+from sleeper_manager.decisions.completed_scores import completed_placement_bounds
 from sleeper_manager.decisions.team_recommendation import build_team_recommendation
 from sleeper_manager.decisions.weekly_plan import WeeklyPlanPolicyConfig
 from sleeper_manager.domain.planning import ObservedStarter, StarterSlot
@@ -121,15 +121,15 @@ def test_bounds_hold_for_every_continuation_on_the_same_draws(
     The multi-game state includes placements that lock p0 and so move the next batch later.
     """
     monkeypatch.setattr(continuations, "_BOUND_MARGIN_TOLERANCES", 1e12)
-    bounds = compare_completed_scores(state, scenario_count=CONFIG.scenario_count)
+    bounds = completed_placement_bounds(state, scenario_count=CONFIG.scenario_count)
     full = continuations.coordinate_completed_continuations(
         state,
         bounds,
         replace(CONFIG, minimum_lock_in_confidence=confidence),
         timedelta(minutes=10),
     )
-    by_locks = {option.locks: option for option in bounds.alternatives}
-    assert len(full.alternatives) == len(bounds.alternatives)
+    by_locks = {option.locks: option for option in bounds}
+    assert len(full.alternatives) == len(bounds)
     assert any(lock.player_id == "p0" for option in full.alternatives for lock in option.locks)
     for option in full.alternatives:
         assert all(
@@ -150,9 +150,9 @@ def test_clearly_dominated_placements_are_not_fully_scored(monkeypatch) -> None:
 
     monkeypatch.setattr(continuations, "_score_continuation", counted)
     state = _stochastic_state((400, 2, 1, 0))
-    bounds = compare_completed_scores(state, scenario_count=CONFIG.scenario_count)
+    bounds = completed_placement_bounds(state, scenario_count=CONFIG.scenario_count)
     result = continuations.coordinate_completed_continuations(
         state, bounds, CONFIG, timedelta(minutes=10)
     )
-    assert len(result.alternatives) < len(bounds.alternatives)
+    assert len(result.alternatives) < len(bounds)
     assert result.selected.locks[0].player_id == "p0"

@@ -15,7 +15,7 @@ from sleeper_manager.decisions._weekly_plan_moves import plan_moves
 from sleeper_manager.decisions._weekly_plan_recovery import recovery_bench_capacity
 from sleeper_manager.decisions.completed_scores import (
     CompletedPlacement,
-    compare_completed_scores,
+    completed_placement_bounds,
     placement_value,
     usable_completed_games,
 )
@@ -69,19 +69,20 @@ def build_team_recommendation(
     )
     try:
         comparison = (
-            compare_completed_scores(
+            coordinate_completed_continuations(
                 state,
-                scenario_count=config.scenario_count,
-                seed=config.seed,
-                tie_tolerance=config.tie_tolerance,
-                minimum_confidence=0,
-                objective=config.win_objective,
+                completed_placement_bounds(
+                    state,
+                    scenario_count=config.scenario_count,
+                    seed=config.seed,
+                    objective=config.win_objective,
+                ),
+                config,
+                lead_time,
             )
             if completed
             else None
         )
-        if comparison is not None:
-            comparison = coordinate_completed_continuations(state, comparison, config, lead_time)
     except WeeklyPlanError as error:
         blocked = replace(
             state,

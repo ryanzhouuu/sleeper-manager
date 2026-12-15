@@ -1,12 +1,22 @@
 """Joint completed-score acceptance with executable pre-lock lineups and shared continuations."""
 
 from array import array
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache, partial
 
-from sleeper_manager.decisions._completed_bounds import placement_bound_scores
+from sleeper_manager.decisions._completed_bounds import BoundKey, placement_bound_scores
+from sleeper_manager.decisions._completed_placements import (
+    BoundScores,
+    CompletedPlacement,
+    Lineup,
+    LockChoices,
+    LockTable,
+    PlacementBounds,
+    _ShiftedScores,
+    placement_value,
+)
 from sleeper_manager.decisions._lock_flexibility import future_player_sets
 from sleeper_manager.decisions._weekly_plan_completion import PreparedCompletion
 from sleeper_manager.decisions._weekly_plan_inputs import (
@@ -14,7 +24,7 @@ from sleeper_manager.decisions._weekly_plan_inputs import (
     future_opportunities,
     scenario_input,
 )
-from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanDecision, WeeklyPlanError
+from sleeper_manager.decisions._weekly_plan_models import WeeklyPlanError
 from sleeper_manager.decisions._weekly_plan_moves import PreparedMoves
 from sleeper_manager.decisions.lineup import SlotAssignment
 from sleeper_manager.decisions.simulation import generate_projection_scenarios, stable_scenario_seed
@@ -22,60 +32,21 @@ from sleeper_manager.decisions.win_probability import WinObjective
 from sleeper_manager.domain.eligibility import eligible_for_slot
 from sleeper_manager.domain.planning import (
     GameOpportunity,
-    LineupMove,
     PlannedAssignment,
     TeamWeekState,
 )
 
-
-class _ShiftedScores(Sequence[float]):
-    """Share one continuation's samples among placements differing only by locked points."""
-
-    __slots__ = ("_offset", "_samples")
-
-    def __init__(self, offset: float, samples: array[float]) -> None:
-        self._offset = offset
-        self._samples = samples
-
-    def __len__(self) -> int:
-        return len(self._samples)
-
-    def __getitem__(self, index):  # type: ignore[no-untyped-def]
-        if isinstance(index, slice):
-            return [self._offset + value for value in self._samples[index]]
-        return self._offset + self._samples[index]
-
-    def __iter__(self) -> Iterator[float]:
-        offset = self._offset
-        return (offset + value for value in self._samples)
-
-
-@dataclass(frozen=True, slots=True)
-class CompletedPlacement:
-    """Name the exact irreversible player-game/slot choices and the moves preceding them."""
-
-    locks: tuple[SlotAssignment, ...]
-    assignments: tuple[PlannedAssignment, ...]
-    moves: tuple[LineupMove, ...]
-    expected_score: float = 0.0
-    terminal_scores: Sequence[float] = ()
-    flexibility: frozenset[int] = frozenset()
-    upcoming_decision: WeeklyPlanDecision | None = None
-    flexibility_proof: Callable[[], frozenset[int]] | None = None
-    win_chance: float | None = None
-
-    def proven_flexibility(self) -> frozenset[int]:
-        """Defer costly proofs because only tied expected scores ever compare them."""
-        return self.flexibility_proof() if self.flexibility_proof else self.flexibility
-
-
-def placement_value(option: CompletedPlacement, objective: WinObjective | None) -> float:
-    """Expected points, or the chance to win when an objective is set."""
-    if objective is None:
-        return option.expected_score
-    if option.win_chance is not None:
-        return option.win_chance
-    return objective.chance(option.terminal_scores)
+__all__ = (
+    "CompletedPlacement",
+    "CompletedScoreComparison",
+    "PlacementBounds",
+    "compare_completed_scores",
+    "completed_placement_bounds",
+    "executable_lock_placements",
+    "placement_value",
+    "select_completed_placement",
+    "usable_completed_games",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,8 +88,12 @@ def executable_lock_placements(
     state: TeamWeekState, games: tuple[GameOpportunity, ...]
 ) -> tuple[CompletedPlacement, ...]:
     """Enumerate every reachable lock combination, pruning slot/player collisions early."""
+    return tuple(_lock_table(state, games))
+
+
+def _lock_table(state: TeamWeekState, games: tuple[GameOpportunity, ...]) -> LockTable:
     slots = tuple(slot for slot in state.starter_slots if slot.index in state.open_slot_indices)
-    choices = tuple(
+    choices: LockChoices = tuple(
         (
             None,
             *(
@@ -143,12 +118,11 @@ def executable_lock_placements(
     fixed_rows = tuple(
         (row.slot_index, row.slot_position, row.player_id) for row in state.fixed_slots
     )
-    results: list[CompletedPlacement] = []
-    plans: dict[
-        tuple[tuple[int, str, str | None], ...],
-        tuple[tuple[PlannedAssignment, ...], tuple[LineupMove, ...] | None],
-    ] = {}
-    for locks in _compatible_locks(choices):
+    lineups: list[Lineup] = []
+    lineup_ids: dict[tuple[tuple[int, str, str | None], ...], int | None] = {}
+    table = LockTable(choices, lineups)
+    for picks in _compatible_choices(choices):
+        locks = _picked_locks(choices, picks)
         try:
             target = completion.complete((), locks)
         except WeeklyPlanError:
@@ -162,58 +136,67 @@ def executable_lock_placements(
                 key=lambda row: row[0],
             )
         )
-        if rows not in plans:
+        if rows not in lineup_ids:
             view = tuple(PlannedAssignment(*row) for row in rows)
             try:
-                plans[rows] = view, planner.plan(view, deadline, timedelta(0))
+                lineups.append((view, planner.plan(view, deadline, timedelta(0))))
+                lineup_ids[rows] = len(lineups) - 1
             except WeeklyPlanError:
-                plans[rows] = view, None
-        view, moves = plans[rows]
-        if moves is not None:
-            results.append(CompletedPlacement(locks, view, moves))
-    if not results:
+                lineup_ids[rows] = None
+        lineup_id = lineup_ids[rows]
+        if lineup_id is not None:
+            table.append(picks, lineup_id)
+    if not table:
         raise WeeklyPlanError("No executable completed-score placement")
-    return tuple(results)
+    return table
 
 
-def _compatible_locks(
-    choices: tuple[tuple[SlotAssignment | None, ...], ...],
-) -> Iterator[tuple[SlotAssignment, ...]]:
+def _picked_locks(choices: LockChoices, picks: tuple[int, ...]) -> tuple[SlotAssignment, ...]:
+    return tuple(
+        choice
+        for options, pick in zip(choices, picks, strict=True)
+        if (choice := options[pick]) is not None
+    )
+
+
+def _compatible_locks(choices: LockChoices) -> Iterator[tuple[SlotAssignment, ...]]:
+    return (_picked_locks(choices, picks) for picks in _compatible_choices(choices))
+
+
+def _compatible_choices(choices: LockChoices) -> Iterator[tuple[int, ...]]:
     """Preserve Cartesian-product order while abandoning only infeasible partial placements."""
 
     def visit(
         index: int,
         occupied: frozenset[int],
         players: frozenset[str | None],
-        locks: tuple[SlotAssignment, ...],
-    ) -> Iterator[tuple[SlotAssignment, ...]]:
+        picks: tuple[int, ...],
+    ) -> Iterator[tuple[int, ...]]:
         if index == len(choices):
-            yield locks
+            yield picks
             return
-        for choice in choices[index]:
+        for pick, choice in enumerate(choices[index]):
             if choice is None:
-                yield from visit(index + 1, occupied, players, locks)
+                yield from visit(index + 1, occupied, players, (*picks, pick))
             elif choice.slot_index not in occupied and choice.player_id not in players:
                 yield from visit(
                     index + 1,
                     occupied | {choice.slot_index},
                     players | {choice.player_id},
-                    (*locks, choice),
+                    (*picks, pick),
                 )
 
     yield from visit(0, frozenset(), frozenset(), ())
 
 
-def compare_completed_scores(
+def completed_placement_bounds(
     state: TeamWeekState,
     *,
     scenario_count: int = 128,
     seed: int = 0,
-    tie_tolerance: float = 0.01,
-    minimum_confidence: float = 0.0,
     objective: WinObjective | None = None,
-) -> CompletedScoreComparison:
-    """Choose joint locks from visible scores and independent future draws.
+) -> PlacementBounds:
+    """Value every joint lock from visible scores and independent future draws.
 
     Totals bound the coordinated continuation on the same draws: it resolves the next batch,
     then plays lock-or-wait, so only next-batch games are foreseen here. With an objective,
@@ -221,7 +204,7 @@ def compare_completed_scores(
     """
     if state.is_blocked:
         raise WeeklyPlanError("Cannot compare completed scores from a blocked snapshot")
-    placements = executable_lock_placements(state, usable_completed_games(state))
+    table = _lock_table(state, usable_completed_games(state))
     slots = tuple(slot for slot in state.starter_slots if slot.index in state.open_slot_indices)
     future = future_opportunities(state, state.decision_time)
     inputs = tuple(scenario_input(game) for game in future)
@@ -238,44 +221,70 @@ def compare_completed_scores(
     )
     full_mask = (1 << len(slots)) - 1
     bits = {slot.index: 1 << i for i, slot in enumerate(slots)}
-    shared_keys: dict[tuple[frozenset[str], int], tuple[frozenset[str], int]] = {}
-    keys = tuple(
-        shared_keys.setdefault(key, key)
-        for key in (
-            (
-                frozenset(item.player_id for item in placement.locks if item.player_id is not None),
-                full_mask & ~sum(bits[item.slot_index] for item in placement.locks),
-            )
-            for placement in placements
-        )
-    )
-    scores = placement_bound_scores(future, inputs, slots, keys, scenarios)
     fixed_score = sum(item.score for item in fixed_assignments(state.fixed_slots))
+    key_index: dict[BoundKey, int] = {}
+    key_ids: array[int] = array("i")
+    locked_scores: array[float] = array("d")
+    for index in range(len(table)):
+        locks = table.locks(index)
+        key = (
+            frozenset(item.player_id for item in locks if item.player_id is not None),
+            full_mask & ~sum(bits[item.slot_index] for item in locks),
+        )
+        key_ids.append(key_index.setdefault(key, len(key_index)))
+        locked_scores.append(fixed_score + sum(item.score for item in locks))
+    keys = tuple(key_index)
+    scores = placement_bound_scores(future, inputs, slots, keys, scenarios)
+    samples = tuple(scores[key] for key in keys)
     prove_flexibility = lru_cache(maxsize=16)(
         lambda excluded, mask: future_player_sets(inputs, slots, excluded=excluded, slot_mask=mask)
     )
-    proofs = {key: partial(prove_flexibility, *key) for key in scores}
-    evaluated = []
-    chances: dict[tuple[object, ...], float] = {}
-    for placement, key in zip(placements, keys, strict=True):
-        locked_score = fixed_score + sum(item.score for item in placement.locks)
-        totals = _ShiftedScores(locked_score, scores[key])
-        if objective is not None and (key, locked_score) not in chances:
-            chances[(key, locked_score)] = objective.chance(totals)
-        evaluated.append(
-            CompletedPlacement(
-                placement.locks,
-                placement.assignments,
-                placement.moves,
-                round(sum(totals) / len(scores[key]), 6),
-                totals,
-                flexibility_proof=proofs[key],
-                win_chance=chances.get((key, locked_score)),
+    expected_scores: array[float] = array("d")
+    win_chances: array[float] | None = None if objective is None else array("d")
+    values: dict[tuple[int, float], tuple[float, float]] = {}
+    for key_id, locked_score in zip(key_ids, locked_scores, strict=True):
+        if (key_id, locked_score) not in values:
+            totals = _ShiftedScores(locked_score, samples[key_id])
+            values[(key_id, locked_score)] = (
+                round(sum(totals) / len(samples[key_id]), 6),
+                0.0 if objective is None else objective.chance(totals),
             )
-        )
-    return select_completed_placement(
-        tuple(evaluated), tie_tolerance, minimum_confidence, objective
+        expected, chance = values[(key_id, locked_score)]
+        expected_scores.append(expected)
+        if win_chances is not None:
+            win_chances.append(chance)
+    return PlacementBounds(
+        table,
+        BoundScores(
+            key_ids,
+            locked_scores,
+            expected_scores,
+            win_chances,
+            samples,
+            tuple(partial(prove_flexibility, *key) for key in keys),
+        ),
+        objective,
     )
+
+
+def compare_completed_scores(
+    state: TeamWeekState,
+    *,
+    scenario_count: int = 128,
+    seed: int = 0,
+    tie_tolerance: float = 0.01,
+    minimum_confidence: float = 0.0,
+    objective: WinObjective | None = None,
+) -> CompletedScoreComparison:
+    """Select among every bound at once, building one object per placement.
+
+    Planning prunes the bounds by continuation instead; this exhaustive selection is the
+    reference that pruning must reproduce.
+    """
+    bounds = completed_placement_bounds(
+        state, scenario_count=scenario_count, seed=seed, objective=objective
+    )
+    return select_completed_placement(tuple(bounds), tie_tolerance, minimum_confidence, objective)
 
 
 def select_completed_placement(

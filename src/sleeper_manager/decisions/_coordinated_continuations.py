@@ -21,10 +21,12 @@ from sleeper_manager.decisions._weekly_plan_scoring import _terminal_value, scor
 from sleeper_manager.decisions.completed_scores import (
     CompletedPlacement,
     CompletedScoreComparison,
+    PlacementBounds,
     placement_value,
     select_completed_placement,
     usable_completed_games,
 )
+from sleeper_manager.decisions.lineup import SlotAssignment
 from sleeper_manager.decisions.simulation import ScenarioInput
 from sleeper_manager.domain.planning import (
     FixedSlot,
@@ -40,7 +42,7 @@ _BOUND_MARGIN_TOLERANCES = 25
 
 def coordinate_completed_continuations(
     state: TeamWeekState,
-    comparison: CompletedScoreComparison,
+    bounds: PlacementBounds,
     config: WeeklyPlanPolicyConfig,
     lead_time: timedelta,
 ) -> CompletedScoreComparison:
@@ -48,30 +50,27 @@ def coordinate_completed_continuations(
 
     A continuation resolves its next batch and then plays lock-or-wait, so crediting next-batch
     players with the better of that game and waiting bounds its total on the same outer draws.
-    Those draws must come from `comparison`. Win chance rises with the total in every draw, so
-    the bound's win chance bounds the placement's too.
+    Those draws must come from `bounds`. Win chance rises with the total in every draw, so
+    the bound's win chance bounds the placement's too. With no later games each bound is
+    already exact. Only evaluated placements are built, so the search's memory does not grow
+    with the number of legal placements.
     """
     objective = config.win_objective
     universe = tuple(
         scenario_input(game) for game in future_opportunities(state, state.decision_time)
     )
-    if not universe:
-        return select_completed_placement(
-            comparison.alternatives,
-            config.tie_tolerance,
-            config.minimum_lock_in_confidence,
-            objective,
-        )
     positions = dict(state.roster_eligibility)
     positions.update({row.player_id: row.eligible_positions for row in state.observed_starters})
     for game in state.opportunities:
         positions.setdefault(game.sleeper_player_id, game.eligible_positions)
     completed = usable_completed_games(state)
-    samples = PreparedPlanSamples.prepare(state, config, universe)
+    samples = PreparedPlanSamples.prepare(state, config, universe) if universe else None
     cache: dict[tuple[object, ...], array[float]] = {}
 
     def evaluate(option: CompletedPlacement) -> CompletedPlacement:
         """Replace an option's bound with its full continuation on the same draws."""
+        if samples is None:
+            return option
         locked_keys = {(row.player_id, row.game_id) for row in option.locks}
         occupied = {row.slot_index for row in option.locks}
         key = (
@@ -108,16 +107,16 @@ def coordinate_completed_continuations(
     margin = _BOUND_MARGIN_TOLERANCES * (
         config.tie_tolerance if objective is None else objective.tie_tolerance
     )
-    options = comparison.alternatives
+    bound_values = bounds.values(objective)
     evaluated: dict[int, CompletedPlacement] = {}
     bests: dict[tuple[object, ...], float] = {}
-    for index in sorted(range(len(options)), key=lambda i: -value(options[i])):
-        option = options[index]
-        groups = _value_groups(option, completed)
-        if not option.locks or any(
-            value(option) + margin >= bests.get(group, float("-inf")) for group in groups
+    for index in sorted(range(len(bounds)), key=lambda i: -bound_values[i]):
+        locks = bounds.locks(index)
+        groups = _value_groups(locks, completed)
+        if not locks or any(
+            bound_values[index] + margin >= bests.get(group, float("-inf")) for group in groups
         ):
-            evaluated[index] = evaluate(option)
+            evaluated[index] = evaluate(bounds[index])
             for group in groups:
                 bests[group] = max(bests.get(group, float("-inf")), value(evaluated[index]))
     while True:
@@ -129,12 +128,14 @@ def coordinate_completed_continuations(
         )
         contenders = [
             index
-            for index, option in enumerate(options)
-            if index not in evaluated and value(option) + margin >= value(result.selected)
+            for index, bound in enumerate(bound_values)
+            if index not in evaluated and bound + margin >= value(result.selected)
         ]
         if not contenders:
             break
-        evaluated.update({index: evaluate(options[index]) for index in contenders})
+        evaluated.update({index: evaluate(bounds[index]) for index in contenders})
+    if samples is None:
+        return result
     selected = result.selected
     hypothetical = _continuation_state(state, selected, completed, positions, lead_time)
     batch = next_actionable_batch(hypothetical)
@@ -165,10 +166,10 @@ def coordinate_completed_continuations(
 
 
 def _value_groups(
-    option: CompletedPlacement, completed: tuple[GameOpportunity, ...]
+    locks: tuple[SlotAssignment, ...], completed: tuple[GameOpportunity, ...]
 ) -> tuple[tuple[object, ...], ...]:
     """Name each maximum the recommendation reads: per Pass, per Lock placement, and overall."""
-    placed = {(row.player_id, row.game_id): row.slot_index for row in option.locks}
+    placed = {(row.player_id, row.game_id): row.slot_index for row in locks}
     return (
         ("overall",),
         *(

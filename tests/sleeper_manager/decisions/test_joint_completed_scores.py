@@ -5,7 +5,10 @@ from datetime import timedelta
 
 from sleeper_manager.decisions import completed_scores
 from sleeper_manager.decisions._coordinated_continuations import coordinate_completed_continuations
-from sleeper_manager.decisions.completed_scores import compare_completed_scores
+from sleeper_manager.decisions.completed_scores import (
+    compare_completed_scores,
+    completed_placement_bounds,
+)
 from sleeper_manager.decisions.weekly_plan import WeeklyPlanPolicyConfig
 from sleeper_manager.domain.planning import (
     FixedSlot,
@@ -185,7 +188,7 @@ def test_only_the_selected_placement_keeps_its_upcoming_decision() -> None:
     state = _two_player_options_state()
     config = WeeklyPlanPolicyConfig(scenario_count=4, postgame_scenario_count=4)
     result = coordinate_completed_continuations(
-        state, compare_completed_scores(state, scenario_count=4), config, timedelta(minutes=10)
+        state, completed_placement_bounds(state, scenario_count=4), config, timedelta(minutes=10)
     )
     assert result.selected.upcoming_decision is not None
     assert result.selected.upcoming_decision.perfect_information_bound is not None
