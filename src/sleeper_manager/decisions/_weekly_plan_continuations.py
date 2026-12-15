@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from functools import lru_cache
 
 from sleeper_manager.decisions._lock_or_wait import WaitingValueCache, counted_game
 from sleeper_manager.decisions.lineup import (
@@ -46,7 +47,6 @@ class _CandidateEdge:
     candidate_id: str
     score: float = 0.0
     slot_bit: int = 0
-    lexicographic_code: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +75,7 @@ class PreparedContinuationTopology:
         waiting_cache: WaitingValueCache | None = None,
         foresight_start: datetime | None = None,
     ) -> None:
-        """Prepare stable player edges and deterministic tie codes once per decision."""
+        """Prepare stable player edges once per decision."""
 
         records = tuple(inputs)
         if (rule is ContinuationRule.BATCH_FORESIGHT) != (foresight_start is not None):
@@ -134,16 +134,7 @@ class PreparedContinuationTopology:
         self._candidate_ranks = {
             candidate_id: index + 1 for index, candidate_id in enumerate(sorted_candidate_ids)
         }
-        lexicographic_base = len(sorted_candidate_ids) + 1
-        self._lexicographic_powers = tuple(
-            lexicographic_base ** (len(open_slots) - position - 1)
-            for position in range(len(open_slots))
-        )
         self._state_count = 1 << len(open_slots)
-        self._submasks = tuple(
-            tuple(mask for mask in range(self._state_count) if mask & ~allowed_mask == 0)
-            for allowed_mask in range(self._state_count)
-        )
 
     def _position_candidates(
         self,
@@ -226,19 +217,16 @@ class PreparedContinuationTopology:
             for player in scenario_players
             if player[0] not in always_excluded and player[0] not in varying_players
         )
-        base_scores, base_codes = self._apply_players(
-            invariant_players,
-            active_slot_mask=active_slot_mask,
-        )
+        base_scores = self._apply_players(invariant_players, active_slot_mask=active_slot_mask)
         branching_players = tuple(
             player for player in scenario_players if player[0] in varying_players
         )
         branch_bits = {
             player_id: 1 << index for index, (player_id, _) in enumerate(branching_players)
         }
-        branch_states = {0: (base_scores, base_codes)}
+        branch_states = {0: base_scores}
 
-        def states_for(player_mask: int) -> tuple[list[float], list[int]]:
+        def states_for(player_mask: int) -> list[float]:
             """Build one relevant-player subset from its cached ordered parents.
 
             Iterative so the closure does not reference itself: a self-referencing closure
@@ -251,12 +239,10 @@ class PreparedContinuationTopology:
                 player_mask ^= 1 << (player_mask.bit_length() - 1)
             for subset in reversed(missing):
                 player_bit = 1 << (subset.bit_length() - 1)
-                parent_scores, parent_codes = branch_states[subset ^ player_bit]
                 branch_states[subset] = self._apply_players(
                     (branching_players[player_bit.bit_length() - 1],),
                     active_slot_mask=active_slot_mask,
-                    initial_scores=parent_scores,
-                    initial_codes=parent_codes,
+                    initial_scores=branch_states[subset ^ player_bit],
                 )
             return branch_states[missing[0] if missing else player_mask]
 
@@ -265,8 +251,11 @@ class PreparedContinuationTopology:
             allowed_player_mask = sum(
                 bit for player_id, bit in branch_bits.items() if player_id not in excluded_players
             )
-            scores, codes = states_for(allowed_player_mask)
-            results[excluded_players] = self._select_allowed_scores(scores, codes, masks)
+            scores = states_for(allowed_player_mask)
+            selected = [float("-inf")] * self._state_count
+            for mask in masks:
+                selected[mask] = round(scores[mask], 6)
+            results[excluded_players] = tuple(selected)
         return results
 
     def _scenario_players(
@@ -311,8 +300,6 @@ class PreparedContinuationTopology:
                             best_candidate_id,
                             best_candidate_score,
                             1 << group.position,
-                            self._candidate_ranks[best_candidate_id]
-                            * self._lexicographic_powers[group.position],
                         )
                     )
             if active_edges:
@@ -325,77 +312,37 @@ class PreparedContinuationTopology:
         *,
         active_slot_mask: int,
         initial_scores: list[float] | None = None,
-        initial_codes: list[int] | None = None,
-    ) -> tuple[list[float], list[int]]:
-        """Apply each player once; descending masks prevent same-player reuse.
+    ) -> list[float]:
+        """Apply each player once; each mask holds the best score filling any of its slots.
 
-        This is the planner's hottest loop, so edge fields are unpacked once per player.
-        A player's edges only write strictly larger masks, so the visited mask's own score and
-        code cannot change while its edges are applied.
+        This is the planner's hottest loop. Every edge reads the table from before its player,
+        so a player fills at most one slot. Tables are monotone in their mask, so an edge that
+        cannot add points never improves one and is skipped. Never mutates ``initial_scores``.
         """
 
-        negative_infinity = float("-inf")
-        tolerance = _TIE_TOLERANCE
-        scores = (
-            [negative_infinity] * self._state_count
-            if initial_scores is None
-            else initial_scores.copy()
-        )
-        lexicographic_codes = (
-            [0] * self._state_count if initial_codes is None else initial_codes.copy()
-        )
-        if initial_scores is None:
-            scores[0] = 0.0
-        descending_masks = self._submasks[active_slot_mask][::-1]
+        scores = [0.0] * self._state_count if initial_scores is None else initial_scores
         for _, active_edges in players:
-            edges = tuple(
-                (edge.slot_bit, edge.score, edge.lexicographic_code) for edge in active_edges
-            )
-            for mask in descending_masks:
-                base_score = scores[mask]
-                if base_score == negative_infinity:
-                    continue
-                base_code = lexicographic_codes[mask]
-                for slot_bit, edge_score, edge_code in edges:
-                    if mask & slot_bit:
-                        continue
-                    candidate_mask = mask | slot_bit
-                    candidate_score = base_score + edge_score
-                    incumbent_score = scores[candidate_mask]
-                    if candidate_score > incumbent_score + tolerance or (
-                        base_code + edge_code < lexicographic_codes[candidate_mask]
-                        and abs(candidate_score - incumbent_score) <= tolerance
-                    ):
-                        scores[candidate_mask] = candidate_score
-                        lexicographic_codes[candidate_mask] = base_code + edge_code
-        return scores, lexicographic_codes
+            edges = tuple((edge.slot_bit, edge.score) for edge in active_edges if edge.score > 0)
+            if not edges:
+                continue
+            previous = scores
+            scores = previous.copy()
+            for slot_bit, edge_score in edges:
+                for target, source in _slot_transitions(active_slot_mask, slot_bit):
+                    candidate_score = previous[source] + edge_score
+                    if candidate_score > scores[target]:
+                        scores[target] = candidate_score
+        return scores
 
-    def _select_allowed_scores(
-        self,
-        scores: Sequence[float],
-        lexicographic_codes: Sequence[int],
-        requested_masks: frozenset[int],
-    ) -> tuple[float, ...]:
-        """Select the reference winner for each requested allowed-slot mask."""
 
-        best_scores = [float("-inf")] * self._state_count
-        for allowed_mask in sorted(requested_masks):
-            best_mask: int | None = None
-            best_score = float("-inf")
-            best_lexicographic_code = 0
-            for mask in self._submasks[allowed_mask]:
-                score = scores[mask]
-                lexicographic_code = lexicographic_codes[mask]
-                if score > best_score + _TIE_TOLERANCE or (
-                    abs(score - best_score) <= _TIE_TOLERANCE
-                    and (best_mask is None or lexicographic_code < best_lexicographic_code)
-                ):
-                    best_mask = mask
-                    best_score = score
-                    best_lexicographic_code = lexicographic_code
-            if best_mask is None:
-                raise SimulationError(
-                    f"Continuation has no feasible assignment for slot mask {allowed_mask}"
-                )
-            best_scores[allowed_mask] = round(best_score, 6)
-        return tuple(best_scores)
+@lru_cache(maxsize=256)
+def _slot_transitions(active_slot_mask: int, slot_bit: int) -> tuple[tuple[int, int], ...]:
+    """Pair each active mask holding ``slot_bit`` with the mask it extends."""
+
+    pairs = []
+    mask = active_slot_mask
+    while mask:
+        if mask & slot_bit:
+            pairs.append((mask, mask ^ slot_bit))
+        mask = (mask - 1) & active_slot_mask
+    return tuple(pairs)

@@ -278,32 +278,23 @@ def test_shared_terminal_values_match_reference_assignment_rollouts() -> None:
         )
 
 
-def _reference_apply_players(topology, players, *, active_slot_mask):  # type: ignore[no-untyped-def]
-    """The straightforward dynamic program the optimized planner loop must reproduce."""
+def _brute_force_best(players, allowed_mask):  # type: ignore[no-untyped-def]
+    """Try every way to seat each player in at most one free allowed slot."""
 
-    scores = [float("-inf")] * topology._state_count
-    codes = [0] * topology._state_count
-    scores[0] = 0.0
-    for _, edges in players:
-        for mask in reversed(topology._submasks[active_slot_mask]):
-            if scores[mask] == float("-inf"):
-                continue
-            for edge in edges:
-                if mask & edge.slot_bit:
-                    continue
-                target = mask | edge.slot_bit
-                score = scores[mask] + edge.score
-                code = codes[mask] + edge.lexicographic_code
-                if score > scores[target] + 1e-9 or (
-                    code < codes[target] and abs(score - scores[target]) <= 1e-9
-                ):
-                    scores[target] = score
-                    codes[target] = code
-    return scores, codes
+    def best(index: int, free: int) -> float:
+        if index == len(players):
+            return 0.0
+        options = [best(index + 1, free)]
+        for edge in players[index][1]:
+            if free & edge.slot_bit:
+                options.append(edge.score + best(index + 1, free & ~edge.slot_bit))
+        return max(options)
+
+    return best(0, allowed_mask)
 
 
-def test_optimized_player_application_matches_the_reference_including_ties() -> None:
-    """Integer-valued scenarios force many exact ties, so tie-break codes must also match."""
+def test_player_application_matches_brute_force_for_every_allowed_mask() -> None:
+    """Negative and zero scores leave slots empty; every submask of the active slots is exact."""
     import random
 
     generator = random.Random(20261109)
@@ -320,8 +311,9 @@ def test_optimized_player_application_matches_the_reference_including_ties() -> 
         )
         topology = PreparedContinuationTopology(inputs, slots, rule=ContinuationRule.HINDSIGHT)
         values = {item.candidate_id: float(generator.randint(-2, 6)) for item in inputs}
-        mask = generator.randrange(1, 1 << len(slots))
-        players = topology._scenario_players(values, mask)
-        assert topology._apply_players(players, active_slot_mask=mask) == (
-            _reference_apply_players(topology, players, active_slot_mask=mask)
-        )
+        active = generator.randrange(1, 1 << len(slots))
+        players = topology._scenario_players(values, active)
+        table = topology._apply_players(players, active_slot_mask=active)
+        for mask in range(1 << len(slots)):
+            if mask & ~active == 0:
+                assert table[mask] == _brute_force_best(players, mask)
