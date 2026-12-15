@@ -586,14 +586,14 @@ class D1StateRepository(D1LockInOpportunityMixin, AsyncRuntimeStateRepository):
         rows = await self._all(query, *params)
         return tuple(scheduled_work_from_mapping(self._mapping(row)) for row in rows)
 
-    async def cancel_expired_scheduled_work(self, now: datetime) -> int:
-        result = await self._run(
+    async def cancel_expired_scheduled_work(self, now: datetime) -> tuple[ScheduledWorkRecord, ...]:
+        rows = await self._all(
             CANCEL_EXPIRED_SCHEDULED_WORK_SQL,
             now.isoformat(),
             now.isoformat(),
             now.isoformat(),
         )
-        return self._changes(result)
+        return tuple(scheduled_work_from_mapping(self._mapping(row)) for row in rows)
 
 
 __all__ = ["D1_SCHEMA", "D1StateRepository"]

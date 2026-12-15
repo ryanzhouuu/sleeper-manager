@@ -239,7 +239,7 @@ class AsyncSQLiteStateRepository(AsyncRuntimeStateRepository):
     ) -> tuple[ScheduledWorkRecord, ...]:
         return self._repository.list_scheduled_work(kind=kind, statuses=statuses)
 
-    async def cancel_expired_scheduled_work(self, now: datetime) -> int:
+    async def cancel_expired_scheduled_work(self, now: datetime) -> tuple[ScheduledWorkRecord, ...]:
         return self._repository.cancel_expired_scheduled_work(now)
 
     async def upsert_lock_in_opportunity(self, record: LockInOpportunityRecord) -> bool:

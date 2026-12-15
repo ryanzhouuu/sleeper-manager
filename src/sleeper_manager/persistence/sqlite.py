@@ -617,10 +617,14 @@ class SQLiteStateRepository(SQLiteLockInOpportunityMixin):
             if (mapped := _mapping(row)) is not None
         )
 
-    def cancel_expired_scheduled_work(self, now: datetime) -> int:
+    def cancel_expired_scheduled_work(self, now: datetime) -> tuple[ScheduledWorkRecord, ...]:
         with self._connect() as connection:
-            cursor = connection.execute(
+            rows = connection.execute(
                 CANCEL_EXPIRED_SCHEDULED_WORK_SQL,
                 (now.isoformat(), now.isoformat(), now.isoformat()),
-            )
-        return cursor.rowcount
+            ).fetchall()
+        return tuple(
+            scheduled_work_from_mapping(mapped)
+            for row in rows
+            if (mapped := _mapping(row)) is not None
+        )

@@ -339,7 +339,9 @@ def test_d1_runtime_state_matches_sqlite_contracts() -> None:
             status=ScheduledWorkStatus.PENDING,
         )
         await repository.upsert_scheduled_work(expired)
-        assert await repository.cancel_expired_scheduled_work(NOW) == 1
+        assert [
+            row.failure_category for row in await repository.cancel_expired_scheduled_work(NOW)
+        ] == ["deadline_elapsed"]
         stored_work = await repository.list_scheduled_work()
         assert stored_work[1].status is ScheduledWorkStatus.CANCELED
         assert stored_work[1].failure_category == "deadline_elapsed"

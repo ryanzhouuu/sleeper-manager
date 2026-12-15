@@ -7,6 +7,7 @@ runs only after a successful claim. `scheduled_at` must be timezone-aware.
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -37,6 +38,7 @@ from sleeper_manager.cloudflare.scheduler_types import (
     ScheduledRunSummary,
     WorkAttemptSummary,
 )
+from sleeper_manager.cloudflare.stalled_work import notify_stalled_work
 from sleeper_manager.cloudflare.tipoff_dispatch import TipoffLineupReader, dispatch_tipoff_reads
 from sleeper_manager.decisions.weekly_plan import WeeklyPlanPolicyConfig
 from sleeper_manager.domain.runtime_policy import RuntimePolicy, RuntimePolicyError
@@ -93,8 +95,12 @@ async def dispatch_due_work(
     read_tipoff_lineup: TipoffLineupReader | None = None,
     lock_reader: SleeperLockReader | None = None,
     prepare_opponent: OpponentSourcePreparer | None = None,
+    league_id: str | None = None,
 ) -> ScheduledRunSummary:
-    """Dispatch claimed daily, pre-tipoff, postgame, and delivery-retry rows for this wake."""
+    """Dispatch claimed daily, pre-tipoff, postgame, and delivery-retry rows for this wake.
+
+    `league_id` addresses the alert sent when work is canceled after dying mid-run twice.
+    """
     if scheduled_at.tzinfo is None or scheduled_at.utcoffset() is None:
         raise ValueError("Scheduled time must be timezone-aware")
     tick = clock or (lambda: scheduled_at)
@@ -110,7 +116,18 @@ async def dispatch_due_work(
         )
 
     await _ensure_daily_work(repository, policy, scheduled_at)
-    await repository.cancel_expired_scheduled_work(scheduled_at)
+    expired = await repository.cancel_expired_scheduled_work(scheduled_at)
+    try:
+        await notify_stalled_work(
+            expired,
+            notifications=notifications,
+            league_id=league_id,
+            policy_version=policy.version,
+            scheduled_at=scheduled_at,
+            open_sleeper_url=open_sleeper_url,
+        )
+    except Exception as error:
+        print(f"Stalled work alert failed: {type(error).__name__}", file=sys.stderr)
     await repository.expire_lock_in_opportunities(scheduled_at)
     claimed = await repository.claim_due_work(scheduled_at, correlation_id=correlation_id)
     if not claimed:

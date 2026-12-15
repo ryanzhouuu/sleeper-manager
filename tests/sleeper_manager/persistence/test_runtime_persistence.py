@@ -127,7 +127,9 @@ def test_sqlite_runtime_state_round_trips_and_reclaims_expired_work(tmp_path) ->
             deadline=NOW,
         )
         await repository.upsert_scheduled_work(expired)
-        assert await repository.cancel_expired_scheduled_work(NOW) == 1
+        assert [
+            row.failure_category for row in await repository.cancel_expired_scheduled_work(NOW)
+        ] == ["deadline_elapsed"]
         stored_work = await repository.list_scheduled_work()
         assert stored_work[1].status is ScheduledWorkStatus.CANCELED
         assert stored_work[1].failure_category == "deadline_elapsed"
@@ -198,7 +200,10 @@ def test_work_that_dies_twice_in_a_row_is_canceled_for_good(tmp_path) -> None:  
         await repository.claim_due_work(NOW, correlation_id="run-1")
         (retried,) = await repository.claim_due_work(NOW + lease, correlation_id="run-2")
         assert retried.failure_category == "lease_expired"
-        assert await repository.cancel_expired_scheduled_work(NOW + 2 * lease) == 1
+        assert [
+            row.failure_category
+            for row in await repository.cancel_expired_scheduled_work(NOW + 2 * lease)
+        ] == ["repeated_lease_expiry"]
         assert await repository.claim_due_work(NOW + 2 * lease, correlation_id="run-3") == ()
         await repository.upsert_scheduled_work(_work())
         assert await repository.claim_due_work(NOW + 2 * lease, correlation_id="run-4") == ()
@@ -227,7 +232,7 @@ def test_a_finished_attempt_clears_an_earlier_lease_expiry(tmp_path) -> None:  #
             retry_at=NOW + lease,
         )
         await repository.claim_due_work(NOW + lease, correlation_id="run-3")
-        assert await repository.cancel_expired_scheduled_work(NOW + 2 * lease) == 0
+        assert await repository.cancel_expired_scheduled_work(NOW + 2 * lease) == ()
         return await repository.claim_due_work(NOW + 2 * lease, correlation_id="run-4")
 
     (reclaimed,) = asyncio.run(exercise())

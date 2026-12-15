@@ -128,6 +128,7 @@ async def _run_scheduled(settings: Settings) -> int:
                     CloudflareSleeperClient(fetch).player_game_stats,
                 ),
                 lock_reader=CloudflareSleeperClient(fetch),
+                league_id=settings.sleeper_league_id,
             )
     except (OSError, RuntimeError, ValueError) as error:
         print(redact_secrets(f"Scheduled run failed: {error}"), file=sys.stderr)

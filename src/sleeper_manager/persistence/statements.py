@@ -673,6 +673,10 @@ WHERE (
 ) OR (
     status = 'running' AND lease_expires_at <= ?3 AND failure_category = 'lease_expired'
 )
+RETURNING work_id, dedupe_key, kind, due_at, status, local_day,
+          game_id, recommendation_id, deadline, lease_expires_at,
+          attempt_count, correlation_id, failure_category,
+          terminal_summary_json, created_at, updated_at
 """
 
 DELIVERY_CLAIM_PROVIDER = "_delivery_claim"

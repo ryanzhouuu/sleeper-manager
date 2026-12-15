@@ -179,6 +179,7 @@ async def run_scheduled(
             prepare_opponent=prepare_opponent,
             plan_policy=LIVE_PLAN_POLICY,
             clock=tick,
+            league_id=_value(env, "SLEEPER_LEAGUE_ID"),
         )
     return summary.as_dict()
 
