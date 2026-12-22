@@ -94,3 +94,23 @@ all but login also require the session and its CSRF proof (403 otherwise).
 week and roster identities are never trusted; scope is resolved from the configured
 owner. Responses use `Referrer-Policy: same-origin` and accept
 `Accept: application/json` for the Next.js UI.
+
+## Trade analyses
+
+`GET /manage/trade-setup` returns every roster for the player picker, and `GET /manage/trades`
+the newest ten analyses. Both answer 403 with the login document without a session.
+`POST /manage/trade` takes `their_roster_id`, `start_week`, `returns` (`id:YYYY-MM-DD`,
+comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, and
+`their_drops`; it needs the session and CSRF proof. League and user ids come from the
+environment and are never returned.
+
+The Worker saves the request in `trade_analyses` and sends its id to the `trade-analysis`
+queue. The separate Worker in `infra/compute` runs it in a container and saves the result.
+Before deploying, create the queue and apply `0009_trade_analyses.sql`:
+
+```bash
+npx wrangler queues create trade-analysis
+```
+
+A repeated request within ten minutes returns the saved analysis. One that is still
+unfinished after ten minutes reads as failed and can be retried.

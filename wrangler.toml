@@ -10,6 +10,10 @@ cpu_ms = 300000
 binding = "PLANNING_QUEUE"
 queue = "sleeper-manager-planning"
 
+[[queues.producers]]
+binding = "TRADE_QUEUE"
+queue = "trade-analysis"
+
 [[queues.consumers]]
 queue = "sleeper-manager-planning"
 max_batch_size = 1
