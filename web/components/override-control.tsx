@@ -1,9 +1,10 @@
 "use client";
 
 /** The one manual input: whether an unverified starter was in a starting slot at tipoff. */
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { submitOverride } from "@/lib/control-client";
 import type { OverrideAction } from "@/lib/control-types";
+import { OwnerSignIn } from "./owner-sign-in";
 
 const CHOICES: readonly [OverrideAction, string][] = [
   ["lockable", "Was starting at tipoff"],
@@ -48,29 +49,12 @@ export function OverrideControl({
     }
   }
 
-  function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (phase.kind !== "login") return;
-    const password = new FormData(event.currentTarget).get("password");
-    void answer(phase.action, typeof password === "string" ? password : "");
-  }
-
   if (phase.kind === "login") {
     return (
-      <form className="override" onSubmit={signIn}>
-        {phase.rejected ? <p role="alert">Access key not accepted.</p> : null}
-        <label>
-          access key{" "}
-          <input
-            type="password"
-            name="password"
-            required
-            maxLength={256}
-            autoComplete="current-password"
-          />
-        </label>
-        <button type="submit">continue</button>
-      </form>
+      <OwnerSignIn
+        rejected={phase.rejected}
+        onSubmit={(password) => void answer(phase.action, password)}
+      />
     );
   }
   return (
