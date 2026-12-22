@@ -7,6 +7,7 @@ import {
 import { InfoTabs } from "@/components/info-tabs";
 import { LineupBlock, PlanBlock } from "@/components/lineup-block";
 import { loadHome } from "@/lib/home";
+import Link from "next/link";
 
 // Without this, a build with HOME_URL unset would prerender the unavailable page forever.
 export const dynamic = "force-dynamic";
@@ -59,6 +60,9 @@ export default async function HomePage() {
         <LineupBlock lineup={lineup} timeZone={league.timezone} />
       </div>
       <div className="column">
+        <Link className="nav-link" href="/trade">
+          analyze a trade →
+        </Link>
         <InfoTabs
           label="Week details"
           tabs={[
