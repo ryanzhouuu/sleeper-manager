@@ -20,12 +20,16 @@ class D1TradeAnalyses(D1StateRepository):
     """Reuse D1 decoding without expanding the scheduler repository's interface."""
 
     async def submit(self, request: TradeRequest, now: datetime) -> tuple[str, bool]:
-        """Return the analysis id and whether it is new and still needs queueing."""
+        """Return the analysis id and whether it is new and still needs queueing.
+
+        A saved refusal is not reused, since its cause may already be gone.
+        """
         content = json.dumps(trade_payload(request), sort_keys=True)
         digest = sha256(content.encode()).hexdigest()
         existing = await self._first(
             "SELECT analysis_id FROM trade_analyses WHERE league_id=? AND request_hash=? "
-            "AND status<>'failed' AND created_at>? ORDER BY created_at DESC LIMIT 1",
+            "AND status<>'failed' AND json_type(result_json,'$.error') IS NULL "
+            "AND created_at>? ORDER BY created_at DESC LIMIT 1",
             request.league_id,
             digest,
             (now - REUSE_FOR).isoformat(),

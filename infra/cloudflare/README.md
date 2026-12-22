@@ -112,5 +112,5 @@ Before deploying, create the queue and apply `0009_trade_analyses.sql`:
 npx wrangler queues create trade-analysis
 ```
 
-A repeated request within ten minutes returns the saved analysis. One that is still
-unfinished after ten minutes reads as failed and can be retried.
+A repeated request within ten minutes returns the saved analysis, unless that one failed or
+was refused. One that is still unfinished after ten minutes reads as failed and can be retried.

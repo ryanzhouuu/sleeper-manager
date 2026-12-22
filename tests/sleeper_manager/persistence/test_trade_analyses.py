@@ -69,6 +69,17 @@ def test_failed_request_can_be_retried_at_once(store: D1TradeAnalyses) -> None:
     assert created and second != first
 
 
+def test_only_a_finished_comparison_is_reused(store: D1TradeAnalyses) -> None:
+    first, _ = _submit(store)
+    _set(store, first, status="done", result_json='{"schema": 1}')
+    assert _submit(store, 1) == (first, False)
+
+    _set(store, first, result_json='{"schema": 1, "error": {"code": "source_unavailable"}}')
+    second, created = _submit(store, 2)
+
+    assert created and second != first
+
+
 def test_recent_lists_the_newest_ten_without_ids(store: D1TradeAnalyses) -> None:
     ids = [_submit(store, week, trade_request(start_week=week))[0] for week in range(11, 23)]
     _set(store, ids[-1], status="done", result_json='{"schema": 1}')
