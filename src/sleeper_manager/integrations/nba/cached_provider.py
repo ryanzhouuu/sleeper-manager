@@ -338,6 +338,9 @@ def _encode_availability(records: tuple[PlayerAvailability, ...]) -> list[dict[s
             "status": item.status.value,
             "detail": item.detail,
             "source": _encode_source(item.source),
+            "expected_return": (
+                item.expected_return.isoformat() if item.expected_return is not None else None
+            ),
         }
         for item in records
     ]
@@ -350,6 +353,9 @@ def _decode_availability(payload: list[dict[str, Any]]) -> tuple[PlayerAvailabil
             status=AvailabilityStatus(item["status"]),
             detail=item["detail"],
             source=_decode_source(item["source"]),
+            expected_return=(
+                date.fromisoformat(item["expected_return"]) if item.get("expected_return") else None
+            ),
         )
         for item in payload
     )

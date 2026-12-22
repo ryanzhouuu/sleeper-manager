@@ -379,6 +379,16 @@ def _availability_status(value: Any) -> AvailabilityStatus:
     return AvailabilityStatus.UNKNOWN
 
 
+def _expected_return(value: object) -> date | None:
+    """Drop an unreadable date: it is advisory, so it must not reject the injury feed."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def parse_injuries(
     payload: Mapping[str, Any], *, retrieved_at: datetime
 ) -> ProviderResult[tuple[PlayerAvailability, ...]]:
@@ -415,6 +425,7 @@ def parse_injuries(
                 status=_availability_status(injury.get("status")),
                 detail=detail,
                 source=_source(player_id, retrieved_at, source_updated_at),
+                expected_return=_expected_return(detail_mapping.get("returnDate")),
             )
         )
     records = tuple(result)

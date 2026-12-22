@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from sleeper_manager.domain.scoring import BoxScoreLine
@@ -105,6 +105,7 @@ class PlayerAvailability:
     status: AvailabilityStatus
     detail: str | None
     source: SourceMetadata
+    expected_return: date | None = None
 
 
 @dataclass(frozen=True, slots=True)

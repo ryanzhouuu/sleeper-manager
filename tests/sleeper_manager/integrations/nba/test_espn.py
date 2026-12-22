@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import httpx
 import pytest
@@ -92,6 +92,25 @@ def test_injuries_normalize_availability() -> None:
         AvailabilityStatus.QUESTIONABLE,
         AvailabilityStatus.OUT,
     ]
+
+
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    (
+        ({"returnDate": "2027-01-09"}, date(2027, 1, 9)),
+        ({"returnDate": "soon"}, None),
+        ({"returnDate": 20270109}, None),
+        ({"type": "Ankle"}, None),
+        (None, None),
+    ),
+)
+def test_injury_keeps_expected_return(details: object, expected: date | None) -> None:
+    result = parse_injuries(
+        {"injuries": [{"athlete": {"id": "espn-1"}, "status": "Out", "details": details}]},
+        retrieved_at=RETRIEVED_AT,
+    )
+
+    assert [record.expected_return for record in result.records] == [expected]
 
 
 def test_roster_and_schedule_are_canonical() -> None:

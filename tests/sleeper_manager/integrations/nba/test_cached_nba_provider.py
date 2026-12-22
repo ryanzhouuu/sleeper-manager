@@ -1,5 +1,6 @@
+import json
 from asyncio import run
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,8 @@ from sleeper_manager.domain.nba import (
 from sleeper_manager.integrations.nba.cached_provider import (
     AsyncCachedNBAProvider,
     CachedNBAProvider,
+    _decode_availability,
+    _encode_availability,
 )
 from sleeper_manager.persistence.async_sqlite import AsyncSQLiteStateRepository
 from sleeper_manager.persistence.base import CachedNBARecord
@@ -276,3 +279,19 @@ def test_run_scoped_injury_failure_does_not_fall_back_to_valid_cache(tmp_path: P
         assert inner.injury_calls == 2
 
     run(exercise())
+
+
+def test_cached_availability_round_trips_expected_return() -> None:
+    record = PlayerAvailability(
+        player_id="401",
+        status=AvailabilityStatus.OUT,
+        detail="ankle",
+        source=_source(NOW),
+        expected_return=date(2027, 1, 9),
+    )
+    encoded = _encode_availability((record,))
+
+    assert _decode_availability(json.loads(json.dumps(encoded))) == (record,)
+
+    del encoded[0]["expected_return"]
+    assert _decode_availability(encoded)[0].expected_return is None
