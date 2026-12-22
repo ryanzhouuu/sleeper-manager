@@ -1,15 +1,22 @@
-/** Run queued trade analyses in one container. This Worker has no public route. */
+/** Run trade analyses and their daily data save in one container. No public route. */
 import { DurableObject } from "cloudflare:workers";
+import { jobInput, takeDailySave } from "./daily-save";
 import { JOB_TIMEOUT_MS, runAnalysis } from "./run-analysis";
-import { D1AnalysisStore } from "./store";
+import { D1AnalysisStore, D1SaveStore } from "./store";
 
 interface Env {
   ANALYSIS_CONTAINER: DurableObjectNamespace<AnalysisContainer>;
   sleeper_manager_state: D1Database;
 }
 
-const COMMAND = ["/app/.venv/bin/python", "-m", "sleeper_manager.trades.job"];
-const INACTIVITY_TIMEOUT_MS = 2 * 60 * 1000;
+const PYTHON = "/app/.venv/bin/python";
+const COMMANDS = {
+  analysis: [PYTHON, "-m", "sleeper_manager.trades.job"],
+  save: [PYTHON, "-m", "sleeper_manager.trades.snapshot"],
+};
+/** Sent when the trade page opens, so the container is ready by the time a trade is picked. */
+const WARM_SIGNAL = "warm";
+const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
 const LOGGED_CHARACTERS = 2000;
 
 export class AnalysisContainer extends DurableObject<Env> {
@@ -22,9 +29,8 @@ export class AnalysisContainer extends DurableObject<Env> {
       );
   }
 
-  async run(
-    requestJson: string,
-  ): Promise<{ exitCode: number; stdout: string }> {
+  /** Start the container without waiting for a job. */
+  async warm(): Promise<void> {
     const container = this.ctx.container;
     if (!container) throw new Error("No container is configured");
     if (!container.running) {
@@ -42,14 +48,24 @@ export class AnalysisContainer extends DurableObject<Env> {
       );
     }
     await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
-    const process = await container.exec(COMMAND, {
-      stdin: new Blob([requestJson]).stream(),
+  }
+
+  async run(
+    job: keyof typeof COMMANDS,
+    input: string,
+  ): Promise<{ exitCode: number; stdout: string }> {
+    const started = Date.now();
+    const cold = !this.ctx.container?.running;
+    await this.warm();
+    const process = await this.ctx.container!.exec(COMMANDS[job], {
+      stdin: new Blob([input]).stream(),
       signal: AbortSignal.timeout(JOB_TIMEOUT_MS),
     });
     const output = await process.output();
     const decoder = new TextDecoder();
     const stderr = decoder.decode(output.stderr);
-    if (stderr) console.log("Analysis log", withoutIds(stderr));
+    if (stderr) console.log("Job log", withoutIds(stderr));
+    console.log("Job finished", { job, cold, ms: Date.now() - started });
     return {
       exitCode: output.exitCode,
       stdout: decoder.decode(output.stdout),
@@ -62,19 +78,44 @@ function withoutIds(text: string): string {
   return text.slice(-LOGGED_CHARACTERS).replace(/\d{6,}/g, "#");
 }
 
+/** A save that cannot be read only makes the analysis slower. */
+async function latestSave(saves: D1SaveStore): Promise<string | null> {
+  try {
+    return await saves.latest();
+  } catch (error) {
+    console.error("Daily save was not read", String(error));
+    return null;
+  }
+}
+
 export default {
   async queue(batch, env): Promise<void> {
     const container = env.ANALYSIS_CONTAINER.getByName("trade-analysis");
     const store = new D1AnalysisStore(env.sleeper_manager_state);
+    const saves = new D1SaveStore(env.sleeper_manager_state);
     for (const message of batch.messages) {
       try {
-        await runAnalysis(message.body, store, (request) =>
-          container.run(request),
-        );
+        if (message.body === WARM_SIGNAL) await container.warm();
+        else
+          await runAnalysis(message.body, store, async (request) =>
+            container.run(
+              "analysis",
+              jobInput(request, await latestSave(saves)),
+            ),
+          );
       } catch (error) {
-        console.error("Analysis was not saved", withoutIds(String(error)));
+        console.error("Message was not handled", withoutIds(String(error)));
       }
       message.ack();
     }
+  },
+
+  async scheduled(_controller, env): Promise<void> {
+    const container = env.ANALYSIS_CONTAINER.getByName("trade-analysis");
+    await takeDailySave(
+      new D1SaveStore(env.sleeper_manager_state),
+      () => container.run("save", ""),
+      new Date(),
+    );
   },
 } satisfies ExportedHandler<Env, string>;

@@ -119,6 +119,23 @@ def test_setup_reports_an_unavailable_league(env: SimpleNamespace) -> None:
     assert (response.status, response.data["title"]) == (503, "League unavailable")
 
 
+def test_setup_starts_the_container_early(env: SimpleNamespace) -> None:
+    _get(env, "/manage/trade-setup")
+    _get(env, "/manage/trades")
+
+    assert env.TRADE_QUEUE.bodies == ["warm"]
+    assert _get(env, "/manage/trades").data["analyses"] == []
+
+
+@pytest.mark.parametrize("queue", (FakeQueue(broken=True), None))
+def test_setup_works_when_the_container_cannot_start(
+    env: SimpleNamespace, queue: FakeQueue | None
+) -> None:
+    env.TRADE_QUEUE = queue
+
+    assert _get(env, "/manage/trade-setup").status == 200
+
+
 def test_post_queues_the_analysis_and_returns_the_list(env: SimpleNamespace) -> None:
     response = _post(env)
 

@@ -2,11 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, test } from "vitest";
-import { D1AnalysisStore } from "../src/store";
+import { D1AnalysisStore, D1SaveStore } from "../src/store";
 
-const MIGRATION = join(
-  import.meta.dirname,
-  "../../cloudflare/migrations/0009_trade_analyses.sql",
+const MIGRATIONS = ["0009_trade_analyses.sql", "0010_trade_snapshots.sql"].map(
+  (name) => join(import.meta.dirname, "../../cloudflare/migrations", name),
 );
 const NOW = "2026-12-22T18:00:00.000Z";
 let database: DatabaseSync;
@@ -16,7 +15,7 @@ let store: D1AnalysisStore;
 function asD1(sqlite: DatabaseSync): D1Database {
   return {
     prepare: (query: string) => ({
-      bind: (...values: string[]) => ({
+      bind: (...values: (string | number)[]) => ({
         first: async () => sqlite.prepare(query).get(...values) ?? null,
         run: async () => sqlite.prepare(query).run(...values),
       }),
@@ -30,7 +29,7 @@ function row() {
 
 beforeEach(() => {
   database = new DatabaseSync(":memory:");
-  database.exec(readFileSync(MIGRATION, "utf8"));
+  for (const path of MIGRATIONS) database.exec(readFileSync(path, "utf8"));
   database.exec(
     `INSERT INTO trade_analyses
      (analysis_id, league_id, request_hash, request_json, status, created_at)
@@ -71,4 +70,16 @@ test("failing records the reason", async () => {
   await store.fail("one", "crashed", NOW);
 
   expect(row()).toMatchObject({ status: "failed", error: "crashed" });
+});
+
+test("a new save replaces the last one", async () => {
+  const saves = new D1SaveStore(asD1(database));
+  expect(await saves.savedOn()).toBeNull();
+  expect(await saves.latest()).toBeNull();
+
+  await saves.save("2026-12-22", '{"format": 1}', NOW);
+  await saves.save("2026-12-23", '{"format": 1, "season": 2026}', NOW);
+
+  expect(await saves.savedOn()).toBe("2026-12-23");
+  expect(await saves.latest()).toBe('{"format": 1, "season": 2026}');
 });

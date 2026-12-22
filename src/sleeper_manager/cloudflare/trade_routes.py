@@ -11,6 +11,8 @@ from sleeper_manager.trades.league import owned_roster_id, player_name, team_ros
 from sleeper_manager.trades.models import TradeRefusal, parse_trade_request
 
 TRADE_POST = "/manage/trade"
+WARM_SIGNAL = "warm"
+"""Queue message that starts the compute Worker's container before a trade is picked."""
 TRADE_READS = frozenset({"/manage/trade-setup", "/manage/trades"})
 
 
@@ -19,10 +21,15 @@ async def read_trades(path: str, env: Any, fetcher: Any, *, now: datetime) -> Fo
     if path == "/manage/trades":
         return await _analyses(env, now)
     try:
-        return page("Trade setup", "", data=await _setup(env, fetcher))
+        setup = await _setup(env, fetcher)
     except Exception as error:
         print(f"Trade setup unavailable: {type(error).__name__}")
         return _unavailable()
+    try:
+        await env.TRADE_QUEUE.send(WARM_SIGNAL, contentType="text")
+    except Exception as error:
+        print(f"Container was not started early: {type(error).__name__}")
+    return page("Trade setup", "", data=setup)
 
 
 async def submit_trade(
