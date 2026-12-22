@@ -76,6 +76,9 @@ export function ResultBlock({
       <p className="plan-detail">
         average points a week. the likely range covers 90% of simulated seasons
         and assumes no other roster moves.
+        {result.data_from
+          ? ` game data as of ${shortDate(result.data_from)}; rosters and injuries were read live.`
+          : null}
       </p>
       <dl className="facts">
         <dt>by estimate</dt>

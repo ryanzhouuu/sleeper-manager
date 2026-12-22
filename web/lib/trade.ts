@@ -84,6 +84,8 @@ export interface ReturnAssumption extends NamedPlayer {
 export interface TradeResult {
   schema: 1;
   computed_at: string;
+  /** Date the stats and schedules were read; null on older results. */
+  data_from: string | null;
   start_week: number;
   me: { roster_id: number; name: string };
   them: { roster_id: number; name: string };
@@ -232,6 +234,7 @@ function parseResult(value: unknown): TradeResult | TradeRefusal {
   return {
     schema,
     computed_at: text(found.computed_at),
+    data_from: nullable(found.data_from ?? null, text),
     start_week: number(found.start_week),
     me: side(found.me),
     them: side(found.them),

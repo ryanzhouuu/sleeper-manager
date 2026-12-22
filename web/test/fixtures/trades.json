@@ -33,6 +33,7 @@
       "result": {
         "schema": 1,
         "computed_at": "2026-12-22T18:00:00+00:00",
+        "data_from": "2026-12-22",
         "start_week": 11,
         "me": {
           "roster_id": 6,

@@ -38,6 +38,15 @@ describe("parseTrades", () => {
     expect(failed.error).toBe("timed_out");
   });
 
+  it("reads results from before the data date was added", () => {
+    const { trades, result } = finished();
+    delete (result as Partial<TradeResult>).data_from;
+
+    expect(parseTrades(trades).analyses[1].result).toMatchObject({
+      data_from: null,
+    });
+  });
+
   it("rejects an unknown verdict code", () => {
     const { trades, result } = finished();
     (result.verdict as { code: string }).code = "maybe";

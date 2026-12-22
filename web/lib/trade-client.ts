@@ -9,6 +9,9 @@ import {
   type TradeSetup,
 } from "./trade";
 
+/** Most answers arrive within seconds, so check often at first. */
+const FAST_POLL_MS = 1000;
+const FAST_POLLS = 10;
 export const POLL_MS = 3000;
 
 export type Loaded<T> =
@@ -130,10 +133,12 @@ export function watchTrades(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   let loading = false;
+  let polls = 0;
 
   async function poll() {
     if (loading) return;
     loading = true;
+    polls += 1;
     const loaded = await load();
     loading = false;
     if (stopped) return;
@@ -148,7 +153,8 @@ export function watchTrades(
 
   function schedule() {
     clearTimeout(timer);
-    if (!page.hidden) timer = setTimeout(() => void poll(), POLL_MS);
+    const wait = polls < FAST_POLLS ? FAST_POLL_MS : POLL_MS;
+    if (!page.hidden) timer = setTimeout(() => void poll(), wait);
   }
 
   function onVisibility() {

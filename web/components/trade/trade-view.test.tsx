@@ -121,6 +121,7 @@ describe("analyses", () => {
     expect(html).toContain("no other roster moves");
     expect(html).toContain("season so far");
     expect(html).toContain("Jan 9");
+    expect(html).toContain("game data as of Dec 22");
     expect(html).toContain("No estimate for No Estimate");
   });
 

@@ -135,7 +135,7 @@ describe("watchTrades", () => {
     };
   }
 
-  it("polls every three seconds and stops once nothing is unfinished", async () => {
+  it("stops once nothing is unfinished", async () => {
     vi.useFakeTimers();
     const load = vi
       .fn()
@@ -146,9 +146,20 @@ describe("watchTrades", () => {
 
     await vi.advanceTimersByTimeAsync(POLL_MS * 5);
 
-    expect(POLL_MS).toBe(3000);
     expect(load).toHaveBeenCalledTimes(2);
     expect(update).toHaveBeenLastCalledWith({ status: "ok", data: done });
+  });
+
+  it("checks every second for ten seconds, then every three", async () => {
+    vi.useFakeTimers();
+    const load = vi.fn().mockResolvedValue({ status: "ok", data: running });
+    const stop = watchTrades(load, vi.fn(), fakePage().page);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(load).toHaveBeenCalledTimes(10);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(load).toHaveBeenCalledTimes(13);
+    stop();
   });
 
   it("pauses while the tab is hidden and resumes when it returns", async () => {
