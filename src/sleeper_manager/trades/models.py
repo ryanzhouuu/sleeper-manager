@@ -9,6 +9,8 @@ from sleeper_manager.domain.scoring import ScoringPolicy, calculate_fantasy_poin
 from sleeper_manager.integrations.nba.mapping import normalize_team
 from sleeper_manager.integrations.sleeper.game_stats import box_score_line
 
+MAX_PLAYERS_PER_SIDE = 8
+
 
 @dataclass(frozen=True, slots=True)
 class GameRow:
@@ -74,6 +76,64 @@ class TradeRefusal(Exception):
         self.players = tuple(players)
 
 
+def parse_trade_request(payload: object) -> TradeRequest:
+    """Check a request's shape; whether players are still rostered is checked against Sleeper."""
+    if not isinstance(payload, Mapping) or payload.get("schema") != 1:
+        raise _invalid("The request format is not supported.")
+    give, get = _player_ids(payload, "give"), _player_ids(payload, "get")
+    my_drops, their_drops = _player_ids(payload, "my_drops"), _player_ids(payload, "their_drops")
+    named = (*give, *get, *my_drops, *their_drops)
+    if not give or not get:
+        raise _invalid("Pick at least one player on each side.")
+    if max(len(give), len(get)) > MAX_PLAYERS_PER_SIDE:
+        raise _invalid(f"A trade can have at most {MAX_PLAYERS_PER_SIDE} players a side.")
+    if len(set(named)) != len(named):
+        raise _invalid("A player can only appear once.")
+    returns = payload.get("returns", {})
+    their_roster_id, start_week = payload.get("their_roster_id"), payload.get("start_week")
+    if (
+        not isinstance(returns, Mapping)
+        or not isinstance(their_roster_id, int)
+        or not isinstance(start_week, int)
+    ):
+        raise _invalid("The request is missing a team, start week, or return dates.")
+    try:
+        dates = {str(player): date.fromisoformat(day) for player, day in returns.items()}
+    except (TypeError, ValueError) as error:
+        raise _invalid("A return date is not a valid date.") from error
+    return TradeRequest(
+        league_id=_text(payload, "league_id"),
+        user_id=_text(payload, "user_id"),
+        their_roster_id=their_roster_id,
+        give=give,
+        get=get,
+        my_drops=my_drops,
+        their_drops=their_drops,
+        returns=dates,
+        start_week=start_week,
+    )
+
+
+def _invalid(text: str) -> TradeRefusal:
+    return TradeRefusal("invalid_request", text)
+
+
+def _text(payload: Mapping[Any, Any], field: str) -> str:
+    value = payload.get(field)
+    if not isinstance(value, str) or not value:
+        raise _invalid("The request does not name a league and manager.")
+    return value
+
+
+def _player_ids(payload: Mapping[Any, Any], field: str) -> tuple[str, ...]:
+    values = payload.get(field, [])
+    if not isinstance(values, list) or not all(
+        isinstance(value, str) and value for value in values
+    ):
+        raise _invalid("Players must be listed by id.")
+    return tuple(values)
+
+
 def game_row(raw: Mapping[str, Any], policy: ScoringPolicy) -> GameRow:
     """Score one weekly row; Sleeper marks a missed game only by leaving out minutes."""
     try:
@@ -91,4 +151,13 @@ def game_row(raw: Mapping[str, Any], policy: ScoringPolicy) -> GameRow:
     return GameRow(player_id, week, played_on, team, points)
 
 
-__all__ = ("GameRow", "PlayerOutlook", "TeamRoster", "TradeRefusal", "TradeRequest", "game_row")
+__all__ = (
+    "MAX_PLAYERS_PER_SIDE",
+    "GameRow",
+    "PlayerOutlook",
+    "TeamRoster",
+    "TradeRefusal",
+    "TradeRequest",
+    "game_row",
+    "parse_trade_request",
+)
