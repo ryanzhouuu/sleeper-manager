@@ -89,4 +89,5 @@ def inputs(
         weeks=WEEKS,
         playoff_start=22,
         warnings=warnings,
+        data_from=date(2026, 12, 22),
     )

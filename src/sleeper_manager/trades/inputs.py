@@ -16,17 +16,14 @@ from sleeper_manager.cloudflare.providers import (
 from sleeper_manager.domain.nba import (
     AvailabilityStatus,
     PlayerAvailability,
-    ProviderPlayer,
-    ScheduledGame,
 )
-from sleeper_manager.domain.nba_season import espn_season_end_year
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.integrations.nba.espn import ESPNAPIError
 from sleeper_manager.integrations.nba.identity import (
     PlayerIdentityMapper,
     SleeperPlayerIdentity,
 )
-from sleeper_manager.integrations.nba.mapping import NBA_TEAM_NAMES, normalize_team
+from sleeper_manager.integrations.nba.mapping import normalize_team
 from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
 from sleeper_manager.trades.models import (
     GameRow,
@@ -45,11 +42,11 @@ from sleeper_manager.trades.outlook import (
     player_level,
     player_outlook,
 )
+from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable
 from sleeper_manager.trades.team_totals import TradeInputs
 from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week
 
 FREE_AGENT_COUNT = 60
-MAX_CONCURRENT_REQUESTS = 8
 ASSUMED_ABSENCE = timedelta(days=14)
 PLAYOFF_WEEKS = 3
 _BENCH_SLOTS = frozenset({"BN", "IR"})
@@ -67,24 +64,27 @@ _RESERVE_SETTINGS = {
 
 @dataclass(frozen=True, slots=True)
 class _Sources:
+    """``slow`` may come from the daily save; everything else is current."""
+
     week: int
     league: Mapping[str, Any]
     rosters: Sequence[Mapping[str, Any]]
     users: Sequence[Mapping[str, Any]]
     catalog: Mapping[str, Mapping[str, Any]]
-    stats: Sequence[Mapping[str, Any]]
-    forecast: Sequence[Mapping[str, Any]]
     injuries: Sequence[PlayerAvailability]
-    espn_players: Sequence[ProviderPlayer]
-    schedules: Mapping[str, Sequence[ScheduledGame]]
+    slow: SlowSources
 
 
 async def load_inputs(
-    request: TradeRequest, fetch: Callable[..., Awaitable[Any]], *, now: datetime
+    request: TradeRequest,
+    fetch: Callable[..., Awaitable[Any]],
+    *,
+    now: datetime,
+    saved: object = None,
 ) -> TradeInputs:
     """Fetch, check the offer against current rosters, and normalize."""
     try:
-        sources = await _fetch_sources(request, fetch)
+        sources = await _fetch_sources(request, fetch, now, saved)
         return _normalize(request, sources, now)
     except (
         CloudflareProviderError,
@@ -101,50 +101,23 @@ async def load_inputs(
         ) from error
 
 
-async def _fetch_sources(request: TradeRequest, fetch: Callable[..., Awaitable[Any]]) -> _Sources:
-    gate = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
-
-    async def limited[T](call: Awaitable[T]) -> T:
-        async with gate:
-            return await call
-
-    sleeper, espn = CloudflareSleeperClient(fetch), CloudflareESPNProvider(fetch)
-    state, league = await asyncio.gather(sleeper.state(), sleeper.league(request.league_id))
+async def _fetch_sources(
+    request: TradeRequest, fetch: Callable[..., Awaitable[Any]], now: datetime, saved: object
+) -> _Sources:
+    sleeper = CloudflareSleeperClient(fetch)
+    state, league, rosters, users, catalog, injuries = await asyncio.gather(
+        sleeper.state(),
+        sleeper.league(request.league_id),
+        sleeper.rosters(request.league_id),
+        sleeper.users(request.league_id),
+        sleeper.players(),
+        CloudflareESPNProvider(fetch).injuries(),
+    )
     week, season = int(state["week"]), int(league["season"])
-    teams = tuple(NBA_TEAM_NAMES)
-    rosters, users, catalog, forecast, injuries = await asyncio.gather(
-        limited(sleeper.rosters(request.league_id)),
-        limited(sleeper.users(request.league_id)),
-        limited(sleeper.players()),
-        limited(sleeper.season_forecast(season)),
-        limited(espn.injuries()),
-    )
-    stats, espn_rosters, schedules = await asyncio.gather(
-        asyncio.gather(
-            *(limited(sleeper.weekly_game_stats(season, past)) for past in range(1, week + 1))
-        ),
-        asyncio.gather(*(limited(espn.team_roster(team)) for team in teams)),
-        asyncio.gather(
-            *(
-                limited(espn.team_schedule(team, espn_season_end_year(str(season))))
-                for team in teams
-            )
-        ),
-    )
-    if not all(schedule.records for schedule in schedules):
-        raise ValueError("A team has no schedule")
-    return _Sources(
-        week=week,
-        league=league,
-        rosters=rosters,
-        users=users,
-        catalog=catalog,
-        stats=[row for rows in stats for row in rows],
-        forecast=forecast,
-        injuries=injuries.records,
-        espn_players=[player for roster in espn_rosters for player in roster.records],
-        schedules={team: schedule.records for team, schedule in zip(teams, schedules, strict=True)},
-    )
+    slow = usable(saved, season=season, today=now.astimezone(FANTASY_ZONE).date())
+    if slow is None:
+        slow = await fetch_slow_sources(fetch, season=season, week=week, now=now)
+    return _Sources(week, league, rosters, users, catalog, injuries.records, slow)
 
 
 def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> TradeInputs:
@@ -175,10 +148,10 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
 
     policy = ScoringPolicy.from_sleeper(league["scoring_settings"])
     today = now.astimezone(FANTASY_ZONE).date()
-    histories = _histories(sources.stats, policy, today)
+    histories = _histories(sources.slow.stats, policy, sources.slow.taken_on)
     forecasts = {
         row["player_id"]: forecast_level(row["stats"], policy)
-        for row in sources.forecast
+        for row in sources.slow.forecast
         if "pts" in (row.get("stats") or {})
     }
     free_agents = _free_agents(sources, histories, forecasts)
@@ -221,13 +194,16 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
         reserve_eligible=frozenset(
             player for player in rostered if _reserve_allowed(player, sources)
         ),
-        games=games_by_week(sources.schedules, weeks=weeks, current_week=sources.week, now=now),
+        games=games_by_week(
+            sources.slow.schedules, weeks=weeks, current_week=sources.week, now=now
+        ),
         slots=tuple(slot for slot in league["roster_positions"] if slot not in _BENCH_SLOTS),
         active_limit=sum(slot != "IR" for slot in league["roster_positions"]),
         reserve_limit=int(league["settings"].get("reserve_slots") or 0),
         weeks=weeks,
         playoff_start=playoff_start,
         warnings=tuple(f"No estimate for {names[player]}; counted as zero." for player in unknown),
+        data_from=sources.slow.taken_on,
     )
 
 
@@ -252,14 +228,14 @@ def _check_rosters(
 
 
 def _histories(
-    rows: Sequence[Mapping[str, Any]], policy: ScoringPolicy, today: date
+    rows: Sequence[Mapping[str, Any]], policy: ScoringPolicy, taken_on: date
 ) -> dict[str, PlayerHistory]:
-    """Skip today's rows: an unfinished game looks the same as a missed one."""
+    """Skip rows from ``taken_on``: an unfinished game looks the same as a missed one."""
     games: dict[str, list[GameRow]] = defaultdict(list)
     lines: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     for raw in rows:
         row = game_row(raw, policy)
-        if row.played_on >= today:
+        if row.played_on >= taken_on:
             continue
         games[row.player_id].append(row)
         if row.points is not None:
@@ -301,7 +277,7 @@ def _return_dates(
         )
         for player in players
     ]
-    report = PlayerIdentityMapper().resolve(identities, sources.espn_players)
+    report = PlayerIdentityMapper().resolve(identities, sources.slow.espn_players)
     espn_ids = {mapping.sleeper_id: mapping.espn_id for mapping in report.resolved}
     listed = {injury.player_id: injury for injury in sources.injuries}
     returns: dict[str, tuple[date, str]] = {}

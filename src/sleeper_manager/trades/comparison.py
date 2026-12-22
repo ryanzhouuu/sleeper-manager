@@ -126,6 +126,7 @@ def compare(
     return {
         "schema": 1,
         "computed_at": computed_at.isoformat(),
+        "data_from": inputs.data_from.isoformat(),
         "start_week": request.start_week,
         "me": {"roster_id": inputs.mine.roster_id, "name": inputs.mine.name},
         "them": {"roster_id": inputs.theirs.roster_id, "name": inputs.theirs.name},

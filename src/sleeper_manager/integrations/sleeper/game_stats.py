@@ -6,6 +6,9 @@ from typing import Any
 
 from sleeper_manager.domain.scoring import BoxScoreLine
 
+SCORING_STATS = ("pts", "reb", "ast", "stl", "blk", "to", "tpm", "tf", "ff")
+"""Every stat ``box_score_line`` reads."""
+
 
 class SleeperGameStatsError(ValueError):
     """Raised when a Sleeper stat payload cannot be trusted for scoring."""

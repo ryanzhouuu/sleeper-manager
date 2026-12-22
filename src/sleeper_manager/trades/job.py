@@ -1,8 +1,12 @@
-"""Run one trade analysis: a JSON request on standard input, a JSON document on output."""
+"""Run one trade analysis: a JSON request on standard input, a JSON document on output.
+
+The request may carry the daily save as ``snapshot``.
+"""
 
 import asyncio
 import json
 import sys
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, TextIO
@@ -14,6 +18,8 @@ from sleeper_manager.trades.comparison import compare
 from sleeper_manager.trades.inputs import load_inputs
 from sleeper_manager.trades.models import TradeRefusal, TradeRequest, parse_trade_request
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS
+
+REQUEST_TIMEOUT_SECONDS = 15
 
 
 def main(
@@ -30,7 +36,12 @@ def main(
         except ValueError as error:
             raise TradeRefusal("invalid_request", "The request is not valid JSON.") from error
         document = asyncio.run(
-            _analyze(parse_trade_request(payload), fetch, now or datetime.now(UTC))
+            _analyze(
+                parse_trade_request(payload),
+                fetch,
+                now or datetime.now(UTC),
+                payload.get("snapshot"),
+            )
         )
     except TradeRefusal as refusal:
         document = {
@@ -46,14 +57,24 @@ def main(
 
 
 async def _analyze(
-    request: TradeRequest, fetch: Callable[..., Awaitable[Any]] | None, now: datetime
+    request: TradeRequest,
+    fetch: Callable[..., Awaitable[Any]] | None,
+    now: datetime,
+    saved: object,
 ) -> dict[str, object]:
-    if fetch is not None:
-        inputs = await load_inputs(request, fetch, now=now)
-    else:
-        async with httpx.AsyncClient() as client:
-            inputs = await load_inputs(request, httpx_fetch(client), now=now)
-    return compare(request, inputs, settings=DEFAULT_SETTINGS, computed_at=now)
+    if fetch is None:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+            return await _analyze(request, httpx_fetch(client), now, saved)
+    started = time.perf_counter()
+    inputs = await load_inputs(request, fetch, now=now, saved=saved)
+    loaded = time.perf_counter()
+    document = compare(request, inputs, settings=DEFAULT_SETTINGS, computed_at=now)
+    finished = time.perf_counter()
+    print(
+        f"Timing: fetch {loaded - started:.2f}s, compare {finished - loaded:.2f}s",
+        file=sys.stderr,
+    )
+    return document
 
 
 if __name__ == "__main__":

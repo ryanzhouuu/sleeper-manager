@@ -19,6 +19,7 @@ class TradeInputs:
 
     ``names`` covers players without an outlook, who hold a roster spot but score nothing.
     ``reserve_eligible`` lists players whose status allows a reserve spot.
+    ``data_from`` is the Eastern date the game stats and schedules were read.
     """
 
     mine: TeamRoster
@@ -34,6 +35,7 @@ class TradeInputs:
     weeks: tuple[int, ...]
     playoff_start: int
     warnings: tuple[str, ...]
+    data_from: date
 
 
 def roster_players(team: TeamRoster) -> tuple[str, ...]:

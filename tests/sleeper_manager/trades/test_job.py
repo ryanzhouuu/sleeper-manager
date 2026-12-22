@@ -1,6 +1,7 @@
 """The job speaks JSON on standard streams and nothing else on standard output."""
 
 import json
+import re
 import subprocess
 import sys
 from io import StringIO
@@ -8,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from sleeper_manager.trades import snapshot
 from sleeper_manager.trades.job import main
 from tests.sleeper_manager.trades.fake_sources import NOW, FakeSources
 
@@ -52,6 +54,24 @@ def test_job_prints_only_the_document(capsys: pytest.CaptureFixture[str]) -> Non
         }
     ]
     assert capsys.readouterr().out == ""
+
+
+def test_job_uses_a_save_sent_with_the_request() -> None:
+    output = StringIO()
+    snapshot.main(output, fetch=FakeSources(), now=NOW)
+    sources = FakeSources()
+
+    _, document = _run(sources, {**REQUEST, "snapshot": json.loads(output.getvalue())})
+
+    assert document == _run(FakeSources(), REQUEST)[1]
+    assert document["data_from"] == "2026-12-22"
+    assert not [url for url in sources.urls if "/stats/nba/" in url]
+
+
+def test_job_logs_how_long_each_step_took(capsys: pytest.CaptureFixture[str]) -> None:
+    _run(FakeSources(), REQUEST)
+
+    assert re.search(r"Timing: fetch [\d.]+s, compare [\d.]+s", capsys.readouterr().err)
 
 
 def test_changed_roster_becomes_an_error_document() -> None:
