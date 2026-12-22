@@ -41,7 +41,7 @@ class PlayerOutlook:
 
 @dataclass(frozen=True, slots=True)
 class TeamRoster:
-    """A fantasy team's players, with reserve spots apart because they cannot score."""
+    """A fantasy team's players; reserve spots do not count toward the active limit."""
 
     roster_id: int
     name: str
