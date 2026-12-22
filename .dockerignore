@@ -1,0 +1,7 @@
+# Allow-list: .env and .local must never reach an image.
+*
+!src/
+!pyproject.toml
+!uv.lock
+!README.md
+**/__pycache__/

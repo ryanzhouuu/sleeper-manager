@@ -1,0 +1,35 @@
+name = "locksmith-compute"
+main = "src/index.ts"
+compatibility_date = "2026-12-22"
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = true
+
+[[queues.consumers]]
+queue = "trade-analysis"
+max_batch_size = 1
+max_batch_timeout = 0
+max_concurrency = 1
+
+[[d1_databases]]
+binding = "sleeper_manager_state"
+database_name = "sleeper-manager-state"
+database_id = "ceabcb2a-68f6-4781-8c50-98f37a0e6044"
+
+[[containers]]
+class_name = "AnalysisContainer"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "./Dockerfile"
+build_context = "../.."
+
+[[durable_objects.bindings]]
+name = "ANALYSIS_CONTAINER"
+class_name = "AnalysisContainer"
+
+[exports.AnalysisContainer]
+type = "durable-object"
+storage = "sqlite"
