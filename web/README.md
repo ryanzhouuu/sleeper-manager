@@ -7,12 +7,17 @@ Lock state comes from Sleeper; the only manual input is the tipoff-eligibility
 override shown on an unverified game, which asks for the owner access key once per
 session.
 
+The trade page (`/trade`) asks for the owner access key, shows both rosters, and
+compares yours before and after an offer. Analyses run on the server: the page checks
+every three seconds while one is unfinished, and a finished one stays under "recent".
+
 The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` to
 `https://<worker-host>/home`. Never use a `NEXT_PUBLIC_` variable for owner
 credentials or Worker secrets.
 
-`GET /manage/api` reads the owner session. Owner writes use
-`POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
+`GET /manage/api` reads the owner session, and `GET /manage/api/{trade-setup,trades}`
+the rosters and recent analyses. Owner writes use
+`POST /manage/api/{login,override,replan,logout,trade}`. These fixed server routes validate
 browser POST origins, forward only the owner session cookie and bounded URL-encoded
 forms, and request JSON from the Worker. Private responses are never cached. Worker
 sessions, CSRF proofs, and row versions remain authoritative.
@@ -39,7 +44,8 @@ Deploy the updated Worker before the updated web app.
    the Worker so notifications link to the dashboard. Do not run the planner on
    Vercel or configure duplicate cron jobs.
 
-No database migrations or new paid services are required for this UI consolidation.
+The trade page also needs the `trade-analysis` queue, migration `0009_trade_analyses.sql`,
+and the container Worker in `infra/compute`; the rest of the dashboard works without them.
 The app server forwards authenticated traffic, so no browser CORS configuration or
 cross-site cookies are needed. Preview deployments use their own origin-scoped
 owner sessions; submitting a decision there still affects the configured league.

@@ -176,6 +176,20 @@ out the same games.
 Blocked advice or missing estimates display `Projected week: unavailable.` in lineup
 alerts.
 
+## Trade analyses
+
+The dashboard's `/trade` page compares your roster before and after an offer, in average
+points a week for the rest of the season, with a likely range and what would change the
+answer. It asks for the owner access key. The model lives in `sleeper_manager.trades` and
+runs in the container described in [infra/compute](infra/compute/README.md); nothing is
+sent to Sleeper.
+
+Run one analysis locally with a JSON request on standard input:
+
+```bash
+uv run python -m sleeper_manager.trades.job < request.json
+```
+
 ## Forecast archive
 
 `run-scheduled` writes forecast evidence to `forecasts.db` beside `SQLITE_PATH`

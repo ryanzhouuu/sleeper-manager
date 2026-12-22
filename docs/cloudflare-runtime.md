@@ -233,6 +233,14 @@ without caching an empty slate. The due daily forecast request still runs. Pre-t
 slots cannot be scheduled until the lookup succeeds; treat that interval as a capture
 coverage gap.
 
+## Trade analyses
+
+Trade analyses do not run in this Worker or share its planning queue. `POST /manage/trade`
+saves the request and sends its id to the `trade-analysis` queue; the `locksmith-compute`
+Worker runs the simulation in a container and writes the result to the same D1 table. A
+slow or failed analysis therefore cannot delay lineup planning. See
+`infra/cloudflare/README.md` for the routes and `infra/compute/README.md` for the job.
+
 ## Operator commands
 
 From the repository root, deploy capture only after applying both D1 migration sets:
