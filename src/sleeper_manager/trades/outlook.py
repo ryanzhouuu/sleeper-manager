@@ -2,13 +2,14 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from itertools import groupby
 from typing import Any
 
 from sleeper_manager.domain.scoring import ScoringPolicy, calculate_score_breakdown
 from sleeper_manager.integrations.sleeper.game_stats import box_score_line
-from sleeper_manager.trades.models import GameRow
+from sleeper_manager.trades.models import GameRow, PlayerOutlook
 
 _BONUS_FIELDS = frozenset(
     {"tf", "ff", "bonus_pt_40p", "bonus_pt_50p", "bonus_ast_15p", "bonus_reb_20p"}
@@ -36,10 +37,32 @@ class OutlookSettings:
     team_scale: float
 
 
+DEFAULT_SETTINGS = OutlookSettings(
+    blend_games=5.0,
+    spread_scale=4.011,
+    spread_power=0.2688,
+    league_play_rate=0.9437,
+    play_rate_games=28.7,
+    level_error_sd=0.183,
+    absence_start=0.0359,
+    absence_end=0.2242,
+    team_scale=0.937,
+)
+"""Fitted on 2026-27 weeks 1-9; refit with ``python -m sleeper_manager.backtesting.trade_weeks``."""
+
+
 class LevelSource(StrEnum):
     BLEND = "blend"
     FORECAST = "forecast"
     SEASON = "season"
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerHistory:
+    """A player's games so far; ``extras`` is his ``observed_extras`` average."""
+
+    rows: tuple[GameRow, ...]
+    extras: float
 
 
 def forecast_level(stats: Mapping[str, float], policy: ScoringPolicy) -> float:
@@ -112,13 +135,47 @@ def play_rate(rows: Sequence[GameRow], settings: OutlookSettings) -> float:
     return (played + settings.league_play_rate * prior) / (len(kept) + prior)
 
 
+def player_outlook(
+    player_id: str,
+    name: str,
+    positions: tuple[str, ...],
+    team: str | None,
+    history: PlayerHistory,
+    forecast: float | None,
+    *,
+    source: LevelSource,
+    settings: OutlookSettings,
+    returns_on: date | None = None,
+    return_source: str | None = None,
+) -> PlayerOutlook | None:
+    """One recipe for live analyses and the backtest, so calibration covers what runs."""
+    scores = [row.points for row in history.rows if row.points is not None]
+    level = player_level(forecast, scores, history.extras, source, settings)
+    if level is None:
+        return None
+    return PlayerOutlook(
+        player_id=player_id,
+        name=name,
+        positions=positions,
+        team=team,
+        level=level,
+        spread=game_spread(level, settings),
+        play_rate=play_rate(history.rows, settings),
+        returns_on=returns_on,
+        return_source=return_source,
+    )
+
+
 __all__ = (
+    "DEFAULT_SETTINGS",
     "LevelSource",
     "OutlookSettings",
+    "PlayerHistory",
     "forecast_level",
     "game_spread",
     "observed_extras",
     "play_rate",
     "player_level",
+    "player_outlook",
     "without_absences",
 )

@@ -9,11 +9,13 @@ from sleeper_manager.trades.models import GameRow
 from sleeper_manager.trades.outlook import (
     LevelSource,
     OutlookSettings,
+    PlayerHistory,
     forecast_level,
     game_spread,
     observed_extras,
     play_rate,
     player_level,
+    player_outlook,
 )
 
 SETTINGS = OutlookSettings(
@@ -102,3 +104,36 @@ def test_play_rate_reads_rows_in_date_order() -> None:
 def test_spread_grows_with_level() -> None:
     assert game_spread(25.0, SETTINGS) == pytest.approx(10.0)
     assert game_spread(-1.0, SETTINGS) == 0.0
+
+
+def test_player_outlook_combines_the_estimates() -> None:
+    outlook = player_outlook(
+        "1",
+        "Luka Dončić",
+        ("PG",),
+        "lal",
+        PlayerHistory(tuple(_rows("P" * 10)), extras=1.0),
+        39.0,
+        source=LevelSource.BLEND,
+        settings=SETTINGS,
+        returns_on=date(2027, 1, 9),
+        return_source="espn",
+    )
+
+    assert outlook is not None
+    assert outlook.name == "Luka Dončić"
+    assert outlook.level == pytest.approx(35.0)
+    assert outlook.spread == pytest.approx(game_spread(35.0, SETTINGS))
+    assert outlook.play_rate == pytest.approx(0.95)
+    assert (outlook.returns_on, outlook.return_source) == (date(2027, 1, 9), "espn")
+
+
+def test_player_without_any_estimate_has_no_outlook() -> None:
+    history = PlayerHistory(tuple(_rows("mm")), extras=0.0)
+
+    assert (
+        player_outlook(
+            "1", "Rookie", ("C",), None, history, None, source=LevelSource.BLEND, settings=SETTINGS
+        )
+        is None
+    )
