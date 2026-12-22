@@ -173,6 +173,11 @@ class CloudflareSleeperClient:
         query = urlencode({"season_type": "regular", "season": season, "grouping": "week"})
         return await self._client.object(f"{self._stats_base_url}/player/{player_id}?{query}")
 
+    async def weekly_game_stats(self, season: int, week: int) -> list[dict[str, Any]]:
+        """Read every player's game rows for one fantasy week, including missed games."""
+        query = urlencode({"season_type": "regular"})
+        return await self._client.object_list(f"{self._stats_base_url}/{season}/{week}?{query}")
+
     async def matchup_legs(self, league_id: str, week: int) -> object:
         """Read each roster's submitted locks from Sleeper's unauthenticated GraphQL API."""
         query = (

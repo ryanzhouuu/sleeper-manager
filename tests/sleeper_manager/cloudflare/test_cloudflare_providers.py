@@ -70,6 +70,16 @@ def test_sleeper_player_game_stats_reads_the_stats_host() -> None:
     ]
 
 
+def test_weekly_game_stats_reads_every_game() -> None:
+    fetch = SequenceFetch(Response(200, [{"player_id": "1511"}]), Response(200, {"rows": []}))
+    client = CloudflareSleeperClient(fetch)
+
+    assert asyncio.run(client.weekly_game_stats(2026, 8)) == [{"player_id": "1511"}]
+    assert fetch.urls == ["https://api.sleeper.com/stats/nba/2026/8?season_type=regular"]
+    with pytest.raises(ProviderPayloadError):
+        asyncio.run(client.weekly_game_stats(2026, 8))
+
+
 def test_sleeper_matchup_legs_posts_unauthenticated_graphql() -> None:
     fetch = RecordingFetch(Response(200, {"data": {"matchup_legs_raw": []}}))
 
