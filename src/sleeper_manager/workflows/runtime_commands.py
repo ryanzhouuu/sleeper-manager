@@ -25,6 +25,7 @@ from sleeper_manager.cloudflare.runtime_sync import (
 from sleeper_manager.cloudflare.sleeper_scoring import SleeperScoredSummarySource
 from sleeper_manager.config import Settings
 from sleeper_manager.domain.runtime_policy import RuntimePolicy
+from sleeper_manager.integrations.http_fetch import httpx_fetch
 from sleeper_manager.integrations.nba.cached_provider import AsyncCachedNBAProvider
 from sleeper_manager.notifications.factory import build_notification_dispatcher
 from sleeper_manager.persistence.async_sqlite import AsyncSQLiteStateRepository
@@ -36,20 +37,6 @@ from sleeper_manager.workflows.forecast_collection import capture_scheduled_fore
 from sleeper_manager.workflows.notification_loop import (
     NotificationLoop,
 )
-
-
-class _HttpxFetchResponse:
-    def __init__(self, response: httpx.Response) -> None:
-        self.status = response.status_code
-        self.headers = response.headers
-        self._response = response
-
-    def json(self) -> object:
-        return self._response.json()
-
-    async def bytes(self) -> bytes:
-        """Match the Python Workers response body API for official PDF collection."""
-        return self._response.content
 
 
 async def _run_scheduled(settings: Settings) -> int:
@@ -82,17 +69,7 @@ async def _run_scheduled(settings: Settings) -> int:
             SLEEPER_USER_ID=settings.sleeper_user_id,
         )
         async with httpx.AsyncClient() as client:
-
-            async def fetch(
-                url: str,
-                *,
-                method: str = "GET",
-                body: str | None = None,
-                headers: dict[str, str] | None = None,
-            ) -> _HttpxFetchResponse:
-                return _HttpxFetchResponse(
-                    await client.request(method, url, content=body, headers=headers)
-                )
+            fetch = httpx_fetch(client)
 
             async def collect(*, repository, policy, scheduled_at):  # type: ignore[no-untyped-def]
                 return await collect_cloudflare_planning_inputs(

@@ -3,21 +3,10 @@
 import asyncio
 from types import SimpleNamespace
 
-import httpx
 from pydantic import SecretStr
 
 from sleeper_manager.config import Settings
 from sleeper_manager.workflows import runtime_commands as module
-
-
-def test_binary_response_does_not_attempt_json_decode() -> None:
-    response = module._HttpxFetchResponse(
-        httpx.Response(200, content=b"%PDF-source", headers={"content-length": "11"})
-    )
-    assert response.status == 200
-    assert response.headers.get("content-length") == "11"
-    assert asyncio.run(response.bytes()) == b"%PDF-source"
-    assert module._HttpxFetchResponse(httpx.Response(200, json={"value": 1})).json() == {"value": 1}
 
 
 def test_local_schedule_passes_archives_and_completed_collection_clock(tmp_path, monkeypatch):  # type: ignore[no-untyped-def]
