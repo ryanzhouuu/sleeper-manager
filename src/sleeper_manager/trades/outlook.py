@@ -23,7 +23,7 @@ class OutlookSettings:
     """Values fitted by ``backtesting.trade_weeks``.
 
     ``blend_games`` is where the season average matches the forecast's weight,
-    ``level_error_sd`` is a share of level, and the absence chances are weekly.
+    ``level_error_sd`` is in points per game, and the absence chances are weekly.
     """
 
     blend_games: float
@@ -43,7 +43,7 @@ DEFAULT_SETTINGS = OutlookSettings(
     spread_power=0.2688,
     league_play_rate=0.9437,
     play_rate_games=28.7,
-    level_error_sd=0.183,
+    level_error_sd=3.74,
     absence_start=0.0359,
     absence_end=0.2242,
     team_scale=0.937,

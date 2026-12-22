@@ -17,7 +17,7 @@ from sleeper_manager.backtesting.trade_fit import (
     absence_chances,
     fit_play_rate,
     fit_spread,
-    level_error_share,
+    level_error_points,
 )
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.config import Settings
@@ -350,9 +350,8 @@ def _level_error(
             )
             if outlook is None or outlook.level < _MIN_LEVEL or len(later) < _MIN_LATER_GAMES:
                 continue
-            miss = fmean(later) / outlook.level - 1
-            errors.append((miss, outlook.spread / outlook.level, len(later)))
-    return level_error_share(errors)
+            errors.append((fmean(later) - outlook.level, outlook.spread, len(later)))
+    return level_error_points(errors)
 
 
 if __name__ == "__main__":

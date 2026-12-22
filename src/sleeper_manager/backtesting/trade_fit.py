@@ -52,14 +52,14 @@ def absence_chances(weeks: Mapping[str, Sequence[bool]]) -> tuple[float, float]:
     return active.count(False) / len(active), absent.count(True) / len(absent)
 
 
-def level_error_share(errors: Sequence[tuple[float, float, int]]) -> float:
-    """Persistent error in a level, as a share of it.
+def level_error_points(errors: Sequence[tuple[float, float, int]]) -> float:
+    """Persistent error in a level, in points per game.
 
-    Each entry is the relative miss, one game's relative spread, and the games behind the
-    miss; ordinary game-to-game luck is subtracted so only estimation error remains.
+    Each entry is the miss, one game's spread, and the games behind the miss; ordinary
+    game-to-game luck is subtracted so only estimation error remains.
     """
     excess = fmean(miss**2 - spread**2 / games for miss, spread, games in errors)
     return sqrt(max(excess, 0.0))
 
 
-__all__ = ("absence_chances", "fit_play_rate", "fit_spread", "level_error_share")
+__all__ = ("absence_chances", "fit_play_rate", "fit_spread", "level_error_points")

@@ -13,7 +13,7 @@ from sleeper_manager.trades.outlook import OutlookSettings
 from tests.sleeper_manager.trades.support import CERTAIN, PLAYOFFS_BEGIN, inputs, request
 
 NOW = datetime(2026, 12, 22, 18, tzinfo=UTC)
-NOISY = replace(CERTAIN, level_error_sd=0.05)
+NOISY = replace(CERTAIN, level_error_sd=1.5)
 
 
 def _compare(

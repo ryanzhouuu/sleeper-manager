@@ -83,7 +83,11 @@ def compare(
     teams = (inputs.mine, my_change.roster, inputs.theirs, their_change.roster)
     involved = tuple(sorted({player for team in teams for player in roster_players(team)}))
     futures = draw_futures(
-        involved,
+        {
+            player: inputs.outlooks[LevelSource.BLEND][player].level
+            for player in involved
+            if player in inputs.outlooks[LevelSource.BLEND]
+        },
         inputs.weeks,
         count=FUTURE_COUNT,
         seed=_seed(request, computed_at),

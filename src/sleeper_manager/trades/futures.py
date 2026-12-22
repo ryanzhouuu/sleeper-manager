@@ -16,26 +16,28 @@ class Future:
 
 
 def draw_futures(
-    player_ids: Sequence[str],
+    levels: Mapping[str, float],
     weeks: Sequence[int],
     *,
     count: int,
     seed: int,
     settings: OutlookSettings,
 ) -> tuple[Future, ...]:
-    """Seed each player separately so his luck does not depend on who else is compared."""
+    """Seed each player separately so his luck does not depend on who else is compared.
+
+    Estimates miss by about the same points at every level, so the share shrinks for stars.
+    """
     factors: dict[str, list[float]] = {}
     absences: dict[str, list[frozenset[int]]] = {}
-    for player in player_ids:
+    for player, level in levels.items():
+        error = settings.level_error_sd / level if level > 0 else 0.0
         random = Random(f"{seed}:{player}")
-        factors[player] = [
-            max(random.gauss(1.0, settings.level_error_sd), 0.0) for _ in range(count)
-        ]
+        factors[player] = [max(random.gauss(1.0, error), 0.0) for _ in range(count)]
         absences[player] = [_absent_weeks(random, weeks, settings) for _ in range(count)]
     return tuple(
         Future(
-            {player: factors[player][index] for player in player_ids},
-            {player: absences[player][index] for player in player_ids},
+            {player: factors[player][index] for player in levels},
+            {player: absences[player][index] for player in levels},
         )
         for index in range(count)
     )

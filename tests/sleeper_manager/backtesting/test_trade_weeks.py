@@ -6,10 +6,11 @@ from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from random import Random
+from statistics import fmean
 
 import pytest
 
-from sleeper_manager.backtesting.trade_fit import absence_chances, fit_spread
+from sleeper_manager.backtesting.trade_fit import absence_chances, fit_spread, level_error_points
 from sleeper_manager.backtesting.trade_weeks import (
     SeasonHistory,
     TeamWeekCase,
@@ -149,6 +150,17 @@ def test_fit_spread_recovers_a_power_curve() -> None:
 
     assert power == pytest.approx(0.4, abs=0.06)
     assert scale * 25**power == pytest.approx(3.0 * 25**0.4, rel=0.05)
+
+
+def test_level_error_removes_ordinary_game_luck() -> None:
+    random = Random(3)
+    errors = []
+    for _ in range(4000):
+        persistent = random.gauss(0, 4)
+        luck = fmean(random.gauss(0, 10) for _ in range(20))
+        errors.append((persistent + luck, 10.0, 20))
+
+    assert level_error_points(errors) == pytest.approx(4.0, abs=0.2)
 
 
 def test_absence_chances_count_weekly_changes() -> None:
