@@ -80,6 +80,15 @@ def test_weekly_game_stats_reads_every_game() -> None:
         asyncio.run(client.weekly_game_stats(2026, 8))
 
 
+def test_season_forecast_reads_the_projection_feed() -> None:
+    fetch = SequenceFetch(Response(200, [{"player_id": "1511"}]))
+
+    rows = asyncio.run(CloudflareSleeperClient(fetch).season_forecast(2026))
+
+    assert rows == [{"player_id": "1511"}]
+    assert fetch.urls == ["https://api.sleeper.com/projections/nba/2026?season_type=regular"]
+
+
 def test_sleeper_matchup_legs_posts_unauthenticated_graphql() -> None:
     fetch = RecordingFetch(Response(200, {"data": {"matchup_legs_raw": []}}))
 

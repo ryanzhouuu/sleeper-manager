@@ -1,0 +1,175 @@
+"""Trade verdicts on leagues small enough to check by hand."""
+
+import json
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+
+from sleeper_manager.trades.comparison import compare
+from sleeper_manager.trades.models import TeamRoster, TradeRequest
+from sleeper_manager.trades.outlook import OutlookSettings
+from tests.sleeper_manager.trades.support import CERTAIN, PLAYOFFS_BEGIN, inputs, request
+
+NOW = datetime(2026, 12, 22, 18, tzinfo=UTC)
+NOISY = replace(CERTAIN, level_error_sd=0.05)
+
+
+def _compare(
+    trade_inputs: object, settings: OutlookSettings = CERTAIN, trade: TradeRequest | None = None
+) -> dict[str, Any]:
+    return compare(trade or request(), trade_inputs, settings=settings, computed_at=NOW)  # type: ignore[arg-type]
+
+
+def _period(document: dict[str, Any], key: str) -> dict[str, float]:
+    (period,) = [item for item in document["periods"] if item["key"] == key]
+    return period
+
+
+def test_identical_players_change_nothing() -> None:
+    certain = _compare(inputs({"a": 30.0, "x": 30.0}))
+    noisy = _compare(inputs({"a": 30.0, "x": 30.0}), NOISY)
+
+    assert [period["change"] for period in certain["periods"]] == [0, 0, 0, 0]
+    assert certain["verdict"]["code"] == noisy["verdict"]["code"] == "close"
+    assert certain["flips"] == []
+
+
+def test_better_player_helps_and_worse_player_hurts() -> None:
+    helps = _compare(inputs({"a": 30.0, "x": 40.0}), NOISY)
+    hurts = _compare(inputs({"a": 40.0, "x": 30.0}), NOISY)
+
+    assert helps["verdict"]["code"] == "helps"
+    assert hurts["verdict"]["code"] == "hurts"
+    assert _period(helps, "all")["change"] == pytest.approx(10, abs=0.7)
+    assert _period(helps, "all")["low"] > 0
+    assert helps["their_change"]["change"] == pytest.approx(-10, abs=0.7)
+
+
+def test_reversed_trade_reverses_the_change() -> None:
+    forward = _compare(inputs({"a": 30.0, "x": 40.0}))
+    backward = _compare(
+        inputs({"a": 30.0, "x": 40.0}, mine=("x",), theirs=("a",)),
+        trade=request(give=("x",), get=("a",)),
+    )
+
+    for key in ("next_two", "regular", "playoffs", "all"):
+        assert _period(backward, key)["change"] == -_period(forward, key)["change"]
+
+
+def test_sources_that_disagree_make_it_depend_on_the_estimates() -> None:
+    document = _compare(inputs({"a": 30.0, "x": 40.0}, season={"x": 20.0}), NOISY)
+
+    assert document["verdict"]["code"] == "depends"
+    changes = {item["key"]: item["change"] for item in document["estimates"]}
+    assert changes["blend"] > 0 > changes["season"]
+
+
+def test_opposite_periods_are_a_tradeoff_even_when_the_total_is_unclear() -> None:
+    document = _compare(
+        inputs(
+            {"a": 30.0, "b": 25.0, "x": 48.0},
+            mine=("a", "b"),
+            theirs=("x",),
+            returns={"x": PLAYOFFS_BEGIN},
+        ),
+        NOISY,
+    )
+
+    total = _period(document, "all")
+    assert total["low"] < 0 < total["high"]
+    assert _period(document, "regular")["high"] < 0 < _period(document, "playoffs")["low"]
+    assert document["verdict"]["code"] == "tradeoff"
+
+
+def test_periods_average_their_own_weeks() -> None:
+    document = _compare(
+        inputs({"a": 30.0, "x": 44.0}, returns={"x": PLAYOFFS_BEGIN}),
+        replace(CERTAIN, team_scale=0.5),
+    )
+
+    assert _period(document, "regular") == {
+        "key": "regular",
+        "now": 15.0,
+        "after": 0.0,
+        "change": -15.0,
+        "low": -15.0,
+        "high": -15.0,
+    }
+    assert _period(document, "playoffs")["change"] == 7.0
+    assert _period(document, "all")["change"] == pytest.approx((-15 * 11 + 7 * 3) / 14, abs=0.05)
+
+
+def test_same_request_reproduces_the_document() -> None:
+    settings = replace(NOISY, absence_start=0.1, absence_end=0.4)
+    first = _compare(inputs({"a": 30.0, "x": 33.0}), settings)
+
+    assert _compare(inputs({"a": 30.0, "x": 33.0}), settings) == first
+    assert json.loads(json.dumps(first)) == first
+
+
+def test_flip_reports_the_games_share_that_reverses_a_trade() -> None:
+    document = _compare(inputs({"a": 30.0, "x": 50.0}))
+
+    (flip,) = document["flips"]
+    assert (flip["player"], flip["kind"]) == ("Player x", "games")
+    assert flip["threshold"] == pytest.approx(0.6, abs=0.05)
+    assert "60%" in flip["text"]
+
+
+def test_flip_reports_the_nearer_level_change() -> None:
+    document = _compare(inputs({"a": 30.0, "x": 33.0}))
+
+    (flip,) = document["flips"]
+    assert flip["kind"] == "level"
+    assert abs(flip["threshold"] - 1) == pytest.approx(0.1, abs=0.02)
+
+
+def test_lopsided_trade_reports_no_plausible_flip() -> None:
+    document = _compare(
+        inputs({"a": 30.0, "x": 50.0, "y": 45.0}, theirs=("x", "y")),
+        trade=request(get=("x", "y")),
+    )
+
+    assert document["verdict"]["code"] == "helps"
+    assert document["flips"] == []
+
+
+def test_uneven_trade_lists_drops_and_pickups_by_name() -> None:
+    trade_inputs = inputs(
+        {"a": 30.0, "b": 10.0, "x": 40.0, "z": 20.0, "f": 12.0},
+        mine=("a", "b"),
+        theirs=("x", "z"),
+    )
+
+    document = _compare(replace(trade_inputs, free_agents=("f",)), trade=request(get=("x", "z")))
+
+    assert document["changes"]["mine"] == {
+        "dropped": [{"id": "b", "name": "Player b"}],
+        "added": [],
+    }
+    assert document["changes"]["theirs"]["added"] == [{"id": "f", "name": "Player f"}]
+
+
+def test_return_dates_are_listed_as_assumptions() -> None:
+    document = _compare(
+        inputs({"a": 30.0, "x": 44.0}, returns={"x": PLAYOFFS_BEGIN}, warnings=("Note",))
+    )
+
+    assert document["assumptions"] == [
+        {"id": "x", "name": "Player x", "returns_on": "2027-03-15", "source": "espn"}
+    ]
+    assert document["warnings"] == ["Note"]
+
+
+def test_reserve_player_counts_once_he_returns() -> None:
+    trade_inputs = replace(
+        inputs({"a": 30.0, "r": 50.0, "x": 30.0}, returns={"r": PLAYOFFS_BEGIN}),
+        mine=TeamRoster(6, "Mine", ("a",), ("r",)),
+    )
+
+    document = _compare(trade_inputs)
+
+    assert _period(document, "regular")["now"] == 30.0
+    assert _period(document, "playoffs")["now"] == 50.0

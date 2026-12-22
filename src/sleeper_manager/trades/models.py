@@ -1,6 +1,6 @@
 """Value types shared by the trade analysis steps."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -49,6 +49,31 @@ class TeamRoster:
     reserve: tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class TradeRequest:
+    """One offer to analyze; ``returns`` overrides expected return dates."""
+
+    league_id: str
+    user_id: str
+    their_roster_id: int
+    give: tuple[str, ...]
+    get: tuple[str, ...]
+    my_drops: tuple[str, ...]
+    their_drops: tuple[str, ...]
+    returns: Mapping[str, date]
+    start_week: int
+
+
+class TradeRefusal(Exception):
+    """An analysis that cannot be done, with a reason the manager can act on."""
+
+    def __init__(self, code: str, text: str, players: Sequence[str] = ()) -> None:
+        super().__init__(text)
+        self.code = code
+        self.text = text
+        self.players = tuple(players)
+
+
 def game_row(raw: Mapping[str, Any], policy: ScoringPolicy) -> GameRow:
     """Score one weekly row; Sleeper marks a missed game only by leaving out minutes."""
     try:
@@ -66,4 +91,4 @@ def game_row(raw: Mapping[str, Any], policy: ScoringPolicy) -> GameRow:
     return GameRow(player_id, week, played_on, team, points)
 
 
-__all__ = ("GameRow", "PlayerOutlook", "TeamRoster", "game_row")
+__all__ = ("GameRow", "PlayerOutlook", "TeamRoster", "TradeRefusal", "TradeRequest", "game_row")

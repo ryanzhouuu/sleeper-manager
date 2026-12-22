@@ -132,11 +132,13 @@ class CloudflareSleeperClient:
         *,
         base_url: str = "https://api.sleeper.app/v1",
         stats_base_url: str = "https://api.sleeper.com/stats/nba",
+        projections_base_url: str = "https://api.sleeper.com/projections/nba",
         graphql_url: str = "https://sleeper.com/graphql",
         timeout: timedelta = timedelta(seconds=15),
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._stats_base_url = stats_base_url.rstrip("/")
+        self._projections_base_url = projections_base_url.rstrip("/")
         self._graphql_url = graphql_url
         self._client = _CloudflareJSONClient(fetcher, provider="Sleeper", timeout=timeout)
 
@@ -177,6 +179,11 @@ class CloudflareSleeperClient:
         """Read every player's game rows for one fantasy week, including missed games."""
         query = urlencode({"season_type": "regular"})
         return await self._client.object_list(f"{self._stats_base_url}/{season}/{week}?{query}")
+
+    async def season_forecast(self, season: int) -> list[dict[str, Any]]:
+        """Read every player's per-game season forecast."""
+        query = urlencode({"season_type": "regular"})
+        return await self._client.object_list(f"{self._projections_base_url}/{season}?{query}")
 
     async def matchup_legs(self, league_id: str, week: int) -> object:
         """Read each roster's submitted locks from Sleeper's unauthenticated GraphQL API."""
