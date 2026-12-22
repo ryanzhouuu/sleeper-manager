@@ -9,7 +9,7 @@ session.
 
 The trade page (`/trade`) asks for the owner access key, shows both rosters, and
 compares yours before and after an offer. Analyses run on the server: the page checks
-every three seconds while one is unfinished, and a finished one stays under "recent".
+every second at first and then every three while one is unfinished, and a finished one stays under "recent".
 
 The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` to
 `https://<worker-host>/home`. Never use a `NEXT_PUBLIC_` variable for owner
@@ -44,8 +44,8 @@ Deploy the updated Worker before the updated web app.
    the Worker so notifications link to the dashboard. Do not run the planner on
    Vercel or configure duplicate cron jobs.
 
-The trade page also needs the `trade-analysis` queue, migration `0009_trade_analyses.sql`,
-and the container Worker in `infra/compute`; the rest of the dashboard works without them.
+The trade page also needs the `trade-analysis` queue, migrations `0009_trade_analyses.sql`
+and `0010_trade_snapshots.sql`, and the container Worker in `infra/compute`; the rest of the dashboard works without them.
 The app server forwards authenticated traffic, so no browser CORS configuration or
 cross-site cookies are needed. Preview deployments use their own origin-scoped
 owner sessions; submitting a decision there still affects the configured league.

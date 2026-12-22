@@ -106,7 +106,8 @@ environment and are never returned.
 
 The Worker saves the request in `trade_analyses` and sends its id to the `trade-analysis`
 queue. The separate Worker in `infra/compute` runs it in a container and saves the result.
-Before deploying, create the queue and apply `0009_trade_analyses.sql`:
+Before deploying, create the queue and apply `0009_trade_analyses.sql` and
+`0010_trade_snapshots.sql`:
 
 ```bash
 npx wrangler queues create trade-analysis

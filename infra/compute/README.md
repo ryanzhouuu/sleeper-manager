@@ -10,6 +10,13 @@ The container has outbound internet for Sleeper and ESPN, and no database access
 secrets. A job is stopped after five minutes. A failed row stores `timed_out`, `crashed`,
 or `bad_output`; the dashboard offers a retry.
 
+Once a day (10:00 UTC, with a second try at 11:00) the same container runs
+`python -m sleeper_manager.trades.snapshot` and the Worker keeps its output in
+`trade_snapshots`: game stats, forecasts, schedules, and ESPN's player list. Analyses use
+that save when it is from today or yesterday (Eastern) and read rosters, injuries, and player
+statuses live; otherwise they fetch everything. Opening the trade page sends `warm` on the
+queue, which only starts the container.
+
 ## Checks
 
 ```bash
@@ -30,7 +37,7 @@ docker run --rm -i locksmith-compute /app/.venv/bin/python -m sleeper_manager.tr
 ## Deployment
 
 Docker must be running, and the Wrangler login needs container access. Create the queue
-and apply `infra/cloudflare/migrations/0009_trade_analyses.sql` first, then deploy this
+and apply migrations `0009_trade_analyses.sql` and `0010_trade_snapshots.sql` first, then deploy this
 Worker before the Python Worker that sends to it:
 
 ```bash
