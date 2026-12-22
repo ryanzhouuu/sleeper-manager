@@ -1,0 +1,44 @@
+"""Read team names, player names, and rosters from Sleeper payloads."""
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from sleeper_manager.trades.models import TeamRoster
+
+
+def player_name(player: str, catalog: Mapping[str, Mapping[str, Any]]) -> str:
+    record = catalog.get(player, {})
+    parts = (record.get("first_name"), record.get("last_name"))
+    return record.get("full_name") or " ".join(filter(None, parts)) or f"Player {player}"
+
+
+def team_rosters(
+    rosters: Sequence[Mapping[str, Any]], users: Sequence[Mapping[str, Any]]
+) -> dict[int, TeamRoster]:
+    """Every team by roster id, named as the league shows it."""
+    managers = {user["user_id"]: user for user in users}
+    teams = {}
+    for raw in rosters:
+        manager = managers.get(raw.get("owner_id"), {})
+        name = (manager.get("metadata") or {}).get("team_name") or manager.get("display_name")
+        reserve = tuple(raw.get("reserve") or ())
+        teams[raw["roster_id"]] = TeamRoster(
+            roster_id=raw["roster_id"],
+            name=name or f"Team {raw['roster_id']}",
+            active=tuple(player for player in raw["players"] or () if player not in reserve),
+            reserve=reserve,
+        )
+    return teams
+
+
+def owned_roster_id(rosters: Sequence[Mapping[str, Any]], user_id: str) -> int | None:
+    """The one roster this user owns or co-owns."""
+    owned = [
+        int(roster["roster_id"])
+        for roster in rosters
+        if user_id in (roster.get("owner_id"), *(roster.get("co_owners") or ()))
+    ]
+    return owned[0] if len(owned) == 1 else None
+
+
+__all__ = ("owned_roster_id", "player_name", "team_rosters")

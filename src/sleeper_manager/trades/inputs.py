@@ -27,6 +27,7 @@ from sleeper_manager.integrations.nba.identity import (
     SleeperPlayerIdentity,
 )
 from sleeper_manager.integrations.nba.mapping import NBA_TEAM_NAMES, normalize_team
+from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
 from sleeper_manager.trades.models import (
     GameRow,
     PlayerOutlook,
@@ -154,9 +155,13 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
             "invalid_request",
             f"The trade must start between week {sources.week + 1} and week {playoff_start - 1}.",
         )
-    mine, theirs = _teams(request, sources)
+    teams = team_rosters(sources.rosters, sources.users)
+    mine = teams.get(owned_roster_id(sources.rosters, request.user_id) or 0)
+    theirs = teams.get(request.their_roster_id)
+    if mine is None or theirs is None or mine == theirs:
+        raise TradeRefusal("invalid_request", "Pick another team in this league.")
     names = {
-        player: _name(player, catalog)
+        player: player_name(player, catalog)
         for player in {
             *catalog,
             *(player for roster in sources.rosters for player in roster["players"] or ()),
@@ -226,39 +231,6 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
     )
 
 
-def _teams(request: TradeRequest, sources: _Sources) -> tuple[TeamRoster, TeamRoster]:
-    managers = {user["user_id"]: user for user in sources.users}
-
-    def team(raw: Mapping[str, Any]) -> TeamRoster:
-        manager = managers.get(raw.get("owner_id"), {})
-        name = (manager.get("metadata") or {}).get("team_name") or manager.get("display_name")
-        reserve = tuple(raw.get("reserve") or ())
-        return TeamRoster(
-            roster_id=raw["roster_id"],
-            name=name or f"Team {raw['roster_id']}",
-            active=tuple(player for player in raw["players"] or () if player not in reserve),
-            reserve=reserve,
-        )
-
-    mine = [
-        roster
-        for roster in sources.rosters
-        if request.user_id in (roster.get("owner_id"), *(roster.get("co_owners") or ()))
-    ]
-    theirs = [
-        roster for roster in sources.rosters if roster["roster_id"] == request.their_roster_id
-    ]
-    if len(mine) != 1 or len(theirs) != 1 or mine == theirs:
-        raise TradeRefusal("invalid_request", "Pick another team in this league.")
-    return team(mine[0]), team(theirs[0])
-
-
-def _name(player: str, catalog: Mapping[str, Mapping[str, Any]]) -> str:
-    record = catalog.get(player, {})
-    parts = (record.get("first_name"), record.get("last_name"))
-    return record.get("full_name") or " ".join(filter(None, parts)) or f"Player {player}"
-
-
 def _check_rosters(
     request: TradeRequest, mine: TeamRoster, theirs: TeamRoster, names: Mapping[str, str]
 ) -> None:
@@ -323,7 +295,7 @@ def _return_dates(
     identities = [
         SleeperPlayerIdentity(
             player,
-            _name(player, sources.catalog),
+            player_name(player, sources.catalog),
             sources.catalog.get(player, {}).get("team"),
             None,
         )

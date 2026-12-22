@@ -114,6 +114,22 @@ def parse_trade_request(payload: object) -> TradeRequest:
     )
 
 
+def trade_payload(request: TradeRequest) -> dict[str, object]:
+    """The JSON form that ``parse_trade_request`` reads back."""
+    return {
+        "schema": 1,
+        "league_id": request.league_id,
+        "user_id": request.user_id,
+        "their_roster_id": request.their_roster_id,
+        "give": list(request.give),
+        "get": list(request.get),
+        "my_drops": list(request.my_drops),
+        "their_drops": list(request.their_drops),
+        "returns": {player: day.isoformat() for player, day in request.returns.items()},
+        "start_week": request.start_week,
+    }
+
+
 def _invalid(text: str) -> TradeRefusal:
     return TradeRefusal("invalid_request", text)
 
@@ -160,4 +176,5 @@ __all__ = (
     "TradeRequest",
     "game_row",
     "parse_trade_request",
+    "trade_payload",
 )
