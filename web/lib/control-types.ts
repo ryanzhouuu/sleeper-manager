@@ -1,5 +1,6 @@
 /** Private owner-session documents, independent of the public dashboard response. */
-export type ControlOperation = "login" | "replan" | "logout" | "override";
+export type ControlOperation =
+  "login" | "replan" | "logout" | "override" | "trade";
 export type OverrideAction = "lockable" | "not_lockable";
 
 export type ControlDocument =

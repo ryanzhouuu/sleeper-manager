@@ -1,0 +1,60 @@
+{
+  "status": "trade_setup",
+  "week": 10,
+  "last_start_week": 21,
+  "me": 6,
+  "teams": [
+    {
+      "roster_id": 6,
+      "name": "My Team",
+      "players": [
+        {
+          "id": "a",
+          "name": "Luka Dončić",
+          "positions": ["PG"],
+          "nba_team": "DEN",
+          "injury_status": null,
+          "reserve": false
+        },
+        {
+          "id": "b",
+          "name": "Bench Guard",
+          "positions": ["PG"],
+          "nba_team": "DEN",
+          "injury_status": null,
+          "reserve": false
+        },
+        {
+          "id": "c",
+          "name": "Injured Reserve",
+          "positions": ["PG"],
+          "nba_team": "DEN",
+          "injury_status": null,
+          "reserve": true
+        }
+      ]
+    },
+    {
+      "roster_id": 3,
+      "name": "them",
+      "players": [
+        {
+          "id": "x",
+          "name": "Jaren Jackson Jr.",
+          "positions": ["PG"],
+          "nba_team": "DEN",
+          "injury_status": null,
+          "reserve": false
+        },
+        {
+          "id": "y",
+          "name": "No Estimate",
+          "positions": ["PG"],
+          "nba_team": "DEN",
+          "injury_status": null,
+          "reserve": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as ownerPost } from "@/app/manage/api/[operation]/route";
+import { GET as setupGet } from "@/app/manage/api/trade-setup/route";
+import { GET as tradesGet } from "@/app/manage/api/trades/route";
+import setupFixture from "@/test/fixtures/trade-setup.json";
+import tradesFixture from "@/test/fixtures/trades.json";
 import { forwardControl } from "./control-backend";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -167,4 +171,73 @@ describe("server-to-Worker controls", () => {
     expect((await forwardControl(post(), "/manage/override")).status).toBe(502);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [setupGet, "/manage/trade-setup", setupFixture],
+    [tradesGet, "/manage/trades", tradesFixture],
+  ])("reads owner trade documents: %#", async (get, path, document) => {
+    fetchMock.mockResolvedValue(Response.json(document));
+
+    const response = await get(
+      new Request("https://app.test/manage/api/trades", {
+        headers: { cookie: "other=private; manager_session=123.abc.def" },
+      }),
+    );
+
+    expect(await response.json()).toEqual(document);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe(`https://worker.test${path}`);
+    expect(new Headers(options?.headers).get("cookie")).toBe(
+      "manager_session=123.abc.def",
+    );
+  });
+
+  it("passes the sign-in document through with its status", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ status: "login", rejected: false }, { status: 403 }),
+    );
+
+    const response = await tradesGet(
+      new Request("https://app.test/manage/api/trades"),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ status: "login", rejected: false });
+  });
+
+  it("hides a trade document that does not parse", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ status: "trades", analyses: [{ id: "x" }] }),
+    );
+
+    expect(
+      (await tradesGet(new Request("https://app.test/manage/api/trades")))
+        .status,
+    ).toBe(502);
+  });
+
+  it("forwards a trade form", async () => {
+    fetchMock.mockResolvedValue(Response.json(tradesFixture));
+
+    const response = await ownerPost(post(), {
+      params: Promise.resolve({ operation: "trade" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "https://worker.test/manage/trade",
+    );
+  });
+
+  it.each(["trades", "trade-setup"])(
+    "does not accept a write to the read-only path %s",
+    async (operation) => {
+      const response = await ownerPost(post(), {
+        params: Promise.resolve({ operation }),
+      });
+
+      expect(response.status).toBe(404);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 });

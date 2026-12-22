@@ -2,7 +2,13 @@
 import { forwardControl } from "@/lib/control-backend";
 import type { ControlOperation } from "@/lib/control-types";
 
-const OPERATIONS: readonly string[] = ["login", "replan", "logout", "override"];
+const OPERATIONS: readonly string[] = [
+  "login",
+  "replan",
+  "logout",
+  "override",
+  "trade",
+];
 
 export async function POST(
   request: Request,

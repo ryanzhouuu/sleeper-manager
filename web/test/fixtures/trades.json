@@ -1,0 +1,177 @@
+{
+  "status": "trades",
+  "analyses": [
+    {
+      "id": "run1",
+      "state": "running",
+      "created_at": "2026-12-22T18:00:00+00:00",
+      "request": {
+        "their_roster_id": 3,
+        "give": ["a"],
+        "get": ["x"],
+        "my_drops": [],
+        "their_drops": [],
+        "returns": {},
+        "start_week": 12
+      },
+      "result": null,
+      "error": null
+    },
+    {
+      "id": "done1",
+      "state": "done",
+      "created_at": "2026-12-22T17:55:00+00:00",
+      "request": {
+        "their_roster_id": 3,
+        "give": ["a"],
+        "get": ["x"],
+        "my_drops": [],
+        "their_drops": [],
+        "returns": {},
+        "start_week": 11
+      },
+      "result": {
+        "schema": 1,
+        "computed_at": "2026-12-22T18:00:00+00:00",
+        "start_week": 11,
+        "me": {
+          "roster_id": 6,
+          "name": "My Team"
+        },
+        "them": {
+          "roster_id": 3,
+          "name": "them"
+        },
+        "give": [
+          {
+            "id": "a",
+            "name": "Luka Dončić"
+          }
+        ],
+        "get": [
+          {
+            "id": "x",
+            "name": "Jaren Jackson Jr."
+          }
+        ],
+        "changes": {
+          "mine": {
+            "dropped": [],
+            "added": []
+          },
+          "theirs": {
+            "dropped": [],
+            "added": []
+          }
+        },
+        "periods": [
+          {
+            "key": "next_two",
+            "now": 52.8,
+            "after": 46.6,
+            "change": -6.2,
+            "low": -19.9,
+            "high": 9.3
+          },
+          {
+            "key": "regular",
+            "now": 51.5,
+            "after": 44.5,
+            "change": -7.1,
+            "low": -21.8,
+            "high": 7.1
+          },
+          {
+            "key": "playoffs",
+            "now": 50.5,
+            "after": 44.3,
+            "change": -6.2,
+            "low": -29.2,
+            "high": 19.8
+          },
+          {
+            "key": "all",
+            "now": 51.3,
+            "after": 44.4,
+            "change": -6.9,
+            "low": -19.8,
+            "high": 6.3
+          }
+        ],
+        "verdict": {
+          "code": "close",
+          "text": "Too close to call: the likely range includes no change."
+        },
+        "estimates": [
+          {
+            "key": "blend",
+            "change": -6.9
+          },
+          {
+            "key": "forecast",
+            "change": -4.6
+          },
+          {
+            "key": "season",
+            "change": -12.6
+          }
+        ],
+        "flips": [],
+        "assumptions": [
+          {
+            "id": "b",
+            "name": "Bench Guard",
+            "returns_on": "2027-01-09",
+            "source": "espn"
+          }
+        ],
+        "their_change": {
+          "change": 6.9,
+          "low": -8.1,
+          "high": 21.9
+        },
+        "warnings": ["No estimate for No Estimate; counted as zero."]
+      },
+      "error": null
+    },
+    {
+      "id": "gone1",
+      "state": "done",
+      "created_at": "2026-12-22T17:51:00+00:00",
+      "request": {
+        "their_roster_id": 3,
+        "give": ["a"],
+        "get": ["x"],
+        "my_drops": [],
+        "their_drops": [],
+        "returns": {},
+        "start_week": 13
+      },
+      "result": {
+        "schema": 1,
+        "error": {
+          "code": "roster_changed",
+          "text": "Rosters changed: Jaren Jackson Jr. moved. Reload the rosters and try again.",
+          "players": ["Jaren Jackson Jr."]
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "fail1",
+      "state": "failed",
+      "created_at": "2026-12-22T17:30:00+00:00",
+      "request": {
+        "their_roster_id": 3,
+        "give": ["a"],
+        "get": ["x"],
+        "my_drops": [],
+        "their_drops": [],
+        "returns": {},
+        "start_week": 14
+      },
+      "result": null,
+      "error": "timed_out"
+    }
+  ]
+}

@@ -1,13 +1,22 @@
 /** Server pages and fixed route handlers are the only callers of the private Worker. */
 import { parseControlDocument } from "./control-document";
 import type { ControlDocument } from "./control-types";
+import { parseTrades, parseTradeSetup } from "./trade";
 
 type WorkerPath =
   | "/manage"
   | "/manage/login"
   | "/manage/replan"
   | "/manage/logout"
-  | "/manage/override";
+  | "/manage/override"
+  | "/manage/trade"
+  | "/manage/trades"
+  | "/manage/trade-setup";
+const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
+  "/manage",
+  "/manage/trades",
+  "/manage/trade-setup",
+]);
 const RESPONSE_HEADERS = {
   "cache-control": "no-store",
   "referrer-policy": "same-origin",
@@ -116,12 +125,24 @@ function sameOrigin(request: Request): boolean {
   }
 }
 
+/** Only documents this app understands reach the browser. */
+function parseOwnerDocument(value: unknown) {
+  switch ((value as { status?: unknown } | null)?.status) {
+    case "trades":
+      return parseTrades(value);
+    case "trade_setup":
+      return parseTradeSetup(value);
+    default:
+      return parseControlDocument(value);
+  }
+}
+
 export async function forwardControl(
   request: Request,
   path: WorkerPath,
 ): Promise<Response> {
   const post = request.method === "POST";
-  if (!post && (request.method !== "GET" || path !== "/manage"))
+  if (!post && (request.method !== "GET" || !READABLE.has(path)))
     return Response.json(
       { status: "message", title: "Method not allowed" },
       { status: 405, headers: RESPONSE_HEADERS },
@@ -151,7 +172,7 @@ export async function forwardControl(
       headers.set("set-cookie", cookie);
     if (upstream.status === 303 && upstream.headers.get("location") === "/")
       return Response.json({ status: "saved" }, { headers });
-    const data = parseControlDocument(await upstream.json());
+    const data = parseOwnerDocument(await upstream.json());
     return Response.json(data, { status: upstream.status, headers });
   } catch {
     return Response.json(UNAVAILABLE, {

@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import setupFixture from "@/test/fixtures/trade-setup.json";
+import tradesFixture from "@/test/fixtures/trades.json";
+import {
+  isUnfinished,
+  parseTrades,
+  parseTradeSetup,
+  type TradeResult,
+} from "./trade";
+
+/** A deep copy of the finished analysis, so a test can damage one field. */
+function finished() {
+  const trades = structuredClone(tradesFixture);
+  const analysis = trades.analyses[1];
+  return { trades, result: analysis.result as unknown as TradeResult };
+}
+
+describe("parseTrades", () => {
+  it("reads every analysis the job can produce", () => {
+    const { analyses } = parseTrades(tradesFixture);
+
+    expect(analyses.map((analysis) => analysis.state)).toEqual([
+      "running",
+      "done",
+      "done",
+      "failed",
+    ]);
+    const [, done, refused, failed] = analyses;
+    expect(done.result && "verdict" in done.result).toBe(true);
+    expect(refused.result).toEqual({
+      schema: 1,
+      error: {
+        code: "roster_changed",
+        text: expect.stringContaining("Jaren Jackson Jr."),
+        players: ["Jaren Jackson Jr."],
+      },
+    });
+    expect(failed.error).toBe("timed_out");
+  });
+
+  it("rejects an unknown verdict code", () => {
+    const { trades, result } = finished();
+    (result.verdict as { code: string }).code = "maybe";
+
+    expect(() => parseTrades(trades)).toThrow();
+  });
+
+  it("rejects a missing period", () => {
+    const { trades, result } = finished();
+    result.periods.splice(1, 1);
+
+    expect(() => parseTrades(trades)).toThrow();
+  });
+
+  it.each([
+    ["state", "paused"],
+    ["request", null],
+    ["id", 4],
+  ])("rejects an analysis with a bad %s", (field, value) => {
+    const trades = structuredClone(tradesFixture);
+    Object.assign(trades.analyses[0], { [field]: value });
+
+    expect(() => parseTrades(trades)).toThrow();
+  });
+
+  it("rejects a finished analysis without a result", () => {
+    const trades = structuredClone(tradesFixture);
+    Object.assign(trades.analyses[1], { result: null });
+
+    expect(() => parseTrades(trades)).toThrow();
+  });
+});
+
+describe("parseTradeSetup", () => {
+  it("keeps accented names and marks reserve players", () => {
+    const setup = parseTradeSetup(setupFixture);
+
+    expect(setup.me).toBe(6);
+    expect(setup.teams[0].players[0].name).toBe("Luka Dončić");
+    expect(setup.teams[0].players.at(-1)?.reserve).toBe(true);
+  });
+
+  it("rejects a setup whose owner has no team", () => {
+    expect(() => parseTradeSetup({ ...setupFixture, me: 99 })).toThrow();
+  });
+});
+
+it("only queued and running analyses are unfinished", () => {
+  const { analyses } = parseTrades(tradesFixture);
+
+  expect(analyses.map(isUnfinished)).toEqual([true, false, false, false]);
+});

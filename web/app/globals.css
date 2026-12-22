@@ -435,3 +435,191 @@ ul {
     margin-left: 0;
   }
 }
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 2.75rem;
+  color: var(--accent);
+  text-underline-offset: 0.25em;
+}
+
+.nav-link:focus-visible,
+.pick:focus-visible,
+.analyze:focus-visible,
+.offer-options select:focus-visible,
+.assumptions :is(input, select, button):focus-visible,
+.day > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trade-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.offer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.offer-options select,
+.assumptions :is(input, select, button),
+.pick,
+.analyze {
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  background: var(--background);
+  border: 1px solid var(--rule);
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  max-width: 100%;
+}
+
+.pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.picker,
+.picker-players,
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--background));
+}
+
+.pick[aria-pressed="true"] > span:first-child::before {
+  content: "✓ ";
+}
+
+.pick-detail {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.offer-submit {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  background: var(--surface);
+}
+
+.analyze {
+  color: var(--background);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.analyze:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.verdict {
+  font-weight: 500;
+}
+
+.verdict[data-verdict="helps"] {
+  color: #4ade80;
+}
+
+.verdict[data-verdict="hurts"] {
+  color: #f87171;
+}
+
+.periods {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.periods :is(th, td) {
+  padding: 0.25rem 0 0.25rem 1ch;
+  border-top: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.periods thead :is(th, td) {
+  border-top: 0;
+  color: var(--accent);
+}
+
+.periods tbody th {
+  padding-left: 0;
+  text-align: left;
+}
+
+.periods .period-change {
+  font-weight: 500;
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--accent);
+}
+
+.facts dd {
+  margin: 0 0 0 2ch;
+}
+
+.facts dd + dt {
+  margin-top: 0.375rem;
+}
+
+.assumptions-toggle > summary {
+  padding: 0.65rem 0;
+}
+
+.assumptions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.assumptions label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1ch;
+}
+
+.assumptions button {
+  cursor: pointer;
+}
+
+@media (max-width: 30rem) {
+  .periods {
+    font-size: 12px;
+  }
+}
