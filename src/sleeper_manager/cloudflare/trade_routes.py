@@ -23,7 +23,9 @@ async def read_trades(path: str, env: Any, fetcher: Any, *, now: datetime) -> Fo
     try:
         if path == "/manage/league-trades":
             return await _history(env, now)
-        setup = await _setup(env, fetcher)
+        setup, saved = await asyncio.gather(_setup(env, fetcher), _saved_report(env, now))
+        if saved is not None:
+            setup["league_report"] = saved
     except Exception as error:
         print(f"Trade setup unavailable: {type(error).__name__}")
         return _unavailable()
@@ -83,20 +85,24 @@ async def _analyses(env: Any, now: datetime) -> FormPage:
     return page("Trades", "", data={"status": "trades", "analyses": analyses})
 
 
-async def _history(env: Any, now: datetime) -> FormPage:
-    """Keep the league price report separate from the owner's ten most recent offers."""
+async def _report(env: Any, now: datetime, *, saved_only: bool) -> dict[str, object]:
+    request = LeagueValues(str(env.SLEEPER_LEAGUE_ID), str(env.SLEEPER_USER_ID))
     store = D1TradeAnalyses(env.sleeper_manager_state)
-    rows = await store.recent(str(env.SLEEPER_LEAGUE_ID), now, league_values=True)
-    latest = rows[0] if rows else None
-    return page(
-        "League trades",
-        "",
-        data={
-            "status": "league_trades",
-            "state": latest["state"] if latest else "empty",
-            "result": latest["result"] if latest else None,
-        },
-    )
+    return await store.league_report(request, now, saved_only=saved_only)
+
+
+async def _saved_report(env: Any, now: datetime) -> dict[str, object] | None:
+    """A cache miss or unreadable report must not block the offer builder."""
+    try:
+        saved = await _report(env, now, saved_only=True)
+        return saved if saved["state"] == "done" else None
+    except Exception as error:
+        print(f"Saved league report unavailable: {type(error).__name__}")
+        return None
+
+
+async def _history(env: Any, now: datetime) -> FormPage:
+    return page("League trades", "", data=await _report(env, now, saved_only=False))
 
 
 async def _setup(env: Any, fetcher: Any) -> dict[str, object]:

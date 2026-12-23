@@ -24,8 +24,7 @@ class D1TradeAnalyses(D1StateRepository):
 
         A saved refusal is not reused, since its cause may already be gone.
         """
-        content = json.dumps(trade_payload(request), sort_keys=True)
-        digest = sha256(content.encode()).hexdigest()
+        content, digest = _encode(request)
         existing = await self._first(
             "SELECT analysis_id FROM trade_analyses WHERE league_id=? AND request_hash=? "
             "AND status<>'failed' AND json_type(result_json,'$.error') IS NULL "
@@ -57,28 +56,67 @@ class D1TradeAnalyses(D1StateRepository):
             analysis_id,
         )
 
-    async def recent(
-        self, league_id: str, now: datetime, *, league_values: bool = False
-    ) -> list[dict[str, object]]:
+    async def recent(self, league_id: str, now: datetime) -> list[dict[str, object]]:
         """The newest analyses, without the ids that scope them to this league."""
         rows = await self._all(
             "SELECT analysis_id,request_json,status,result_json,error,created_at,started_at "
             "FROM trade_analyses WHERE league_id=? "
-            "AND COALESCE(json_extract(request_json,'$.mode'),'offer')=? "
+            "AND COALESCE(json_extract(request_json,'$.mode'),'offer')='offer' "
             "ORDER BY created_at DESC,rowid DESC LIMIT ?",
             league_id,
-            "league_values" if league_values else "offer",
-            1 if league_values else _LIST_LENGTH,
+            _LIST_LENGTH,
         )
         return [_document(row, now) for row in rows if isinstance(row, Mapping)]
 
+    async def league_report(
+        self, request: LeagueValues, now: datetime, *, saved_only: bool = False
+    ) -> dict[str, object]:
+        """Setup needs the last success even when the latest attempt failed or is pending."""
+        _, digest = _encode(request)
+        condition = (
+            "AND status='done' AND result_json IS NOT NULL "
+            "AND json_type(result_json,'$.error') IS NULL "
+            if saved_only
+            else ""
+        )
+        row = await self._first(
+            "SELECT status,result_json,created_at,started_at,finished_at,error "
+            "FROM trade_analyses WHERE league_id=? AND request_hash=? "
+            + condition
+            + "ORDER BY created_at DESC,rowid DESC LIMIT 1",
+            request.league_id,
+            digest,
+        )
+        data: dict[str, object] = {"status": "league_trades", "state": "empty", "result": None}
+        if row is None:
+            return data
+        state, _ = _state(row, now)
+        data["state"] = state
+        if state == "done":
+            data["result"] = json.loads(row["result_json"])
+            data["saved_at"] = row["finished_at"] or row["created_at"]
+            data["fresh_until"] = (
+                datetime.fromisoformat(row["created_at"]) + REUSE_FOR
+            ).isoformat()
+        return data
 
-def _document(row: Mapping[str, Any], now: datetime) -> dict[str, object]:
+
+def _encode(request: TradeRequest | LeagueValues) -> tuple[str, str]:
+    content = json.dumps(trade_payload(request), sort_keys=True)
+    return content, sha256(content.encode()).hexdigest()
+
+
+def _state(row: Mapping[str, Any], now: datetime) -> tuple[str, str | None]:
     """A job that died without reporting would otherwise look unfinished forever."""
     state, error = row["status"], row["error"]
     since = datetime.fromisoformat(row["started_at"] or row["created_at"])
     if state in ("queued", "running") and now - since > GIVE_UP_AFTER:
         state, error = "failed", "timed_out"
+    return state, error
+
+
+def _document(row: Mapping[str, Any], now: datetime) -> dict[str, object]:
+    state, error = _state(row, now)
     request = json.loads(row["request_json"])
     return {
         "id": row["analysis_id"],

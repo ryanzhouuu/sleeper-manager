@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -232,8 +233,22 @@ def test_league_prices_share_the_queue_but_never_replace_offers(env: SimpleNames
         "UPDATE trade_analyses SET status='done',result_json=? WHERE analysis_id=?",
         (json.dumps({"trades": []}), env.TRADE_QUEUE.bodies[-1]),
     )
-    assert _get(env, "/manage/league-trades").data == {
+    report = _get(env, "/manage/league-trades").data
+    assert report == {
         "status": "league_trades",
         "state": "done",
         "result": {"trades": []},
+        "saved_at": SESSION_TIME.isoformat(),
+        "fresh_until": (SESSION_TIME + timedelta(minutes=10)).isoformat(),
     }
+    assert _get(env, "/manage/trade-setup").data["league_report"] == report
+    assert env.TRADE_QUEUE.bodies[2:] == ["warm"]
+    env.SLEEPER_USER_ID = "other"
+    assert _get(env, "/manage/league-trades").data["state"] == "empty"
+
+
+def test_unreadable_cache_does_not_block_rosters(env: SimpleNamespace) -> None:
+    env.sleeper_manager_state = None
+    data = _get(env, "/manage/trade-setup").data
+    assert data["status"] == "trade_setup"
+    assert "league_report" not in data

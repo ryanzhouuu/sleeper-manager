@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
-from sleeper_manager.trades.models import TradeRequest
+from sleeper_manager.trades.models import LeagueValues, TradeRequest
 from tests.sleeper_manager.persistence.test_d1 import FakeD1
 from tests.sleeper_manager.trades.support import request as trade_request
 
@@ -112,3 +112,31 @@ def test_unfinished_row_reads_as_failed_after_ten_minutes(
 
     assert (early[0]["state"], early[0]["error"]) == (status, None)
     assert (late[0]["state"], late[0]["error"]) == ("failed", "timed_out")
+
+
+@pytest.mark.parametrize("status", ("queued", "running", "failed", "done"))
+def test_saved_report_survives_pending_failed_and_refused_refreshes(
+    store: D1TradeAnalyses, status: str
+) -> None:
+    request = LeagueValues("L", "U")
+    first, _ = asyncio.run(store.submit(request, NOW))
+    finished = (NOW + timedelta(seconds=42)).isoformat()
+    _set(store, first, status="done", result_json='{"trades":[]}', finished_at=finished)
+    later = NOW + timedelta(minutes=12)
+    second, _ = asyncio.run(store.submit(request, later))
+    _set(store, second, status=status)
+    if status == "done":
+        _set(store, second, result_json='{"error":{"text":"unavailable"}}')
+
+    assert asyncio.run(store.league_report(request, later))["state"] == status
+    saved = asyncio.run(store.league_report(request, later, saved_only=True))
+    assert saved["result"] == {"trades": []}
+    assert saved["saved_at"] == finished
+    assert saved["fresh_until"] == (NOW + timedelta(minutes=10)).isoformat()
+    for other in (LeagueValues("L", "other"), LeagueValues("other", "U")):
+        assert asyncio.run(store.league_report(other, later, saved_only=True))["state"] == "empty"
+
+    _set(store, second, status="done", result_json='{"trades":[1]}')
+    assert asyncio.run(store.league_report(request, later, saved_only=True))["result"] == {
+        "trades": [1]
+    }

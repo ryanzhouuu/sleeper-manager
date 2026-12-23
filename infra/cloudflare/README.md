@@ -102,7 +102,10 @@ the newest ten offer analyses. To price completed deals, send `mode=league_value
 with the CSRF proof to `POST /manage/trade`. Poll `GET /manage/league-trades`
 for that report. It includes completed deals from week zero through this week,
 newest first, with today’s player projections. Repeated requests reuse a job
-for ten minutes. All three reads answer 403 with the login document without a session.
+for ten minutes. Completed reports include `saved_at` and `fresh_until` timestamps.
+When available, setup includes the last successful report for the configured league
+and owner as `league_report`, even if a newer request is pending or failed.
+All three reads answer 403 with the login document without a session.
 `POST /manage/trade` takes `their_roster_id`, `start_week`, `returns` (`id:YYYY-MM-DD`,
 comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, and
 `their_drops`; it needs the session and CSRF proof. League and user ids come from the
