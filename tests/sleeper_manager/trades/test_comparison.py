@@ -173,3 +173,54 @@ def test_reserve_player_counts_once_he_returns() -> None:
 
     assert _period(document, "regular")["now"] == 30.0
     assert _period(document, "playoffs")["now"] == 50.0
+
+
+@pytest.mark.parametrize("delta", [1.0, -1.0])
+def test_close_offer_reports_direction_and_counts_improvements(delta: float) -> None:
+    result = _compare(inputs({"a": 30.0, "x": 30.0 + delta}), NOISY)
+    period = _period(result, "all")
+    assert period["low"] < 0 < period["high"]
+    assert result["verdict"]["code"] == "close"
+    assert ("more" if delta > 0 else "fewer") in result["verdict"]["text"]
+    assert str(abs(period["change"])) in result["verdict"]["text"]
+    counts = result["simulations"]
+    assert counts["total"] == 200
+    assert 0 < counts["improved"] < counts["total"]
+    assert (counts["improved"] > 100) == (delta > 0)
+    assert counts["unchanged"] == 0
+
+
+def test_counts_paired_seasons_not_individual_weeks_or_ties() -> None:
+    mixed = _compare(inputs({"a": 30.0, "x": 44.0}, returns={"x": PLAYOFFS_BEGIN}))
+    tied = _compare(inputs({"a": 30.0, "x": 30.0}))
+    better = _compare(inputs({"a": 30.0, "x": 31.0}))
+
+    assert mixed["simulations"] == {"total": 200, "improved": 0, "unchanged": 0}
+    assert tied["simulations"] == {"total": 200, "improved": 0, "unchanged": 200}
+    assert "no change" in tied["verdict"]["text"].lower()
+    assert better["simulations"] == {"total": 200, "improved": 200, "unchanged": 0}
+
+
+def test_values_share_the_pickup_pool_before_an_uneven_trade() -> None:
+    league = inputs(
+        {"a": 30.0, "b": 15.0, "x": 42.0, "f": 20.0, "g": 41.0},
+        mine=("a", "b"),
+        returns={"g": PLAYOFFS_BEGIN},
+    )
+    result = _compare(replace(league, free_agents=("g", "f")), trade=request(give=("a", "b")))
+
+    assert result["changes"]["mine"]["added"][0]["id"] == "f"
+    assert result["player_values"] == {
+        "replacement": {"id": "f", "name": "Player f", "weekly_points": 20.0},
+        "weekly_points": {"a": 30.0, "b": 15.0, "x": 42.0},
+    }
+    assert _period(result, "all")["change"] == 12.0
+
+
+def test_no_replacement_still_reports_weekly_scores_including_missed_weeks() -> None:
+    result = _compare(inputs({"a": 30.0, "x": 42.0}, returns={"x": PLAYOFFS_BEGIN}))
+
+    assert result["player_values"] == {
+        "replacement": None,
+        "weekly_points": {"a": 30.0, "x": 9.0},
+    }

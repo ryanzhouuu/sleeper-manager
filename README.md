@@ -184,6 +184,21 @@ answer. It asks for the owner access key. The model lives in `sleeper_manager.tr
 runs in the container described in [infra/compute](infra/compute/README.md); nothing is
 sent to Sleeper.
 
+The result counts how often your team's average weekly score goes up, stays the
+same or goes down across 200 paired simulations. Each pair uses the same player
+performance and absence draws before and after the offer. These are scoring
+changes, not matchup or title odds. A `close` verdict means the middle 90% of
+changes includes zero. The projected change still gives its direction.
+
+For trade value, `player_values` supplies each traded player's average weekly
+Lock-In projection and the best projected free agent before either team makes
+pickups. The pool considers up to 60 unrostered players by blended per-game
+score, then ranks them by remaining weekly projections including the schedule
+and expected return dates. Subtract the same free agent's score from each
+player's score and sum each side. Without a projected free agent the benchmark
+is null. These standalone values exclude lineup constraints, automatic moves
+and the adjustments used in the team simulation.
+
 Run one analysis locally with a JSON request on standard input:
 
 ```bash

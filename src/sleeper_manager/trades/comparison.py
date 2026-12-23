@@ -48,6 +48,9 @@ class _Range:
     after: float
     low: float
     high: float
+    improved: int
+    unchanged: int
+    total: int
 
     @property
     def change(self) -> float:
@@ -67,12 +70,13 @@ def compare(
 ) -> dict[str, object]:
     """Build the result document; one seed per request and day makes a repeat match."""
     blend = weekly_finishes(inputs, LevelSource.BLEND)
+    scores = {player: fmean(week.mean for week in weeks) for player, weeks in blend.items()}
     my_change, their_change = apply_trade(
         inputs.mine,
         inputs.theirs,
         give=request.give,
         get=request.get,
-        value={player: fmean(week.mean for week in weeks) for player, weeks in blend.items()},
+        value=scores,
         free_agents=inputs.free_agents,
         active_limit=inputs.active_limit,
         reserve_limit=inputs.reserve_limit,
@@ -110,6 +114,7 @@ def compare(
         for team in teams[2:]
     )
     theirs = _summarize(their_now, their_after, inputs.weeks, inputs.weeks)
+    overall = ranges[LevelSource.BLEND]["all"]
     verdict = _verdict(ranges)
     flips = (
         nearest_flips(
@@ -132,6 +137,12 @@ def compare(
         "them": {"roster_id": inputs.theirs.roster_id, "name": inputs.theirs.name},
         "give": _named(request.give, inputs),
         "get": _named(request.get, inputs),
+        "player_values": _player_values(request, inputs, scores),
+        "simulations": {
+            "total": overall.total,
+            "improved": overall.improved,
+            "unchanged": overall.unchanged,
+        },
         "changes": {
             "mine": _roster_moves(my_change, inputs),
             "theirs": _roster_moves(their_change, inputs),
@@ -157,6 +168,24 @@ def compare(
     }
 
 
+def _player_values(
+    request: TradeRequest, inputs: TradeInputs, scores: Mapping[str, float]
+) -> dict[str, object]:
+    """Freeze the benchmark before either roster claims a free agent."""
+    pool = (player for player in inputs.free_agents if player in scores)
+    best = max(pool, key=scores.__getitem__, default=None)
+    return {
+        "replacement": (
+            {"id": best, "name": inputs.names[best], "weekly_points": round(scores[best], 1)}
+            if best is not None
+            else None
+        ),
+        "weekly_points": {
+            player: round(scores[player], 1) for player in (*request.give, *request.get)
+        },
+    }
+
+
 def _seed(request: TradeRequest, computed_at: datetime) -> int:
     day = computed_at.astimezone(FANTASY_ZONE).date()
     content = json.dumps([asdict(request), day], sort_keys=True, default=str)
@@ -173,13 +202,21 @@ def _periods(inputs: TradeInputs) -> dict[str, tuple[int, ...]]:
 
 
 def _summarize(now: Totals, after: Totals, weeks: Sequence[int], period: Sequence[int]) -> _Range:
+    """Compare season averages within the same simulated future, counting ties separately."""
     columns = [index for index, week in enumerate(weeks) if week in period]
     before = [fmean(row[index] for index in columns) for row in now]
     later = [fmean(row[index] for index in columns) for row in after]
-    cuts = quantiles(
-        (new - old for old, new in zip(before, later, strict=True)), n=20, method="inclusive"
+    differences = [new - old for old, new in zip(before, later, strict=True)]
+    cuts = quantiles(differences, n=20, method="inclusive")
+    return _Range(
+        fmean(before),
+        fmean(later),
+        cuts[0],
+        cuts[-1],
+        improved=sum(delta > 0 for delta in differences),
+        unchanged=differences.count(0),
+        total=len(differences),
     )
-    return _Range(fmean(before), fmean(later), cuts[0], cuts[-1])
 
 
 def _verdict(ranges: Mapping[LevelSource, Mapping[str, _Range]]) -> VerdictCode:
@@ -205,7 +242,7 @@ def _verdict(ranges: Mapping[LevelSource, Mapping[str, _Range]]) -> VerdictCode:
 
 def _verdict_text(code: VerdictCode, ranges: Mapping[LevelSource, Mapping[str, _Range]]) -> str:
     blend = ranges[LevelSource.BLEND]
-    points = f"{abs(blend['all'].change):.1f} points a week"
+    change = round(blend["all"].change, 1)
     if code is VerdictCode.DEPENDS:
         parts = (
             f"{_SOURCE_NAMES[source]} {found['all'].change:+.1f}"
@@ -221,9 +258,14 @@ def _verdict_text(code: VerdictCode, ranges: Mapping[LevelSource, Mapping[str, _
             f"Helps in the {better}, costs you in the {worse}: regular season {regular:+.1f}, "
             f"playoffs {playoffs:+.1f} points a week."
         )
+    if not change:
+        return "Your projected weekly average shows no change to the nearest tenth."
+    direction = "more" if change > 0 else "fewer"
+    unit = "point" if abs(change) == 1 else "points"
+    text = f"Your team projects to score {abs(change):.1f} {direction} {unit} per week."
     if code is VerdictCode.CLOSE:
-        return "Too close to call: the likely range includes no change."
-    return f"{'Helps' if code is VerdictCode.HELPS else 'Hurts'} your team by about {points}."
+        return f"{text} The result could go either way."
+    return text
 
 
 def _change(found: _Range) -> dict[str, float]:
