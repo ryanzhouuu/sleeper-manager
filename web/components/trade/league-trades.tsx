@@ -110,9 +110,11 @@ export function LeagueReport({
           Today’s player values · week {report.start_week} onward
         </h2>
         <p>
+          Each score projects the points from the single game that counts each
+          week.{" "}
           {best
-            ? `Value is projected weekly Lock-In points above ${best.name} (${best.weekly_points.toFixed(1)}), the top projected free agent in the pool. Net is value received minus value sent.`
-            : "No free-agent benchmark is available. Showing projected weekly points only."}
+            ? `Value is the difference from ${best.name} (${best.weekly_points.toFixed(1)}), the top projected free agent in the pool. Net is value received minus value sent.`
+            : "No free-agent benchmark is available. Totals add up the scores received."}
         </p>
         <p className="plan-detail">
           Game data as of {report.data_from}. Values exclude lineup effects and
@@ -148,7 +150,7 @@ export function LeagueReport({
                 week {d.week}
                 {involved(d) ? " · your trade" : ""}
               </span>
-              <span>{best ? "net value" : "pts/week"}</span>
+              <span>{best ? "net value" : "Projected Lock-In total"}</span>
             </span>
             {d.sides.map((s) => {
               const received = packageValue(s.get, report);
@@ -214,7 +216,7 @@ function Breakdown({
           <thead>
             <tr>
               <th>Player</th>
-              <th>Pts/week</th>
+              <th>Projected Lock-In score</th>
               {best && <th>Value</th>}
             </tr>
           </thead>

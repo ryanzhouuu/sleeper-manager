@@ -17,6 +17,7 @@ it("shows each side's net above replacement and highlights the owner's deal", ()
   expect(html).toContain("My Team (you)");
   expect(html.match(/your trade/g)).toHaveLength(1);
   expect(html).toContain("Best Free Agent (15.5)");
+  expect(html).toContain("Projected Lock-In score");
   expect(html).toContain("−2.8");
   expect(html).toContain("+2.8");
   expect(html).toContain("Jaren Jackson Jr.");
@@ -29,6 +30,7 @@ it("shows each side's net above replacement and highlights the owner's deal", ()
 it("falls back to raw points without labelling them net value", () => {
   const html = render({ ...report, replacement: null });
   expect(html).toContain("54.4");
+  expect(html).toContain("Projected Lock-In total");
   expect(html).not.toContain("net value");
 });
 

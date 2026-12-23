@@ -92,20 +92,22 @@ export function PlayerValues({ result }: { result: TradeResult }) {
       <h3>Player trade values</h3>
       {replacement ? (
         <p className="plan-detail">
-          Value is weekly Lock-In points above {replacement.name} (
+          Each score projects the points from the single game that counts each
+          week. Value is the difference from {replacement.name} (
           {replacement.weekly_points.toFixed(1)}), the top projected free agent
           we considered.
         </p>
       ) : (
         <p>
-          No projected free agent was available. Only weekly points are shown.
+          No projected free agent was available. Only projected Lock-In scores
+          are shown.
         </p>
       )}
       <table>
         <thead>
           <tr>
             <th scope="col">Player</th>
-            <th scope="col">Pts/week</th>
+            <th scope="col">Projected Lock-In score</th>
             {replacement && <th scope="col">Value</th>}
           </tr>
         </thead>

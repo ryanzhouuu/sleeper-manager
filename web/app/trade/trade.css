@@ -130,7 +130,14 @@
 .player-values th:first-child {
   text-align: left;
   white-space: normal;
+  overflow-wrap: anywhere;
   width: 100%;
+}
+
+.player-values thead th:nth-child(2) {
+  white-space: normal;
+  min-width: 13ch;
+  line-height: 1.25;
 }
 
 .player-values thead {

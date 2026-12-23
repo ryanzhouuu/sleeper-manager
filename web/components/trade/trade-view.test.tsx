@@ -147,6 +147,7 @@ describe("analyses", () => {
     expect(html).toContain("5% unchanged");
     expect(html).toContain("74.5% lower");
     expect(html).toContain("Available Guard");
+    expect(html).toContain("Projected Lock-In score");
     for (const value of ["+24.5", "−2.5", "+22.0", "+18.0", "−4.0", "−6.9"])
       expect(html).toContain(value);
   });
