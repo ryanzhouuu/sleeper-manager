@@ -7,9 +7,8 @@ from typing import Any
 from sleeper_manager.cloudflare.form_pages import FormPage, page
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
-from sleeper_manager.trades.history import transactions
 from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
-from sleeper_manager.trades.models import TradeRefusal, parse_trade_request
+from sleeper_manager.trades.models import LeagueValues, TradeRefusal, parse_trade_request
 
 TRADE_POST = "/manage/trade"
 WARM_SIGNAL = "warm"
@@ -23,7 +22,7 @@ async def read_trades(path: str, env: Any, fetcher: Any, *, now: datetime) -> Fo
         return await _analyses(env, now)
     try:
         if path == "/manage/league-trades":
-            return await _history(env, fetcher)
+            return await _history(env, now)
         setup = await _setup(env, fetcher)
     except Exception as error:
         print(f"Trade setup unavailable: {type(error).__name__}")
@@ -43,6 +42,7 @@ async def submit_trade(
         request = parse_trade_request(
             {
                 "schema": 1,
+                "mode": values.get("mode"),
                 "league_id": str(env.SLEEPER_LEAGUE_ID),
                 "user_id": str(env.SLEEPER_USER_ID),
                 "their_roster_id": _integer(values, "their_roster_id"),
@@ -56,13 +56,14 @@ async def submit_trade(
         )
     except TradeRefusal as refusal:
         return _rejected(refusal.text)
-    try:
-        week, last_start_week = await _weeks(CloudflareSleeperClient(fetcher), env)
-    except Exception as error:
-        print(f"Trade weeks unavailable: {type(error).__name__}")
-        return _unavailable()
-    if not week < request.start_week <= last_start_week:
-        return _rejected(f"The trade must start between week {week + 1} and {last_start_week}.")
+    if not isinstance(request, LeagueValues):
+        try:
+            week, last_start_week = await _weeks(CloudflareSleeperClient(fetcher), env)
+        except Exception as error:
+            print(f"Trade weeks unavailable: {type(error).__name__}")
+            return _unavailable()
+        if not week < request.start_week <= last_start_week:
+            return _rejected(f"The trade must start between week {week + 1} and {last_start_week}.")
     store = D1TradeAnalyses(env.sleeper_manager_state)
     analysis_id, created = await store.submit(request, now)
     if created:
@@ -71,6 +72,8 @@ async def submit_trade(
         except Exception as error:
             print(f"Trade analysis was not queued: {type(error).__name__}")
             await store.fail(analysis_id, "not_queued", now)
+    if isinstance(request, LeagueValues):
+        return await _history(env, now)
     return await _analyses(env, now)
 
 
@@ -80,16 +83,20 @@ async def _analyses(env: Any, now: datetime) -> FormPage:
     return page("Trades", "", data={"status": "trades", "analyses": analyses})
 
 
-async def _history(env: Any, fetcher: Any) -> FormPage:
-    """Load history only when requested, independently of the offer builder."""
-    sleeper = CloudflareSleeperClient(fetcher)
-    state = await sleeper.state()
-    rows, catalog = await asyncio.gather(
-        transactions(sleeper, str(env.SLEEPER_LEAGUE_ID), first=0, last=int(state["week"])),
-        sleeper.players(active=False),
+async def _history(env: Any, now: datetime) -> FormPage:
+    """Keep the league price report separate from the owner's ten most recent offers."""
+    store = D1TradeAnalyses(env.sleeper_manager_state)
+    rows = await store.recent(str(env.SLEEPER_LEAGUE_ID), now, league_values=True)
+    latest = rows[0] if rows else None
+    return page(
+        "League trades",
+        "",
+        data={
+            "status": "league_trades",
+            "state": latest["state"] if latest else "empty",
+            "result": latest["result"] if latest else None,
+        },
     )
-    deals = [item.summary(catalog) for item in rows if item.trade]
-    return page("League trades", "", data={"status": "league_trades", "trades": deals})
 
 
 async def _setup(env: Any, fetcher: Any) -> dict[str, object]:

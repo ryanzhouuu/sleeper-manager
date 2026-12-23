@@ -52,6 +52,14 @@ class TeamRoster:
 
 
 @dataclass(frozen=True, slots=True)
+class LeagueValues:
+    """Price all completed trades together using a single current projection set."""
+
+    league_id: str
+    user_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class TradeRequest:
     """One offer to analyze; ``returns`` overrides expected return dates."""
 
@@ -76,10 +84,12 @@ class TradeRefusal(Exception):
         self.players = tuple(players)
 
 
-def parse_trade_request(payload: object) -> TradeRequest:
+def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
     """Check a request's shape; whether players are still rostered is checked against Sleeper."""
     if not isinstance(payload, Mapping) or payload.get("schema") != 1:
         raise _invalid("The request format is not supported.")
+    if payload.get("mode") == "league_values":
+        return LeagueValues(_text(payload, "league_id"), _text(payload, "user_id"))
     give, get = _player_ids(payload, "give"), _player_ids(payload, "get")
     my_drops, their_drops = _player_ids(payload, "my_drops"), _player_ids(payload, "their_drops")
     named = (*give, *get, *my_drops, *their_drops)
@@ -114,8 +124,15 @@ def parse_trade_request(payload: object) -> TradeRequest:
     )
 
 
-def trade_payload(request: TradeRequest) -> dict[str, object]:
+def trade_payload(request: TradeRequest | LeagueValues) -> dict[str, object]:
     """The JSON form that ``parse_trade_request`` reads back."""
+    if isinstance(request, LeagueValues):
+        return {
+            "schema": 1,
+            "mode": "league_values",
+            "league_id": request.league_id,
+            "user_id": request.user_id,
+        }
     return {
         "schema": 1,
         "league_id": request.league_id,
@@ -170,6 +187,7 @@ def game_row(raw: Mapping[str, Any], policy: ScoringPolicy) -> GameRow:
 __all__ = (
     "MAX_PLAYERS_PER_SIDE",
     "GameRow",
+    "LeagueValues",
     "PlayerOutlook",
     "TeamRoster",
     "TradeRefusal",

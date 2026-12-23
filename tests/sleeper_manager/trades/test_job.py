@@ -141,3 +141,95 @@ def test_trades_package_avoids_worker_and_storage_imports() -> None:
         [sys.executable, "-c", script], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr
+
+
+LEAGUE = {"schema": 1, "league_id": "L", "user_id": "U", "mode": "league_values"}
+
+
+def test_history_lists_completed_deals_once_with_each_teams_package() -> None:
+    sources = FakeSources()
+    trade = {
+        "transaction_id": "old",
+        "type": "trade",
+        "status": "complete",
+        "leg": 1,
+        "status_updated": 100,
+        "roster_ids": [3, 6, 7],
+        "adds": {"x": 6, "a": 7, "b": 3},
+        "drops": {"x": 3, "a": 6, "b": 7, "release": 7},
+        "creator": "private",
+    }
+    sources.transactions = {
+        1: [trade, {**trade, "status": "pending"}, {**trade, "status": "failed"}],
+        2: [trade, {**trade, "type": "free_agent", "transaction_id": "skip"}],
+        10: [
+            {
+                **trade,
+                "transaction_id": "new",
+                "leg": 10,
+                "status_updated": 200,
+                "roster_ids": [3, 6],
+                "adds": {"x": 3},
+                "drops": {"x": 6},
+                "draft_picks": [{}],
+            }
+        ],
+    }
+
+    _, data = _run(sources, LEAGUE)
+
+    assert "simulations" not in data
+    newest, older = json.loads(json.dumps(data["trades"]))
+    assert newest["id"] == "new" and newest["other_assets"]
+    assert newest["sides"][0] == {"roster_id": 3, "give": [], "get": ["x"]}
+    assert older["week"] == 1 and older["names"]["a"] == "Luka Dončić"
+    assert older["sides"][2] == {"roster_id": 7, "give": ["b"], "get": ["a"]}
+    assert "private" not in json.dumps(data)
+
+
+def test_history_failure_does_not_prevent_manual_offers() -> None:
+    sources = FakeSources()
+    sources.failing = "/transactions/4"
+    assert _run(sources, LEAGUE)[1]["error"]["code"] == "source_unavailable"
+    assert "periods" in _run(sources, REQUEST)[1]
+
+
+def test_history_rejects_unverified_sender() -> None:
+    sources = FakeSources()
+    sources.transactions[1] = [
+        {
+            "transaction_id": "broken",
+            "type": "trade",
+            "status": "complete",
+            "leg": 1,
+            "status_updated": 100,
+            "roster_ids": [3, 6],
+            "adds": {"a": 3},
+        }
+    ]
+    assert _run(sources, LEAGUE)[1]["error"]["code"] == "source_unavailable"
+
+
+def test_history_matches_current_offer_prices_and_marks_unavailable_players() -> None:
+    sources = FakeSources()
+    sources.transactions[3] = [
+        {
+            "transaction_id": "deal",
+            "leg": 3,
+            "status_updated": 200,
+            "status": "complete",
+            "type": "trade",
+            "roster_ids": [3, 6],
+            "adds": {"a": 6, "x": 3, "y": 6},
+            "drops": {"a": 3, "x": 6, "y": 3},
+        }
+    ]
+    _, prices = _run(sources, LEAGUE)
+    _, offer = _run(sources, {**REQUEST, "returns": {}})
+    assert prices["weekly_points"] == {**offer["player_values"]["weekly_points"], "y": None}
+    assert (
+        prices["replacement"]["weekly_points"]
+        == offer["player_values"]["replacement"]["weekly_points"]
+    )
+    assert prices["start_week"] == 11
+    assert prices["data_from"] == "2026-12-22"

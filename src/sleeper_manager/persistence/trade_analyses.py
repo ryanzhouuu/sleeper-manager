@@ -8,7 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from sleeper_manager.persistence.d1 import D1StateRepository
-from sleeper_manager.trades.models import TradeRequest, trade_payload
+from sleeper_manager.trades.models import LeagueValues, TradeRequest, trade_payload
 
 REUSE_FOR = timedelta(minutes=10)
 GIVE_UP_AFTER = timedelta(minutes=10)
@@ -19,7 +19,7 @@ _PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id"})
 class D1TradeAnalyses(D1StateRepository):
     """Reuse D1 decoding without expanding the scheduler repository's interface."""
 
-    async def submit(self, request: TradeRequest, now: datetime) -> tuple[str, bool]:
+    async def submit(self, request: TradeRequest | LeagueValues, now: datetime) -> tuple[str, bool]:
         """Return the analysis id and whether it is new and still needs queueing.
 
         A saved refusal is not reused, since its cause may already be gone.
@@ -57,13 +57,18 @@ class D1TradeAnalyses(D1StateRepository):
             analysis_id,
         )
 
-    async def recent(self, league_id: str, now: datetime) -> list[dict[str, object]]:
+    async def recent(
+        self, league_id: str, now: datetime, *, league_values: bool = False
+    ) -> list[dict[str, object]]:
         """The newest analyses, without the ids that scope them to this league."""
         rows = await self._all(
             "SELECT analysis_id,request_json,status,result_json,error,created_at,started_at "
-            "FROM trade_analyses WHERE league_id=? ORDER BY created_at DESC LIMIT ?",
+            "FROM trade_analyses WHERE league_id=? "
+            "AND COALESCE(json_extract(request_json,'$.mode'),'offer')=? "
+            "ORDER BY created_at DESC,rowid DESC LIMIT ?",
             league_id,
-            _LIST_LENGTH,
+            "league_values" if league_values else "offer",
+            1 if league_values else _LIST_LENGTH,
         )
         return [_document(row, now) for row in rows if isinstance(row, Mapping)]
 

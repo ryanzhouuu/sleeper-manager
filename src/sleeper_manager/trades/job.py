@@ -15,8 +15,13 @@ import httpx
 
 from sleeper_manager.integrations.http_fetch import httpx_fetch
 from sleeper_manager.trades.comparison import compare
-from sleeper_manager.trades.inputs import load_inputs
-from sleeper_manager.trades.models import TradeRefusal, TradeRequest, parse_trade_request
+from sleeper_manager.trades.inputs import league_values, load_inputs
+from sleeper_manager.trades.models import (
+    LeagueValues,
+    TradeRefusal,
+    TradeRequest,
+    parse_trade_request,
+)
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS
 
 REQUEST_TIMEOUT_SECONDS = 15
@@ -57,7 +62,7 @@ def main(
 
 
 async def _analyze(
-    request: TradeRequest,
+    request: TradeRequest | LeagueValues,
     fetch: Callable[..., Awaitable[Any]] | None,
     now: datetime,
     saved: object,
@@ -65,6 +70,8 @@ async def _analyze(
     if fetch is None:
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
             return await _analyze(request, httpx_fetch(client), now, saved)
+    if isinstance(request, LeagueValues):
+        return await league_values(request, fetch, now=now, saved=saved)
     started = time.perf_counter()
     inputs = await load_inputs(request, fetch, now=now, saved=saved)
     loaded = time.perf_counter()

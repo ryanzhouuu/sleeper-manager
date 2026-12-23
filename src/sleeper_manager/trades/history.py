@@ -1,4 +1,4 @@
-"""Read completed Sleeper transactions in the order needed to undo roster moves."""
+"""Collect the season’s completed player trades, newest first."""
 
 import asyncio
 from collections.abc import Mapping, Sequence
@@ -16,7 +16,6 @@ class Transaction:
     id: str
     week: int
     completed: int
-    trade: bool
     rosters: tuple[int, ...]
     adds: dict[str, int]
     drops: dict[str, int]
@@ -67,31 +66,29 @@ def _transaction(raw: Mapping[str, Any]) -> Transaction:
         identifier,
         _integer(raw["leg"], minimum=0),
         _integer(raw["status_updated"], minimum=1),
-        raw["type"] == "trade",
         tuple(_integer(team, minimum=1) for team in raw["roster_ids"]),
         _moves(raw.get("adds")),
         _moves(raw.get("drops")),
         bool(raw.get("draft_picks") or raw.get("waiver_budget")),
     )
-    if transaction.trade:
-        teams = set(transaction.rosters)
-        if (
-            len(teams) < 2
-            or len(teams) != len(transaction.rosters)
-            or not set(transaction.drops.values()) <= teams
-            or any(
-                recipient not in teams or transaction.drops.get(player) in (None, recipient)
-                for player, recipient in transaction.adds.items()
-            )
-        ):
-            raise ValueError("Incomplete trade participants")
+    teams = set(transaction.rosters)
+    if (
+        len(teams) < 2
+        or len(teams) != len(transaction.rosters)
+        or not set(transaction.drops.values()) <= teams
+        or any(
+            recipient not in teams or transaction.drops.get(player) in (None, recipient)
+            for player, recipient in transaction.adds.items()
+        )
+    ):
+        raise ValueError("Incomplete trade participants")
     return transaction
 
 
 async def transactions(
     sleeper: CloudflareSleeperClient, league_id: str, *, first: int, last: int
 ) -> Sequence[Transaction]:
-    """Fetch each week once. Refuse conflicting duplicates instead of undoing a move twice."""
+    """Fetch each week once. Refuse conflicting copies of the same trade."""
     if not 0 <= first <= last <= 52:
         raise ValueError("Invalid season weeks")
     gate = asyncio.Semaphore(5)
@@ -104,7 +101,7 @@ async def transactions(
     found: dict[str, Transaction] = {}
     for rows in weeks:
         for row in rows:
-            if row["status"] != "complete":
+            if row["status"] != "complete" or row["type"] != "trade":
                 continue
             item = _transaction(row)
             if found.setdefault(item.id, item) != item:

@@ -98,9 +98,11 @@ owner. Responses use `Referrer-Policy: same-origin` and accept
 ## Trade analyses
 
 `GET /manage/trade-setup` returns every roster for the player picker, and `GET /manage/trades`
-the newest ten analyses. `GET /manage/league-trades` lists completed trades from week
-zero through the current week, newest first. Each side lists the players sent and
-received. All three reads answer 403 with the login document without a session.
+the newest ten offer analyses. To price completed deals, send `mode=league_values`
+with the CSRF proof to `POST /manage/trade`. Poll `GET /manage/league-trades`
+for that report. It includes completed deals from week zero through this week,
+newest first, with today’s player projections. Repeated requests reuse a job
+for ten minutes. All three reads answer 403 with the login document without a session.
 `POST /manage/trade` takes `their_roster_id`, `start_week`, `returns` (`id:YYYY-MM-DD`,
 comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, and
 `their_drops`; it needs the session and CSRF proof. League and user ids come from the
