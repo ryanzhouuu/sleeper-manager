@@ -1,3 +1,5 @@
+/** Keep return dates and drop overrides attached to the offer that produced the result. */
+import { PlayerValues, TradeSummary } from "./trade-summary";
 import type { FormEvent } from "react";
 import { signed } from "@/lib/trade-draft";
 import type {
@@ -17,14 +19,14 @@ const PERIOD_LABELS: Record<PeriodKey, string> = {
   all: "rest of season",
 };
 const ESTIMATE_LABELS: Record<EstimateKey, string> = {
-  blend: "blended",
-  forecast: "forecast",
+  blend: "combined (used above)",
+  forecast: "season forecast",
   season: "season so far",
 };
 const SOURCE_LABELS: Record<ReturnAssumption["source"], string> = {
   yours: "your date",
   espn: "ESPN",
-  assumed: "guess, no date given",
+  assumed: "estimated, no date reported",
 };
 
 function shortDate(day: string): string {
@@ -65,49 +67,38 @@ export function ResultBlock({
   ] as const;
   return (
     <>
-      <p className="verdict" data-verdict={result.verdict.code}>
-        {result.verdict.text}
-      </p>
-      <p className="plan-detail">
-        you give {names(result.give)}. you get {names(result.get)} from{" "}
-        {result.them.name}. counts from week {result.start_week}.
-      </p>
+      <TradeSummary result={result} />
+      <PlayerValues result={result} />
       <PeriodTable result={result} />
       <p className="plan-detail">
         Ranges show the middle 90% of simulated changes in weekly points. A
         range crossing zero means you could gain or lose points. We assume no
-        other roster moves.
-        {result.data_from
-          ? ` game data as of ${shortDate(result.data_from)}. Rosters and injuries were read at analysis time.`
-          : null}
+        other roster moves. Changes are calculated before rounding.
       </p>
       <dl className="facts">
-        <dt>by estimate</dt>
+        <dt>How player projections affect your weekly change</dt>
+        {result.estimates.map(({ key, change }) => (
+          <dd key={key} className="estimate-line">
+            <span>{ESTIMATE_LABELS[key]}</span>
+            <span>{signed(change)} pts</span>
+          </dd>
+        ))}
         <dd>
-          {result.estimates
-            .map(
-              ({ key, change }) => `${ESTIMATE_LABELS[key]} ${signed(change)}`,
-            )
-            .join(", ")}
+          The combined estimate gives this season’s scores more weight as games
+          are played.
         </dd>
         {decided ? (
           <>
-            <dt>flips if</dt>
+            <dt>What could reverse the projected change?</dt>
             <dd>
               {result.flips.map(({ text }) => text).join("; ") ||
-                "nothing plausible"}
+                "No single change we tested reversed it."}
             </dd>
           </>
         ) : null}
-        <dt>their side</dt>
-        <dd>
-          {signed(result.their_change.change)} (
-          {signed(result.their_change.low)} to{" "}
-          {signed(result.their_change.high)})
-        </dd>
         {moves.some(([, players]) => players.length > 0) ? (
           <>
-            <dt>roster moves</dt>
+            <dt>Assumed roster moves</dt>
             {moves.map(([label, players]) =>
               players.length > 0 ? (
                 <dd key={label}>{`${label}: ${names(players)}`}</dd>
@@ -117,7 +108,7 @@ export function ResultBlock({
         ) : null}
         {result.assumptions.length > 0 ? (
           <>
-            <dt>assumed back</dt>
+            <dt>Expected return dates</dt>
             {result.assumptions.map((player) => (
               <dd key={player.id}>
                 {player.name} {shortDate(player.returns_on)} (
@@ -132,6 +123,12 @@ export function ResultBlock({
           {warning}
         </p>
       ))}
+      {result.data_from && (
+        <p className="plan-detail">
+          game data as of {shortDate(result.data_from)}. Rosters and injuries
+          were read at analysis time.
+        </p>
+      )}
       <AssumptionsForm
         key={result.computed_at}
         result={result}
@@ -237,7 +234,7 @@ function AssumptionsForm({
   return (
     <details className="day assumptions-toggle">
       <summary>
-        <span className="label">change assumptions</span>
+        <span className="label">edit return dates and drops</span>
       </summary>
       <form className="assumptions" onSubmit={submit}>
         {[...players].map(([id, name]) => (

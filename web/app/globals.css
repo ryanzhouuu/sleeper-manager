@@ -541,18 +541,6 @@ ul {
   opacity: 0.5;
 }
 
-.verdict {
-  font-weight: 500;
-}
-
-.verdict[data-verdict="helps"] {
-  color: #4ade80;
-}
-
-.verdict[data-verdict="hurts"] {
-  color: #f87171;
-}
-
 .facts {
   margin: 0;
 }

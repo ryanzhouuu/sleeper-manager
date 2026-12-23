@@ -102,6 +102,11 @@ export interface TradeResult {
     text: string;
   }[];
   assumptions: ReturnAssumption[];
+  simulations?: { total: number; improved: number; unchanged: number };
+  player_values?: {
+    replacement: (NamedPlayer & { weekly_points: number }) | null;
+    weekly_points: Record<string, number>;
+  };
   their_change: Change;
   warnings: string[];
 }
@@ -215,6 +220,40 @@ function side(value: unknown): { roster_id: number; name: string } {
   return { roster_id: number(team.roster_id), name: text(team.name) };
 }
 
+/** Ties count toward the denominator, never as gains or losses. */
+function simulations(value: unknown) {
+  if (value === undefined) return undefined;
+  const counts = row(value);
+  const total = number(counts.total);
+  const improved = number(counts.improved);
+  const unchanged = number(counts.unchanged);
+  if (
+    ![total, improved, unchanged].every(Number.isSafeInteger) ||
+    total < 1 ||
+    improved < 0 ||
+    unchanged < 0 ||
+    improved + unchanged > total
+  )
+    throw new Error("Invalid simulation counts");
+  return { total, improved, unchanged };
+}
+
+/** Older results have no prices. New ones can lack a free agent. */
+function playerValues(value: unknown, players: NamedPlayer[]) {
+  if (value === undefined) return undefined;
+  const values = row(value);
+  const scores = row(values.weekly_points);
+  return {
+    replacement: nullable(values.replacement, (player) => ({
+      ...named(player),
+      weekly_points: number(row(player).weekly_points),
+    })),
+    weekly_points: Object.fromEntries(
+      players.map(({ id }) => [id, number(scores[id])]),
+    ),
+  };
+}
+
 function parseResult(value: unknown): TradeResult | TradeRefusal {
   const found = row(value);
   const schema = schemaOne(found.schema);
@@ -231,6 +270,8 @@ function parseResult(value: unknown): TradeResult | TradeRefusal {
   }
   const verdict = row(found.verdict);
   const changes = row(found.changes);
+  const give = list(found.give, named);
+  const get = list(found.get, named);
   return {
     schema,
     computed_at: text(found.computed_at),
@@ -238,8 +279,10 @@ function parseResult(value: unknown): TradeResult | TradeRefusal {
     start_week: number(found.start_week),
     me: side(found.me),
     them: side(found.them),
-    give: list(found.give, named),
-    get: list(found.get, named),
+    give,
+    get,
+    simulations: simulations(found.simulations),
+    player_values: playerValues(found.player_values, [...give, ...get]),
     changes: { mine: moves(changes.mine), theirs: moves(changes.theirs) },
     periods: complete(
       list(found.periods, (item) => {

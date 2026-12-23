@@ -114,7 +114,9 @@ describe("analyses", () => {
   it("shows the verdict, every period, and how to read the range", () => {
     const html = select("done1");
 
-    expect(html).toContain("Too close to call");
+    expect(html).not.toContain("Too close to call");
+    expect(html).toContain("saved before");
+    expect(html).not.toContain("simulation-bar");
     for (const label of ["next 2 weeks", "regular season", "playoffs"])
       expect(html).toContain(label);
     expect(html).toContain("before → after");
@@ -127,6 +129,43 @@ describe("analyses", () => {
     expect(html).toContain("Jan 9");
     expect(html).toContain("game data as of Dec 22");
     expect(html).toContain("No estimate for No Estimate");
+  });
+
+  it("distinguishes lineup impact from uneven package values and ties", () => {
+    const trades = structuredClone(tradesFixture);
+    const result = trades.analyses[1].result!;
+    result.give!.push({ id: "b", name: "Bench Guard" });
+    Object.assign(result, {
+      simulations: { total: 200, improved: 41, unchanged: 10 },
+      player_values: {
+        replacement: { id: "f", name: "Available Guard", weekly_points: 25.5 },
+        weekly_points: { a: 50, b: 23, x: 43.5 },
+      },
+    });
+    const html = render({ ...parseTrades(trades), selectedId: "done1" });
+    expect(html).toContain("20.5% higher");
+    expect(html).toContain("5% unchanged");
+    expect(html).toContain("74.5% lower");
+    expect(html).toContain("Available Guard");
+    for (const value of ["+24.5", "−2.5", "+22.0", "+18.0", "−4.0", "−6.9"])
+      expect(html).toContain(value);
+  });
+
+  it("shows a flat projection and avoids pricing against a fictitious replacement", () => {
+    const [, done] = structuredClone(analyses);
+    if (!done.result || "error" in done.result) throw new Error();
+    done.result.periods[3].change = 0;
+    done.result.simulations = { total: 200, improved: 0, unchanged: 200 };
+    done.result.player_values = {
+      replacement: null,
+      weekly_points: { a: 30, x: 30 },
+    };
+    const html = render({ analyses: [done], selectedId: done.id });
+    expect(html).toContain("100% unchanged");
+    expect(html).toContain("No projected free agent");
+    expect(html).toContain("30.0");
+    expect(html).not.toContain("Net player value");
+    expect(html).not.toContain("Too close");
   });
 
   it("names the moved player and offers to reload rosters", () => {
@@ -160,13 +199,13 @@ describe("analyses", () => {
     expect(html).toContain("they add: Free Agent");
   });
 
-  it("says when nothing plausible would reverse a clear verdict", () => {
+  it("explains when no tested change reversed the projection", () => {
     const [, done] = structuredClone(analyses) as Analysis[];
     if (done.result === null || "error" in done.result) throw new Error();
     done.result.verdict = { code: "hurts", text: "Hurts your team." };
 
     expect(render({ analyses: [done], selectedId: "done1" })).toContain(
-      "nothing plausible",
+      "No single change we tested",
     );
   });
 
@@ -174,7 +213,8 @@ describe("analyses", () => {
     const html = render({ analyses });
 
     expect(html).toContain("Luka Dončić → Jaren Jackson Jr.");
-    expect(html).toContain("too close");
+    expect(html).toContain("week 11 · −6.9 pts/week");
+    expect(html).not.toContain("too close");
     expect(html).toContain("rosters changed");
   });
 });

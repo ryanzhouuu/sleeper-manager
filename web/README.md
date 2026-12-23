@@ -8,7 +8,12 @@ override shown on an unverified game, which asks for the owner access key once p
 session.
 
 The trade page (`/trade`) asks for the owner access key, shows both rosters, and
-compares yours before and after an offer. Analyses run on the server: the page checks
+compares yours before and after an offer. Results and recent trades show the change
+in projected weekly points through the playoffs. New analyses also show how often
+your score improves in simulations and each package's value above the best
+projected free agent in the model's pool. The team projection accounts for lineup
+slots and roster moves, so it can differ from the net player value.
+Analyses run on the server. The page checks
 every second at first and then every three while one is unfinished, and a finished one stays under "recent".
 
 The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` to

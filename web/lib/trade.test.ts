@@ -47,6 +47,36 @@ describe("parseTrades", () => {
     });
   });
 
+  it("keeps old results without inventing simulation counts or prices", () => {
+    const forwarded = JSON.parse(JSON.stringify(parseTrades(tradesFixture)));
+    expect(forwarded).toEqual(tradesFixture);
+    expect(parseTrades(forwarded)).toEqual(parseTrades(tradesFixture));
+  });
+
+  it.each([
+    [0, 0, 0],
+    [200, -1, 0],
+    [200, 199, 2],
+    [200, 5, 0.5],
+  ])(
+    "rejects inconsistent counts (%i, %i, %i)",
+    (total, improved, unchanged) => {
+      const { trades, result } = finished();
+      result.simulations = { total, improved, unchanged };
+      expect(() => parseTrades(trades)).toThrow();
+    },
+  );
+
+  it("requires a projection for every player when values are present", () => {
+    const { trades, result } = finished();
+    result.player_values = { replacement: null, weekly_points: { a: 30 } };
+    expect(() => parseTrades(trades)).toThrow();
+    result.player_values.weekly_points.x = 31;
+    expect(parseTrades(trades).analyses[1].result).toMatchObject({
+      player_values: result.player_values,
+    });
+  });
+
   it("rejects an unknown verdict code", () => {
     const { trades, result } = finished();
     (result.verdict as { code: string }).code = "maybe";

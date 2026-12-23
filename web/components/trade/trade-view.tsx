@@ -6,7 +6,7 @@ import {
   type TradeDraft,
   type TradeSetup,
 } from "@/lib/trade";
-import { chooseTeam, togglePlayer } from "@/lib/trade-draft";
+import { chooseTeam, signed, togglePlayer } from "@/lib/trade-draft";
 import { PlayerPicker } from "./player-picker";
 import { ResultBlock } from "./trade-result";
 
@@ -14,14 +14,6 @@ const FAILURES: Record<string, string> = {
   timed_out: "The analysis took too long and was stopped.",
   not_queued: "The analysis could not be started.",
 };
-const VERDICT_TAGS = {
-  helps: "helps",
-  hurts: "hurts",
-  depends: "depends",
-  close: "too close",
-  tradeoff: "tradeoff",
-} as const;
-
 export interface TradeState {
   phase: "loading" | "login" | "unavailable" | "ready";
   message: string | null;
@@ -110,7 +102,7 @@ export function TradeView({
 function Heading() {
   return (
     <header className="trade-heading">
-      <h1 className="label">trade</h1>
+      <h1 className="label">trade analyzer</h1>
       <Link className="nav-link" href="/">
         ← dashboard
       </Link>
@@ -186,7 +178,7 @@ function OfferBlock({
           </select>
         </label>
         <label>
-          from week{" "}
+          first week after trade{" "}
           <select
             value={draft.start_week}
             onChange={(event) =>
@@ -253,7 +245,7 @@ function AnalysisBlock({
   const retry = () => onAnalyze(request);
   return (
     <section className="block" id="analysis" aria-live="polite">
-      <h2 className="label">result</h2>
+      <h2 className="label">projected weekly change</h2>
       {isUnfinished(analysis) ? (
         <p role="status">
           analyzing {tradeTitle(analysis, setup)}… this usually takes under a
@@ -358,5 +350,6 @@ function outcome({ state, result }: Analysis): string {
     return result.error.code === "roster_changed"
       ? "rosters changed"
       : "not analyzed";
-  return VERDICT_TAGS[result.verdict.code];
+  const overall = result.periods.find((period) => period.key === "all")!;
+  return `${signed(overall.change)} pts/week`;
 }
