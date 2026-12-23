@@ -1,3 +1,6 @@
+/** The offer builder and league history share the same owner session. */
+import { useState } from "react";
+import { LeagueHistory } from "./league-trades";
 import Link from "next/link";
 import { OwnerSignIn } from "@/components/owner-sign-in";
 import {
@@ -37,6 +40,7 @@ export function TradeView({
   state,
   ...handlers
 }: { state: TradeState } & TradeHandlers) {
+  const [league, setLeague] = useState(false);
   const { phase, setup, draft } = state;
   if (phase !== "ready" || setup === null || draft === null)
     return (
@@ -64,11 +68,43 @@ export function TradeView({
         </section>
       </main>
     );
+  const heading = (
+    <>
+      <Heading />
+      <div
+        className="trade-switch"
+        role="group"
+        aria-label="Trade analyzer view"
+      >
+        <button
+          type="button"
+          aria-pressed={!league}
+          onClick={() => setLeague(false)}
+        >
+          Build an offer
+        </button>
+        <button
+          type="button"
+          aria-pressed={league}
+          onClick={() => setLeague(true)}
+        >
+          League trades
+        </button>
+      </div>
+    </>
+  );
+  if (league)
+    return (
+      <main className="page league-page">
+        {heading}
+        <LeagueHistory setup={setup} onReload={handlers.onReload} />
+      </main>
+    );
   const selected = state.analyses.find(({ id }) => id === state.selectedId);
   return (
     <main className="page split">
       <div className="column">
-        <Heading />
+        {heading}
         <OfferBlock
           setup={setup}
           draft={draft}

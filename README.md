@@ -199,6 +199,13 @@ player's score and sum each side. Without a projected free agent the benchmark
 is null. These standalone values exclude lineup constraints, automatic moves
 and the adjustments used in the team simulation.
 
+On **League trades**, the analyzer applies today’s player values to this season’s
+completed Sleeper trades. It projects from next week through the playoffs and
+subtracts the value sent from the value received for each team. It skips lineup
+simulations and historical roster reconstruction. The report flags deals with
+draft picks or waiver budget and leaves affected totals unavailable when a player
+has no projection. The owner can search by team or player and filter to their trades.
+
 Run one analysis locally with a JSON request on standard input:
 
 ```bash
