@@ -83,7 +83,6 @@ def compare(
         reserve_ok=inputs.reserve_eligible.__contains__,
         my_drops=request.my_drops,
         their_drops=request.their_drops,
-        packages=inputs.packages,
     )
     teams = (inputs.mine, my_change.roster, inputs.theirs, their_change.roster)
     involved = tuple(sorted({player for team in teams for player in roster_players(team)}))
@@ -189,10 +188,7 @@ def _player_values(
 
 def _seed(request: TradeRequest, computed_at: datetime) -> int:
     day = computed_at.astimezone(FANTASY_ZONE).date()
-    fields = asdict(request)
-    if request.replay is None:
-        del fields["replay"]
-    content = json.dumps([fields, day], sort_keys=True, default=str)
+    content = json.dumps([asdict(request), day], sort_keys=True, default=str)
     return int(hashlib.sha256(content.encode()).hexdigest()[:16], 16)
 
 

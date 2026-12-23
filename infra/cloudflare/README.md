@@ -106,12 +106,6 @@ comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, a
 `their_drops`; it needs the session and CSRF proof. League and user ids come from the
 environment and are never returned.
 
-For a completed trade, also send `transaction_id`, `trade_week` and `perspective`
-(the selected roster id). Send that side’s original `give` and `get` lists in the
-order returned by the history endpoint, another participant as `their_roster_id`,
-and no drop overrides. The compute job verifies the package against Sleeper.
-Deploy the compute container before enabling replay submissions on the web.
-
 The Worker saves the request in `trade_analyses` and sends its id to the `trade-analysis`
 queue. The separate Worker in `infra/compute` runs it in a container and saves the result.
 Before deploying, create the queue and apply `0009_trade_analyses.sql` and

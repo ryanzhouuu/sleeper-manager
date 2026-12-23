@@ -1,7 +1,7 @@
 """Value types shared by the trade analysis steps."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -52,15 +52,6 @@ class TeamRoster:
 
 
 @dataclass(frozen=True, slots=True)
-class Replay:
-    """Identify a league transaction and the side whose lineup to evaluate."""
-
-    id: str
-    week: int
-    roster_id: int
-
-
-@dataclass(frozen=True, slots=True)
 class TradeRequest:
     """One offer to analyze; ``returns`` overrides expected return dates."""
 
@@ -73,7 +64,6 @@ class TradeRequest:
     their_drops: tuple[str, ...]
     returns: Mapping[str, date]
     start_week: int
-    replay: Replay | None = None
 
 
 class TradeRefusal(Exception):
@@ -93,26 +83,7 @@ def parse_trade_request(payload: object) -> TradeRequest:
     give, get = _player_ids(payload, "give"), _player_ids(payload, "get")
     my_drops, their_drops = _player_ids(payload, "my_drops"), _player_ids(payload, "their_drops")
     named = (*give, *get, *my_drops, *their_drops)
-    replay = None
-    if "replay" in payload:
-        raw = payload["replay"]
-        if not isinstance(raw, Mapping):
-            raise _invalid("Select a completed trade.")
-        week, roster = raw.get("week"), raw.get("roster_id")
-        if (
-            type(week) is not int
-            or not 0 <= week <= 52
-            or type(roster) is not int
-            or roster < 1
-            or not isinstance(raw.get("id"), str)
-            or not raw["id"]
-            or my_drops
-            or their_drops
-            or not (give or get)
-        ):
-            raise _invalid("Select a completed player trade and a participating team.")
-        replay = Replay(raw["id"], week, roster)
-    elif not give or not get:
+    if not give or not get:
         raise _invalid("Pick at least one player on each side.")
     if max(len(give), len(get)) > MAX_PLAYERS_PER_SIDE:
         raise _invalid(f"A trade can have at most {MAX_PLAYERS_PER_SIDE} players a side.")
@@ -140,7 +111,6 @@ def parse_trade_request(payload: object) -> TradeRequest:
         their_drops=their_drops,
         returns=dates,
         start_week=start_week,
-        replay=replay,
     )
 
 
@@ -157,7 +127,6 @@ def trade_payload(request: TradeRequest) -> dict[str, object]:
         "their_drops": list(request.their_drops),
         "returns": {player: day.isoformat() for player, day in request.returns.items()},
         "start_week": request.start_week,
-        **({"replay": asdict(request.replay)} if request.replay else {}),
     }
 
 
@@ -202,7 +171,6 @@ __all__ = (
     "MAX_PLAYERS_PER_SIDE",
     "GameRow",
     "PlayerOutlook",
-    "Replay",
     "TeamRoster",
     "TradeRefusal",
     "TradeRequest",

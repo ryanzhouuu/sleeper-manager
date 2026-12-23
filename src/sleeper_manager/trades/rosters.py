@@ -1,4 +1,4 @@
-"""Apply a trade to participating rosters, with the drops and pickups it forces."""
+"""Apply a trade to two rosters, with the drops and pickups it forces."""
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -23,16 +23,6 @@ class RosterChange:
     added: tuple[str, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class Package:
-    """A participant’s actual moves, including releases recorded with the deal."""
-
-    team: TeamRoster
-    give: Sequence[str]
-    get: Sequence[str]
-    drops: Sequence[str] = ()
-
-
 def apply_trade(
     mine: TeamRoster,
     theirs: TeamRoster,
@@ -46,24 +36,19 @@ def apply_trade(
     reserve_ok: Callable[[str], bool],
     my_drops: Sequence[str] = (),
     their_drops: Sequence[str] = (),
-    packages: Sequence[Package] = (),
 ) -> tuple[RosterChange, RosterChange]:
     """Swap players and settle both rosters.
 
     The other team picks up first, so a contested free agent never flatters the trade.
     """
-    sides = packages or (
-        Package(mine, give, get, my_drops),
-        Package(theirs, get, give, their_drops),
-    )
-    reserved = {player for side in sides for player in side.team.reserve}
-    missing = [p for side in sides for p in _absent(side.give, side.team)]
+    missing = [*_absent(give, mine), *_absent(get, theirs)]
     if missing:
         raise TradeRosterError(missing)
 
     def settle(
         team: TeamRoster, leaving: Sequence[str], arriving: Sequence[str], drops: Sequence[str]
     ) -> RosterChange:
+        reserved = {*mine.reserve, *theirs.reserve}
         active = [player for player in team.active if player not in leaving]
         reserve = [player for player in team.reserve if player not in leaving]
         for player in arriving:
@@ -99,15 +84,13 @@ def apply_trade(
             added,
         )
 
-    changes = {}
-    for side in sorted(sides, key=lambda side: side.team == mine):
-        change = settle(side.team, side.give, side.get, side.drops)
-        changes[side.team.roster_id] = fill(change, side.team)
-    return changes[mine.roster_id], changes[theirs.roster_id]
+    my_change = settle(mine, give, get, my_drops)
+    their_change = fill(settle(theirs, get, give, their_drops), theirs)
+    return fill(my_change, mine), their_change
 
 
 def _absent(players: Sequence[str], team: TeamRoster) -> list[str]:
     return [player for player in players if player not in (*team.active, *team.reserve)]
 
 
-__all__ = ("Package", "RosterChange", "TradeRosterError", "apply_trade")
+__all__ = ("RosterChange", "TradeRosterError", "apply_trade")
