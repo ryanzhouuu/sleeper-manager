@@ -71,7 +71,7 @@ def _post(
     return asyncio.run(manage(trade, env, sources or FakeSources(), now=SESSION_TIME))
 
 
-@pytest.mark.parametrize("path", ("/manage/trade-setup", "/manage/trades"))
+@pytest.mark.parametrize("path", ("/manage/trade-setup", "/manage/trades", "/manage/league-trades"))
 def test_signed_out_reads_get_the_login_document(env: SimpleNamespace, path: str) -> None:
     signed_out = form_request()
     signed_out.url = "https://worker.test" + path
@@ -218,3 +218,68 @@ def test_other_methods_are_not_allowed(env: SimpleNamespace, path: str, method: 
     )
 
     assert asyncio.run(manage(call, env, FakeSources(), now=SESSION_TIME)).status == 405
+
+
+def test_history_lists_completed_deals_once_with_each_teams_package(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    trade = {
+        "transaction_id": "old",
+        "type": "trade",
+        "status": "complete",
+        "leg": 1,
+        "status_updated": 100,
+        "roster_ids": [3, 6, 7],
+        "adds": {"x": 6, "a": 7, "b": 3},
+        "drops": {"x": 3, "a": 6, "b": 7, "release": 7},
+        "creator": "private",
+    }
+    sources.transactions = {
+        1: [trade, {**trade, "status": "pending"}, {**trade, "status": "failed"}],
+        2: [trade, {**trade, "type": "free_agent", "transaction_id": "skip"}],
+        10: [
+            {
+                **trade,
+                "transaction_id": "new",
+                "leg": 10,
+                "status_updated": 200,
+                "roster_ids": [3, 6],
+                "adds": {"x": 3},
+                "drops": {"x": 6},
+                "draft_picks": [{}],
+            }
+        ],
+    }
+
+    data = _get(env, "/manage/league-trades", sources).data
+
+    assert data["status"] == "league_trades"
+    newest, older = json.loads(json.dumps(data["trades"]))
+    assert newest["id"] == "new" and newest["other_assets"]
+    assert newest["sides"][0] == {"roster_id": 3, "give": [], "get": ["x"]}
+    assert older["week"] == 1 and older["names"]["a"] == "Luka Dončić"
+    assert older["sides"][2] == {"roster_id": 7, "give": ["b"], "get": ["a"]}
+    assert "private" not in json.dumps(data)
+    assert env.TRADE_QUEUE.bodies == []
+
+
+def test_history_failure_does_not_prevent_manual_offers(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.failing = "/transactions/4"
+    assert _get(env, "/manage/league-trades", sources).status == 503
+    assert _get(env, "/manage/trade-setup", sources).status == 200
+
+
+def test_history_rejects_unverified_sender(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.transactions[1] = [
+        {
+            "transaction_id": "broken",
+            "type": "trade",
+            "status": "complete",
+            "leg": 1,
+            "status_updated": 100,
+            "roster_ids": [3, 6],
+            "adds": {"a": 3},
+        }
+    ]
+    assert _get(env, "/manage/league-trades", sources).status == 503
