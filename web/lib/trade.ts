@@ -1,4 +1,5 @@
 /** Trade documents from the Worker, checked strictly so a bad one never renders as advice. */
+import { savedReport, type SavedReport } from "./league-trades";
 
 export const PERIOD_KEYS = ["next_two", "regular", "playoffs", "all"] as const;
 export const ESTIMATE_KEYS = ["blend", "forecast", "season"] as const;
@@ -42,6 +43,7 @@ export interface TradeTeam {
 
 export interface TradeSetup {
   status: "trade_setup";
+  league_report?: SavedReport;
   week: number;
   last_start_week: number;
   me: number;
@@ -393,6 +395,7 @@ export function parseTradeSetup(value: unknown): TradeSetup {
     throw new Error("Unknown owner");
   return {
     status: "trade_setup",
+    league_report: savedReport(document.league_report),
     week: number(document.week),
     last_start_week: number(document.last_start_week),
     me,

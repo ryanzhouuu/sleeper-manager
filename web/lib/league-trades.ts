@@ -22,10 +22,37 @@ export interface Report {
   weekly_points: Record<string, number | null>;
 }
 
-export interface LeagueTrades {
+export interface SavedReport {
   status: "league_trades";
-  state: "queued" | "running" | "failed" | "done" | "empty";
-  result: Report | { schema: 1; error: { text: string } } | null;
+  state: "done";
+  saved_at: string;
+  fresh_until: string;
+  result: Report;
+}
+
+export type LeagueTrades =
+  | SavedReport
+  | {
+      status: "league_trades";
+      state: "queued" | "running" | "failed" | "done" | "empty";
+      result: { schema: 1; error: { text: string } } | null;
+    };
+
+function timestamp(value: unknown) {
+  const time = text(value);
+  if (!Number.isFinite(Date.parse(time))) throw new Error("Invalid timestamp");
+  return time;
+}
+
+/** A bad cached report shouldn't prevent the owner from building an offer. */
+export function savedReport(value: unknown): SavedReport | undefined {
+  if (value == null) return;
+  try {
+    const report = parseLeagueTrades(value);
+    if ("saved_at" in report) return report;
+  } catch {
+    return;
+  }
 }
 
 function row(value: unknown): Record<string, unknown> {
@@ -94,7 +121,7 @@ function deal(value: unknown): Deal {
 
 /** Strip unrelated fields before the owner proxy relays a report. */
 export function parseLeagueTrades(value: unknown): LeagueTrades {
-  const { status, state, result } = row(value);
+  const { status, state, result, saved_at, fresh_until } = row(value);
   if (status !== "league_trades") throw new Error("Invalid status");
   if (
     state === "empty" ||
@@ -122,6 +149,8 @@ export function parseLeagueTrades(value: unknown): LeagueTrades {
   return {
     status,
     state,
+    saved_at: timestamp(saved_at),
+    fresh_until: timestamp(fresh_until),
     result: {
       schema: 1,
       data_from: text(data.data_from),

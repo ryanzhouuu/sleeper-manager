@@ -81,6 +81,7 @@ export async function leagueTrades(
     let value: unknown;
     if (start) {
       const session = parseControlDocument(await request("/manage/api"));
+      if (session.status === "login") return { status: "login" };
       if (session.status !== "session") return UNREACHABLE;
       if (session.csrf === null) return { status: "login" };
       value = await request(

@@ -18,8 +18,12 @@ every second at first and then every three while one is unfinished, and a finish
 
 Open **League trades** to price all completed deals in a single job. Search by
 player or team, filter to your trades, and expand a deal for individual prices.
-The signed-in browser sends `mode=league_values` to the trade endpoint, then polls
-`GET /manage/api/league-trades`. This leaves the manual offer and recent list intact.
+The projected Lock-In score is the expected score of the one game that counts
+each week. Roster setup includes the latest successful report and its save time.
+Opening the tab reuses it for ten minutes from the request. If it’s older or
+missing, the signed-in browser sends `mode=league_values` to the trade endpoint
+and polls `GET /manage/api/league-trades`. A saved report stays visible during
+refreshes and remains available if a refresh fails.
 
 The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` to
 `https://<worker-host>/home`. Never use a `NEXT_PUBLIC_` variable for owner
@@ -29,7 +33,7 @@ credentials or Worker secrets.
 the rosters and recent analyses. Owner writes use
 `POST /manage/api/{login,override,replan,logout,trade}`. These fixed server routes validate
 browser POST origins, forward only the owner session cookie and bounded URL-encoded
-forms, and request JSON from the Worker. Private responses are never cached. Worker
+forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker
 sessions, CSRF proofs, and row versions remain authoritative.
 
 Deploy the updated Worker before the updated web app.

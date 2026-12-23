@@ -1,5 +1,7 @@
 /** Check reports before and after the owner proxy strips unknown fields. */
 import { expect, it } from "vitest";
+import { parseTradeSetup } from "./trade";
+import setup from "@/test/fixtures/trade-setup.json";
 import fixture from "@/test/fixtures/league-trades.json";
 import { parseLeagueTrades, packageValue, type Report } from "./league-trades";
 
@@ -23,8 +25,31 @@ it("rejects a mismatched package and a missing player score", () => {
 it("round trips safe documents including refusals through both parsers", () => {
   for (const input of [
     fixture,
-    { ...fixture, result: { schema: 1, error: { text: "Unavailable" } } },
+    {
+      status: fixture.status,
+      state: "done",
+      result: { schema: 1, error: { text: "Unavailable" } },
+    },
   ]) {
     expect(parseLeagueTrades(parseLeagueTrades(input))).toEqual(input);
+  }
+});
+
+it("relays only a validated report alongside the roster setup", () => {
+  const parsed = parseTradeSetup({
+    ...setup,
+    league_report: { ...fixture, user_id: "hidden" },
+  });
+  expect(parseTradeSetup(parsed).league_report).toEqual(fixture);
+  for (const invalid of [
+    { ...fixture, saved_at: "invalid" },
+    { ...fixture, fresh_until: null },
+    { ...fixture, result: { schema: 1, error: { text: "unavailable" } } },
+    { ...fixture, result: { ...report, weekly_points: {} } },
+    { ...fixture, state: "queued" },
+  ]) {
+    const data = parseTradeSetup({ ...setup, league_report: invalid });
+    expect(data.league_report).toBeUndefined();
+    expect(data.teams).toEqual(parsed.teams);
   }
 });

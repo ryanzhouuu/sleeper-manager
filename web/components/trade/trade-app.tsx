@@ -2,6 +2,7 @@
 
 /** Owns the offer being built and follows its analysis until it finishes. */
 import { useCallback, useEffect, useState } from "react";
+import type { SavedReport } from "@/lib/league-trades";
 import {
   isUnfinished,
   type Analysis,
@@ -147,9 +148,18 @@ export function TradeApp() {
     showResult();
   }
 
+  const onReport = useCallback((report: SavedReport | "login") => {
+    setState((current) => {
+      if (report === "login") return withTrades(current, { status: "login" });
+      if (!current.setup || current.phase !== "ready") return current;
+      return { ...current, setup: { ...current.setup, league_report: report } };
+    });
+  }, []);
+
   return (
     <TradeView
       state={state}
+      onReport={onReport}
       onSignIn={(password) => void onSignIn(password)}
       onReload={reload}
       onDraft={(draft) => setState((current) => ({ ...current, draft }))}

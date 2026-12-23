@@ -1,75 +1,95 @@
 /** Browse the whole season without changing the manual offer or its saved results. */
 import { useEffect, useState } from "react";
-import { leagueTrades, type Loaded } from "@/lib/trade-client";
+import { leagueTrades } from "@/lib/trade-client";
 import {
   packageValue,
   type Deal,
-  type LeagueTrades,
+  type SavedReport,
   type Report,
 } from "@/lib/league-trades";
 import { signed } from "@/lib/trade-draft";
 import type { TradeSetup } from "@/lib/trade";
 
+type Refresh = "loading" | "ready" | { error: string };
+
+const savedTime = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/** Recheck freshness on entry, keeping the previous report usable throughout polling. */
 export function LeagueHistory({
   setup,
-  onReload,
+  onReport,
 }: {
   setup: TradeSetup;
-  onReload: () => void;
+  onReport: (report: SavedReport | "login") => void;
 }) {
-  const [attempt, retry] = useState(0);
-  const [loaded, setLoaded] = useState<Loaded<LeagueTrades> | null>(null);
+  const saved = setup.league_report;
+  const [refresh, setRefresh] = useState<Refresh>(() =>
+    saved && Date.parse(saved.fresh_until) > Date.now() ? "ready" : "loading",
+  );
   useEffect(() => {
+    if (refresh !== "loading") return;
     let left = false;
     let timer = setTimeout(() => void read(true), 0);
     async function read(start: boolean) {
       const next = await leagueTrades(start);
       if (left) return;
-      if (
-        next.status === "ok" &&
-        (next.data.state === "queued" || next.data.state === "running")
-      ) {
+      if (next.status === "login") return onReport("login");
+      if (next.status === "error") return setRefresh({ error: next.message });
+      const data = next.data;
+      if (data.state === "queued" || data.state === "running") {
         timer = setTimeout(() => void read(false), 1500);
-      } else setLoaded(next);
+      } else if ("saved_at" in data) {
+        onReport(data);
+        setRefresh("ready");
+      } else {
+        setRefresh({
+          error: data.result?.error.text ?? "Could not load player values.",
+        });
+      }
     }
     return () => {
       left = true;
       clearTimeout(timer);
     };
-  }, [attempt]);
-  if (!loaded)
-    return (
-      <p className="block" role="status">
-        loading completed trades and current player values…
-      </p>
-    );
-  const result = loaded.status === "ok" ? loaded.data.result : null;
-  if (result && !("error" in result))
-    return <LeagueReport setup={setup} report={result} />;
-  const login = loaded.status === "login";
-  const message = login
-    ? "Sign in again to see league trades."
-    : loaded.status === "error"
-      ? loaded.message
-      : (result?.error.text ?? "Could not load player values.");
+  }, [refresh, onReport]);
+
   return (
-    <div className="block">
-      <p role="alert">{message}</p>
-      <button
-        type="button"
-        className="analyze"
-        onClick={
-          login
-            ? onReload
-            : () => {
-                setLoaded(null);
-                retry(attempt + 1);
-              }
-        }
-      >
-        {login ? "sign in" : "try again"}
-      </button>
-    </div>
+    <>
+      {typeof refresh === "object" && (
+        <div className="block">
+          <p role="alert">
+            {saved && "Refresh failed. "}
+            {refresh.error}
+          </p>
+          <button
+            type="button"
+            className="analyze"
+            onClick={() => setRefresh("loading")}
+          >
+            try again
+          </button>
+        </div>
+      )}
+      {saved ? (
+        <>
+          <p className="plan-detail" role="status">
+            Saved{" "}
+            <time dateTime={saved.saved_at}>
+              {savedTime.format(new Date(saved.saved_at))}
+            </time>
+            {refresh === "loading" && " · refreshing…"}
+          </p>
+          <LeagueReport setup={setup} report={saved.result} />
+        </>
+      ) : refresh === "loading" ? (
+        <p className="block" role="status">
+          loading completed trades and current player values…
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -107,7 +127,7 @@ export function LeagueReport({
     <>
       <section className="block">
         <h2 className="label">
-          Today’s player values · week {report.start_week} onward
+          Player values · week {report.start_week} onward
         </h2>
         <p>
           Each score projects the points from the single game that counts each

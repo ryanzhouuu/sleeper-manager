@@ -9,6 +9,7 @@ import { TradeView, type TradeState } from "./trade-view";
 const setup = parseTradeSetup(setupFixture);
 const { analyses } = parseTrades(tradesFixture);
 const handlers = {
+  onReport: vi.fn(),
   onSignIn: vi.fn(),
   onReload: vi.fn(),
   onDraft: vi.fn(),

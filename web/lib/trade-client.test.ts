@@ -215,3 +215,11 @@ it("queues one league report with CSRF and polls by GET", async () => {
     { method: "GET" },
   ]);
 });
+
+it("stops a league refresh if the session has expired", async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ status: "login", rejected: false }, { status: 403 }),
+  );
+  expect(await leagueTrades(true)).toEqual({ status: "login" });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

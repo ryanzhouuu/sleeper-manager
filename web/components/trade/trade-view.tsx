@@ -1,6 +1,7 @@
 /** The offer builder and league history share the same owner session. */
 import { useState } from "react";
 import { LeagueHistory } from "./league-trades";
+import type { SavedReport } from "@/lib/league-trades";
 import Link from "next/link";
 import { OwnerSignIn } from "@/components/owner-sign-in";
 import {
@@ -29,6 +30,7 @@ export interface TradeState {
 }
 
 export interface TradeHandlers {
+  onReport: (report: SavedReport | "login") => void;
   onSignIn: (password: string) => void;
   onReload: () => void;
   onDraft: (draft: TradeDraft) => void;
@@ -97,7 +99,7 @@ export function TradeView({
     return (
       <main className="page league-page">
         {heading}
-        <LeagueHistory setup={setup} onReload={handlers.onReload} />
+        <LeagueHistory setup={setup} onReport={handlers.onReport} />
       </main>
     );
   const selected = state.analyses.find(({ id }) => id === state.selectedId);

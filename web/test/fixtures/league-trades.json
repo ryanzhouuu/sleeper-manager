@@ -1,6 +1,8 @@
 {
   "status": "league_trades",
   "state": "done",
+  "saved_at": "2026-12-22T18:00:42.000Z",
+  "fresh_until": "2026-12-22T18:10:00+00:00",
   "result": {
     "schema": 1,
     "start_week": 11,
