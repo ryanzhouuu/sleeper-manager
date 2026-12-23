@@ -1,0 +1,40 @@
+/* Stack ranges under each change so the units stay legible on phones. */
+.periods {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.periods caption {
+  text-align: left;
+  font-weight: 500;
+  padding-bottom: 0.5rem;
+}
+
+.periods :is(th, td) {
+  text-align: left;
+  font-weight: 400;
+  padding: 0.375rem 0;
+}
+
+.periods tr > :last-child {
+  text-align: right;
+}
+
+.periods tbody tr {
+  border-top: 1px solid var(--rule);
+}
+
+.periods thead,
+.periods span {
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+
+.periods span {
+  display: block;
+  font-weight: 400;
+}
+
+.periods .period-change {
+  font-weight: 500;
+}

@@ -67,6 +67,14 @@ it("finds the saved analysis for a draft", () => {
   expect(findAnalysis(analyses, full)).toBeUndefined();
 });
 
-it("shows rounded changes with a sign", () => {
-  expect([3.4, -6.2, 0.4, -0.4].map(signed)).toEqual(["+3", "−6", "0", "0"]);
+it("keeps small projected changes visible without signing zero", () => {
+  expect([3.4, -6.2, 0.4, -0.4, 0, -0, 3].map(signed)).toEqual([
+    "+3.4",
+    "−6.2",
+    "+0.4",
+    "−0.4",
+    "0.0",
+    "0.0",
+    "+3.0",
+  ]);
 });

@@ -92,8 +92,9 @@ export function findAnalysis(
   return analyses.find((analysis) => comparable(analysis.request) === wanted);
 }
 
+/** Match the model's precision and suppress negative zero. */
 export function signed(points: number): string {
-  const rounded = Math.round(points);
-  if (rounded === 0) return "0";
-  return rounded > 0 ? `+${rounded}` : `−${-rounded}`;
+  const magnitude = Math.abs(points).toFixed(1);
+  if (magnitude === "0.0") return magnitude;
+  return (points > 0 ? "+" : "−") + magnitude;
 }

@@ -117,7 +117,11 @@ describe("analyses", () => {
     expect(html).toContain("Too close to call");
     for (const label of ["next 2 weeks", "regular season", "playoffs"])
       expect(html).toContain(label);
-    expect(html).toContain("likely range");
+    expect(html).toContain("before → after");
+    expect(html).toContain("51.3 → 44.4");
+    expect(html).toContain("−6.9");
+    expect(html).toContain("−19.8 to +6.3");
+    expect(html).toContain("middle 90%");
     expect(html).toContain("no other roster moves");
     expect(html).toContain("season so far");
     expect(html).toContain("Jan 9");

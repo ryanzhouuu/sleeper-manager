@@ -14,7 +14,7 @@ const PERIOD_LABELS: Record<PeriodKey, string> = {
   next_two: "next 2 weeks",
   regular: "regular season",
   playoffs: "playoffs",
-  all: "all weeks",
+  all: "rest of season",
 };
 const ESTIMATE_LABELS: Record<EstimateKey, string> = {
   blend: "blended",
@@ -74,10 +74,11 @@ export function ResultBlock({
       </p>
       <PeriodTable result={result} />
       <p className="plan-detail">
-        average points a week. the likely range covers 90% of simulated seasons
-        and assumes no other roster moves.
+        Ranges show the middle 90% of simulated changes in weekly points. A
+        range crossing zero means you could gain or lose points. We assume no
+        other roster moves.
         {result.data_from
-          ? ` game data as of ${shortDate(result.data_from)}; rosters and injuries were read live.`
+          ? ` game data as of ${shortDate(result.data_from)}. Rosters and injuries were read at analysis time.`
           : null}
       </p>
       <dl className="facts">
@@ -147,24 +148,31 @@ export function ResultBlock({
 function PeriodTable({ result }: { result: TradeResult }) {
   return (
     <table className="periods">
+      <caption>Your projected points per week</caption>
       <thead>
         <tr>
-          <td />
-          <th scope="col">now</th>
-          <th scope="col">after</th>
-          <th scope="col">change</th>
-          <th scope="col">likely range</th>
+          <th scope="col">
+            period <span>before → after</span>
+          </th>
+          <th scope="col">
+            change <span>range of change</span>
+          </th>
         </tr>
       </thead>
       <tbody>
         {result.periods.map((period) => (
           <tr key={period.key}>
-            <th scope="row">{PERIOD_LABELS[period.key]}</th>
-            <td>{Math.round(period.now)}</td>
-            <td>{Math.round(period.after)}</td>
-            <td className="period-change">{signed(period.change)}</td>
-            <td>
-              {signed(period.low)} to {signed(period.high)}
+            <th scope="row">
+              {PERIOD_LABELS[period.key]}
+              <span>
+                {period.now.toFixed(1)} → {period.after.toFixed(1)}
+              </span>
+            </th>
+            <td className="period-change">
+              {signed(period.change)}
+              <span>
+                {signed(period.low)} to {signed(period.high)}
+              </span>
             </td>
           </tr>
         ))}

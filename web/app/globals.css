@@ -553,33 +553,6 @@ ul {
   color: #f87171;
 }
 
-.periods {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.periods :is(th, td) {
-  padding: 0.25rem 0 0.25rem 1ch;
-  border-top: 1px solid var(--rule);
-  font-weight: 400;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.periods thead :is(th, td) {
-  border-top: 0;
-  color: var(--accent);
-}
-
-.periods tbody th {
-  padding-left: 0;
-  text-align: left;
-}
-
-.periods .period-change {
-  font-weight: 500;
-}
-
 .facts {
   margin: 0;
 }
@@ -616,10 +589,4 @@ ul {
 
 .assumptions button {
   cursor: pointer;
-}
-
-@media (max-width: 30rem) {
-  .periods {
-    font-size: 12px;
-  }
 }
