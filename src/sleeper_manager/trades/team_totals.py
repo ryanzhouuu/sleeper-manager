@@ -8,6 +8,7 @@ from sleeper_manager.decisions.win_probability import Finish
 from sleeper_manager.trades.futures import Future
 from sleeper_manager.trades.models import PlayerOutlook, TeamRoster
 from sleeper_manager.trades.outlook import LevelSource
+from sleeper_manager.trades.rosters import Package
 from sleeper_manager.trades.weeks import player_week, team_week
 
 type Totals = Sequence[Sequence[float]]
@@ -36,6 +37,7 @@ class TradeInputs:
     playoff_start: int
     warnings: tuple[str, ...]
     data_from: date
+    packages: tuple[Package, ...] = ()
 
 
 def roster_players(team: TeamRoster) -> tuple[str, ...]:

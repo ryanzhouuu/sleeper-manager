@@ -283,3 +283,19 @@ def test_history_rejects_unverified_sender(env: SimpleNamespace) -> None:
         }
     ]
     assert _get(env, "/manage/league-trades", sources).status == 503
+
+
+def test_replays_are_saved_separately_from_identical_offers(env: SimpleNamespace) -> None:
+    _post(env)
+    result = _post(env, transaction_id="T", trade_week="5", perspective="6")
+    assert len(env.TRADE_QUEUE.bodies) == 2
+    requests = [item["request"] for item in result.data["analyses"]]  # type: ignore[attr-defined]
+    assert any(r.get("replay") == {"id": "T", "week": 5, "roster_id": 6} for r in requests)
+
+
+def test_replay_requires_complete_reference_and_original_drops(env: SimpleNamespace) -> None:
+    assert _post(env, transaction_id="T").status == 400
+    assert (
+        _post(env, transaction_id="T", trade_week="5", perspective="6", my_drops="b").status == 400
+    )
+    assert env.TRADE_QUEUE.bodies == []

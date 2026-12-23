@@ -52,6 +52,17 @@ async def submit_trade(
                 },
                 "returns": _return_dates(values),
                 "start_week": _integer(values, "start_week"),
+                **(
+                    {
+                        "replay": {
+                            "id": values.get("transaction_id"),
+                            "week": _integer(values, "trade_week"),
+                            "roster_id": _integer(values, "perspective"),
+                        }
+                    }
+                    if "transaction_id" in values
+                    else {}
+                ),
             }
         )
     except TradeRefusal as refusal:

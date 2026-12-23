@@ -4,7 +4,7 @@ import asyncio
 import sys
 from collections import defaultdict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -24,6 +24,7 @@ from sleeper_manager.integrations.nba.identity import (
     SleeperPlayerIdentity,
 )
 from sleeper_manager.integrations.nba.mapping import normalize_team
+from sleeper_manager.trades.history import Transaction, transactions
 from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
 from sleeper_manager.trades.models import (
     GameRow,
@@ -42,6 +43,8 @@ from sleeper_manager.trades.outlook import (
     player_level,
     player_outlook,
 )
+from sleeper_manager.trades.replay import before_trade
+from sleeper_manager.trades.rosters import Package
 from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable
 from sleeper_manager.trades.team_totals import TradeInputs
 from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week
@@ -73,6 +76,15 @@ class _Sources:
     catalog: Mapping[str, Mapping[str, Any]]
     injuries: Sequence[PlayerAvailability]
     slow: SlowSources
+    trade: Transaction | None = None
+
+    @property
+    def active_limit(self) -> int:
+        return sum(slot != "IR" for slot in self.league["roster_positions"])
+
+    @property
+    def reserve_limit(self) -> int:
+        return int(self.league["settings"].get("reserve_slots") or 0)
 
 
 async def load_inputs(
@@ -82,7 +94,7 @@ async def load_inputs(
     now: datetime,
     saved: object = None,
 ) -> TradeInputs:
-    """Fetch, check the offer against current rosters, and normalize."""
+    """Check offers against current ownership or verify a completed deal before projecting."""
     try:
         sources = await _fetch_sources(request, fetch, now, saved)
         return _normalize(request, sources, now)
@@ -117,7 +129,19 @@ async def _fetch_sources(
     slow = usable(saved, season=season, today=now.astimezone(FANTASY_ZONE).date())
     if slow is None:
         slow = await fetch_slow_sources(fetch, season=season, week=week, now=now)
-    return _Sources(week, league, rosters, users, catalog, injuries.records, slow)
+    sources = _Sources(week, league, rosters, users, catalog, injuries.records, slow)
+    if request.replay is None:
+        return sources
+    history = await transactions(sleeper, request.league_id, first=request.replay.week, last=week)
+    trade, rebuilt = before_trade(
+        request,
+        rosters,
+        history,
+        active_limit=sources.active_limit,
+        reserve_limit=sources.reserve_limit,
+        eligible=lambda p: _reserve_allowed(p, sources),
+    )
+    return replace(sources, rosters=rebuilt, trade=trade)
 
 
 def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> TradeInputs:
@@ -129,9 +153,10 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
             f"The trade must start between week {sources.week + 1} and week {playoff_start - 1}.",
         )
     teams = team_rosters(sources.rosters, sources.users)
-    mine = teams.get(owned_roster_id(sources.rosters, request.user_id) or 0)
+    owner = owned_roster_id(sources.rosters, request.user_id)
+    mine = teams.get(request.replay.roster_id if request.replay else owner or 0)
     theirs = teams.get(request.their_roster_id)
-    if mine is None or theirs is None or mine == theirs:
+    if owner is None or mine is None or theirs is None or mine == theirs:
         raise TradeRefusal("invalid_request", "Pick another team in this league.")
     names = {
         player: player_name(player, catalog)
@@ -144,7 +169,30 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
             *request.their_drops,
         }
     }
-    _check_rosters(request, mine, theirs, names)
+    packages: tuple[Package, ...] = ()
+    warnings = []
+    if trade := sources.trade:
+        packages = tuple(
+            Package(
+                teams[team],
+                *trade.package(team),
+                tuple(
+                    p for p, sender in trade.drops.items() if sender == team and p not in trade.adds
+                ),
+            )
+            for team in trade.rosters
+        )
+        for side in packages:
+            if len(side.team.active) > sources.active_limit:
+                warnings.append(f"{side.team.name} was over today's roster limit before the trade.")
+        if trade.other_assets:
+            warnings.append("Player projections exclude draft picks and waiver budget.")
+        if len(packages) > 2:
+            warnings.append(
+                f"All {len(packages)} teams exchanged players. Other teams pick up first."
+            )
+    else:
+        _check_rosters(request, mine, theirs, names)
 
     policy = ScoringPolicy.from_sleeper(league["scoring_settings"])
     today = now.astimezone(FANTASY_ZONE).date()
@@ -155,7 +203,8 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
         if "pts" in (row.get("stats") or {})
     }
     free_agents = _free_agents(sources, histories, forecasts)
-    rostered = (*mine.active, *mine.reserve, *theirs.active, *theirs.reserve)
+    participants = [side.team for side in packages] if packages else [mine, theirs]
+    rostered = tuple(p for team in participants for p in (*team.active, *team.reserve))
     returns = _return_dates(request, sources, (*rostered, *free_agents), today)
 
     outlooks: dict[LevelSource, dict[str, PlayerOutlook]] = {}
@@ -198,11 +247,12 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
             sources.slow.schedules, weeks=weeks, current_week=sources.week, now=now
         ),
         slots=tuple(slot for slot in league["roster_positions"] if slot not in _BENCH_SLOTS),
-        active_limit=sum(slot != "IR" for slot in league["roster_positions"]),
-        reserve_limit=int(league["settings"].get("reserve_slots") or 0),
+        active_limit=sources.active_limit,
+        reserve_limit=sources.reserve_limit,
         weeks=weeks,
         playoff_start=playoff_start,
-        warnings=tuple(f"No estimate for {names[player]}; counted as zero." for player in unknown),
+        warnings=(*warnings, *(f"No estimate for {names[p]}; counted as zero." for p in unknown)),
+        packages=packages,
         data_from=sources.slow.taken_on,
     )
 
