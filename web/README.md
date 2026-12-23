@@ -16,6 +16,11 @@ slots and roster moves, so it can differ from the net player value.
 Analyses run on the server. The page checks
 every second at first and then every three while one is unfinished, and a finished one stays under "recent".
 
+Open **League trades** to price all completed deals in a single job. Search by
+player or team, filter to your trades, and expand a deal for individual prices.
+The signed-in browser sends `mode=league_values` to the trade endpoint, then polls
+`GET /manage/api/league-trades`. This leaves the manual offer and recent list intact.
+
 The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` to
 `https://<worker-host>/home`. Never use a `NEXT_PUBLIC_` variable for owner
 credentials or Worker secrets.

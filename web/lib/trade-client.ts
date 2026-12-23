@@ -1,4 +1,5 @@
 /** Browser requests for trade analyses stay on the app origin. */
+import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
 import { parseControlDocument } from "./control-document";
 import {
   isUnfinished,
@@ -67,6 +68,27 @@ export async function fetchTrades(): Promise<Loaded<Trades>> {
   try {
     const value = await request("/manage/api/trades");
     return interpret(value, "trades", parseTrades);
+  } catch {
+    return UNREACHABLE;
+  }
+}
+
+/** Only the opening request queues work. Polls read the existing report. */
+export async function leagueTrades(
+  start: boolean,
+): Promise<Loaded<LeagueTrades>> {
+  try {
+    let value: unknown;
+    if (start) {
+      const session = parseControlDocument(await request("/manage/api"));
+      if (session.status !== "session") return UNREACHABLE;
+      if (session.csrf === null) return { status: "login" };
+      value = await request(
+        "/manage/api/trade",
+        new URLSearchParams({ csrf: session.csrf, mode: "league_values" }),
+      );
+    } else value = await request("/manage/api/league-trades");
+    return interpret(value, "league_trades", parseLeagueTrades);
   } catch {
     return UNREACHABLE;
   }

@@ -3,6 +3,7 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import {
   fetchSetup,
+  leagueTrades,
   fetchTrades,
   POLL_MS,
   signIn,
@@ -193,4 +194,24 @@ describe("watchTrades", () => {
 
     expect(load).toHaveBeenCalledTimes(2);
   });
+});
+
+it("queues one league report with CSRF and polls by GET", async () => {
+  const queued = { status: "league_trades", state: "queued", result: null };
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json({ status: "session", signed_in: true, csrf: "proof" }),
+    )
+    .mockResolvedValueOnce(Response.json(queued))
+    .mockResolvedValueOnce(Response.json(queued));
+  expect(await leagueTrades(true)).toEqual({ status: "ok", data: queued });
+  expect(await leagueTrades(false)).toEqual({ status: "ok", data: queued });
+  expect(Object.fromEntries(fetchMock.mock.calls[1][1].body)).toEqual({
+    csrf: "proof",
+    mode: "league_values",
+  });
+  expect(fetchMock.mock.calls[2]).toMatchObject([
+    "/manage/api/league-trades",
+    { method: "GET" },
+  ]);
 });

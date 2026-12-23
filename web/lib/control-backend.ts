@@ -1,6 +1,7 @@
 /** Server pages and fixed route handlers are the only callers of the private Worker. */
 import { parseControlDocument } from "./control-document";
 import type { ControlDocument } from "./control-types";
+import { parseLeagueTrades } from "./league-trades";
 import { parseTrades, parseTradeSetup } from "./trade";
 
 type WorkerPath =
@@ -10,10 +11,12 @@ type WorkerPath =
   | "/manage/logout"
   | "/manage/override"
   | "/manage/trade"
+  | "/manage/league-trades"
   | "/manage/trades"
   | "/manage/trade-setup";
 const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage",
+  "/manage/league-trades",
   "/manage/trades",
   "/manage/trade-setup",
 ]);
@@ -128,6 +131,8 @@ function sameOrigin(request: Request): boolean {
 /** Only documents this app understands reach the browser. */
 function parseOwnerDocument(value: unknown) {
   switch ((value as { status?: unknown } | null)?.status) {
+    case "league_trades":
+      return parseLeagueTrades(value);
     case "trades":
       return parseTrades(value);
     case "trade_setup":

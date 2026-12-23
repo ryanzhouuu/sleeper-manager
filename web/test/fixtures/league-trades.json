@@ -1,0 +1,42 @@
+{
+  "status": "league_trades",
+  "state": "done",
+  "result": {
+    "schema": 1,
+    "start_week": 11,
+    "data_from": "2026-12-22",
+    "replacement": { "name": "Best Free Agent", "weekly_points": 15.5 },
+    "weekly_points": { "a": 40.2, "b": 14.2, "x": 36.1, "z": null },
+    "trades": [
+      {
+        "id": "first",
+        "week": 9,
+        "names": {
+          "a": "Luka Dončić",
+          "b": "Bench Guard",
+          "x": "Jaren Jackson Jr."
+        },
+        "sides": [
+          { "roster_id": 6, "give": ["a", "b"], "get": ["x"] },
+          { "roster_id": 3, "give": ["x"], "get": ["a", "b"] }
+        ],
+        "other_assets": false
+      },
+      {
+        "id": "second",
+        "week": 7,
+        "names": {
+          "a": "Luka Dončić",
+          "x": "Jaren Jackson Jr.",
+          "z": "Unknown Player"
+        },
+        "sides": [
+          { "roster_id": 3, "give": ["x"], "get": ["a"] },
+          { "roster_id": 5, "give": ["a"], "get": ["z"] },
+          { "roster_id": 4, "give": ["z"], "get": ["x"] }
+        ],
+        "other_assets": true
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as ownerPost } from "@/app/manage/api/[operation]/route";
+import { GET as leagueGet } from "@/app/manage/api/league-trades/route";
 import { GET as setupGet } from "@/app/manage/api/trade-setup/route";
 import { GET as tradesGet } from "@/app/manage/api/trades/route";
 import setupFixture from "@/test/fixtures/trade-setup.json";
@@ -173,6 +174,11 @@ describe("server-to-Worker controls", () => {
   });
 
   it.each([
+    [
+      leagueGet,
+      "/manage/league-trades",
+      { status: "league_trades", state: "queued", result: null },
+    ],
     [setupGet, "/manage/trade-setup", setupFixture],
     [tradesGet, "/manage/trades", tradesFixture],
   ])("reads owner trade documents: %#", async (get, path, document) => {
