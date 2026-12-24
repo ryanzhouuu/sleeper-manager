@@ -52,6 +52,8 @@ export interface TradeSetup {
 
 /** Field names match the Worker's form and the saved request. */
 export interface TradeDraft {
+  /** The team the result is about; absent means the owner's own. */
+  my_roster_id?: number;
   their_roster_id: number;
   give: string[];
   get: string[];
@@ -337,6 +339,9 @@ function parseResult(value: unknown): TradeResult | TradeRefusal {
 function parseDraft(value: unknown): TradeDraft {
   const request = row(value);
   return {
+    ...(request.my_roster_id == null
+      ? {}
+      : { my_roster_id: number(request.my_roster_id) }),
     their_roster_id: number(request.their_roster_id),
     give: list(request.give, text),
     get: list(request.get, text),

@@ -98,6 +98,19 @@ describe("submitTrade", () => {
     });
   });
 
+  it("names the first team only when it is not the owner's", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ status: "session", signed_in: true, csrf: "proof" }),
+      )
+      .mockResolvedValueOnce(Response.json(tradesFixture));
+
+    await submitTrade({ ...DRAFT, my_roster_id: 4 });
+
+    const body = fetchMock.mock.calls[1][1].body as URLSearchParams;
+    expect(body.get("my_roster_id")).toBe("4");
+  });
+
   it("does not post without a session", async () => {
     fetchMock.mockResolvedValue(
       Response.json({ status: "session", signed_in: false, csrf: null }),

@@ -176,3 +176,43 @@ export function packageValue(ids: string[], report: Report): number | null {
   }
   return tenths / 10;
 }
+
+/** Net value received, or the total received when no free agent sets a benchmark. */
+export function sideValue(side: Side, report: Report): number | null {
+  const received = packageValue(side.get, report);
+  if (!report.replacement) return received;
+  const sent = packageValue(side.give, report);
+  return received === null || sent === null
+    ? null
+    : Math.round((received - sent) * 10) / 10;
+}
+
+export interface TeamRecord {
+  roster_id: number;
+  trades: number;
+  net: number;
+  /** Trades left out of the total because a player has no projection. */
+  unpriced: number;
+}
+
+/** Every team's season of trades at today's prices, best first. */
+export function teamRanking(report: Report, teams: number[]): TeamRecord[] {
+  return teams
+    .map((roster_id) => {
+      const values = report.trades
+        .flatMap((deal) => deal.sides)
+        .filter((side) => side.roster_id === roster_id)
+        .map((side) => sideValue(side, report));
+      const total = values.reduce<number>(
+        (sum, value) => sum + (value ?? 0),
+        0,
+      );
+      return {
+        roster_id,
+        trades: values.length,
+        net: Math.round(total * 10) / 10,
+        unpriced: values.filter((value) => value === null).length,
+      };
+    })
+    .sort((a, b) => b.net - a.net);
+}

@@ -10,7 +10,7 @@ import {
   type TradeDraft,
   type TradeSetup,
 } from "@/lib/trade";
-import { chooseTeam, signed, togglePlayer } from "@/lib/trade-draft";
+import { chooseSecondTeam, signed, togglePlayer } from "@/lib/trade-draft";
 import { PlayerPicker } from "./player-picker";
 import { ResultBlock } from "./trade-result";
 
@@ -205,7 +205,7 @@ function OfferBlock({
           <select
             value={draft.their_roster_id}
             onChange={(event) =>
-              onDraft(chooseTeam(draft, Number(event.target.value)))
+              onDraft(chooseSecondTeam(draft, Number(event.target.value)))
             }
           >
             {others.map((team) => (

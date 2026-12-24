@@ -38,6 +38,16 @@ describe("parseTrades", () => {
     expect(failed.error).toBe("timed_out");
   });
 
+  it("keeps the first team when the offer names one", () => {
+    const { trades } = finished();
+    Object.assign(trades.analyses[1].request, { my_roster_id: 4 });
+
+    const [running, done] = parseTrades(trades).analyses;
+
+    expect(done.request.my_roster_id).toBe(4);
+    expect(running.request).not.toHaveProperty("my_roster_id");
+  });
+
   it("reads results from before the data date was added", () => {
     const { trades, result } = finished();
     delete (result as Partial<TradeResult>).data_from;

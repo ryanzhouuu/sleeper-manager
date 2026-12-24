@@ -23,7 +23,40 @@ function keepReturns(
   );
 }
 
-export function chooseTeam(draft: TradeDraft, rosterId: number): TradeDraft {
+/** The roster on the left, whose change the result reports. */
+export function firstTeam(draft: TradeDraft, setup: TradeSetup): number {
+  return draft.my_roster_id ?? setup.me;
+}
+
+/** The owner's own team is left out of the request, as in offers saved without one. */
+function withFirstTeam(
+  draft: TradeDraft,
+  setup: TradeSetup,
+  rosterId: number,
+): TradeDraft {
+  const next = { ...draft, my_roster_id: rosterId };
+  if (rosterId === setup.me) delete (next as TradeDraft).my_roster_id;
+  return next;
+}
+
+export function chooseFirstTeam(
+  draft: TradeDraft,
+  setup: TradeSetup,
+  rosterId: number,
+): TradeDraft {
+  const leaving = new Set([...draft.give, ...draft.my_drops]);
+  return {
+    ...withFirstTeam(draft, setup, rosterId),
+    give: [],
+    my_drops: [],
+    returns: keepReturns(draft.returns, (player) => !leaving.has(player)),
+  };
+}
+
+export function chooseSecondTeam(
+  draft: TradeDraft,
+  rosterId: number,
+): TradeDraft {
   const leaving = new Set([...draft.get, ...draft.their_drops]);
   return {
     ...draft,
@@ -31,6 +64,18 @@ export function chooseTeam(draft: TradeDraft, rosterId: number): TradeDraft {
     get: [],
     their_drops: [],
     returns: keepReturns(draft.returns, (player) => !leaving.has(player)),
+  };
+}
+
+/** The same offer seen from the other team. */
+export function swapTeams(draft: TradeDraft, setup: TradeSetup): TradeDraft {
+  return {
+    ...withFirstTeam(draft, setup, draft.their_roster_id),
+    their_roster_id: firstTeam(draft, setup),
+    give: draft.get,
+    get: draft.give,
+    my_drops: draft.their_drops,
+    their_drops: draft.my_drops,
   };
 }
 
@@ -59,7 +104,7 @@ export function currentDraft(draft: TradeDraft, setup: TradeSetup): TradeDraft {
         .find((team) => team.roster_id === rosterId)
         ?.players.map(({ id }) => id),
     );
-  const mine = on(setup.me);
+  const mine = on(firstTeam(draft, setup));
   const theirs = on(draft.their_roster_id);
   return {
     ...draft,
@@ -73,6 +118,7 @@ export function currentDraft(draft: TradeDraft, setup: TradeSetup): TradeDraft {
 
 function comparable(draft: TradeDraft): string {
   return JSON.stringify([
+    draft.my_roster_id ?? null,
     draft.their_roster_id,
     draft.give,
     draft.get,

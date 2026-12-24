@@ -104,6 +104,9 @@ export async function submitTrade(draft: TradeDraft): Promise<Loaded<Trades>> {
       "/manage/api/trade",
       new URLSearchParams({
         csrf: session.csrf,
+        ...(draft.my_roster_id === undefined
+          ? {}
+          : { my_roster_id: String(draft.my_roster_id) }),
         their_roster_id: String(draft.their_roster_id),
         give: draft.give.join(),
         get: draft.get.join(),

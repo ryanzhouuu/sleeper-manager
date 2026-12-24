@@ -3,7 +3,13 @@ import { expect, it } from "vitest";
 import { parseTradeSetup } from "./trade";
 import setup from "@/test/fixtures/trade-setup.json";
 import fixture from "@/test/fixtures/league-trades.json";
-import { parseLeagueTrades, packageValue, type Report } from "./league-trades";
+import {
+  packageValue,
+  parseLeagueTrades,
+  sideValue,
+  teamRanking,
+  type Report,
+} from "./league-trades";
 
 const report = parseLeagueTrades(fixture).result as Report;
 
@@ -11,6 +17,26 @@ it("counts signed values once per player and refuses partial totals", () => {
   expect(packageValue(["a", "b"], report)).toBe(23.4);
   expect(packageValue(["a", "z"], report)).toBeNull();
   expect(packageValue([], report)).toBe(0);
+});
+
+it("nets each side, or totals what it received without a benchmark", () => {
+  const [first, second] = report.trades;
+  expect(first.sides.map((side) => sideValue(side, report))).toEqual([
+    -2.8, 2.8,
+  ]);
+  expect(sideValue(second.sides[1], report)).toBeNull();
+  expect(sideValue(first.sides[1], { ...report, replacement: null })).toBe(
+    54.4,
+  );
+});
+
+it("ranks teams by total net value and counts trades it could not price", () => {
+  expect(teamRanking(report, [6, 3, 5, 9])).toEqual([
+    { roster_id: 3, trades: 2, net: 6.9, unpriced: 0 },
+    { roster_id: 5, trades: 1, net: 0, unpriced: 1 },
+    { roster_id: 9, trades: 0, net: 0, unpriced: 0 },
+    { roster_id: 6, trades: 1, net: -2.8, unpriced: 0 },
+  ]);
 });
 
 it("rejects a mismatched package and a missing player score", () => {

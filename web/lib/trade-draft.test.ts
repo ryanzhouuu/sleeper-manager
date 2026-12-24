@@ -3,11 +3,14 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { parseTrades, parseTradeSetup } from "./trade";
 import {
-  chooseTeam,
+  chooseFirstTeam,
+  chooseSecondTeam,
   currentDraft,
   emptyDraft,
   findAnalysis,
+  firstTeam,
   signed,
+  swapTeams,
   togglePlayer,
 } from "./trade-draft";
 
@@ -31,13 +34,42 @@ it("starts with the first other team and next week", () => {
 });
 
 it("changing the other team clears what came from it", () => {
-  expect(chooseTeam(full, 4)).toEqual({
+  expect(chooseSecondTeam(full, 4)).toEqual({
     ...full,
     their_roster_id: 4,
     get: [],
     their_drops: [],
     returns: { a: "2027-01-02" },
   });
+});
+
+it("changing the first team clears what came from it", () => {
+  const other = chooseFirstTeam(full, setup, 4);
+
+  expect(other).toEqual({
+    ...full,
+    my_roster_id: 4,
+    give: [],
+    my_drops: [],
+    returns: { x: "2027-01-09" },
+  });
+  expect(firstTeam(other, setup)).toBe(4);
+  expect(chooseFirstTeam(other, setup, 6)).not.toHaveProperty("my_roster_id");
+});
+
+it("swapping twice restores the offer", () => {
+  const swapped = swapTeams(full, setup);
+
+  expect(swapped).toMatchObject({
+    my_roster_id: 3,
+    their_roster_id: 6,
+    give: ["x"],
+    get: ["a"],
+    my_drops: ["y"],
+    their_drops: ["b"],
+  });
+  expect(currentDraft(swapped, setup)).toEqual(swapped);
+  expect(swapTeams(swapped, setup)).toEqual(full);
 });
 
 it("toggles a player and forgets drops named for the earlier trade", () => {
@@ -65,6 +97,9 @@ it("drops players who left when rosters are reloaded", () => {
 it("finds the saved analysis for a draft", () => {
   expect(findAnalysis(analyses, analyses[2].request)?.id).toBe("gone1");
   expect(findAnalysis(analyses, full)).toBeUndefined();
+  expect(
+    findAnalysis(analyses, { ...analyses[2].request, my_roster_id: 4 }),
+  ).toBeUndefined();
 });
 
 it("keeps small projected changes visible without signing zero", () => {
