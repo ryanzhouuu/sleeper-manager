@@ -256,6 +256,32 @@ and a complete set of results on their previous NBA team's realized schedule for
 evaluated window. A recorded missed game contributes zero. Missing records and
 schedule changes can affect coverage. The replay does not estimate trade verdict accuracy.
 
+#### Separate the effects of teammate history and injury evidence
+
+Run the four comparisons on the same scoring windows and baseline lock policy.
+
+```bash
+uv run python -m sleeper_manager.backtesting.trade_evidence --weeks 9
+uv run --extra historical python -m sleeper_manager.backtesting.trade_evidence --weeks 9 --raw .local/model-validation/raw
+```
+
+The `roles_mae` field in each group scores the first role model (`original`), last
+season's teammate splits (`previous`), Sunday NBA reports (`official`), or both additions
+(`both`). The baseline and minutes-only columns stay fixed. Compare complete groups
+because the players with teammate effects and the highest-ranked free agent can change.
+
+This offline command reads `--evidence` (default `.local/trades/role-evidence`) containing
+last season's Sleeper regular-season `stats-1.json` through `stats-25.json` and
+`sunday-N.json` snapshots serialized with `serialize_official_injury_report_snapshot`.
+The historical run also uses `player_box_2022.rds` there for the first season's prior
+and the parsed report cache under `--injuries` (default `.local/model-validation/injuries`).
+
+Only the latest Sunday Eastern publication for a submitted Monday matchup is used.
+An unambiguous name and team match marked Out removes Monday's game and preserves any
+longer existing absence estimate. Available clears the missed-games proxy. Missing
+or uncertain evidence leaves that proxy unchanged. These are historical game statuses.
+The trade job still uses live return estimates.
+
 ## Forecast archive
 
 `run-scheduled` writes forecast evidence to `forecasts.db` beside `SQLITE_PATH`

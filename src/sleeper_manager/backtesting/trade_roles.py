@@ -10,6 +10,7 @@ from pathlib import Path
 from statistics import fmean
 
 from sleeper_manager.backtesting.experiments.data import scoring_policy_from_league_fixture
+from sleeper_manager.backtesting.trade_injuries import Evidence
 from sleeper_manager.backtesting.trade_role_history import (
     archived_season,
     historical_games,
@@ -51,16 +52,20 @@ def _locked(baseline: PlayerOutlook, days: Sequence[date], actual: Mapping[date,
 
 
 def _forecast(
-    records: Mapping[str, PlayerHistory], forecasts: Mapping[str, float], monday: date
+    records: Mapping[str, PlayerHistory],
+    forecasts: Mapping[str, float],
+    monday: date,
+    evidence: Evidence,
 ) -> Iterator[tuple[str, PlayerOutlook, PlayerOutlook, PlayerOutlook]]:
-    """Use consecutive prior misses as an availability proxy in both arms."""
+    """Keep baseline eligibility and lock thresholds fixed when testing official reports."""
     teams = {p: h.rows[-1].team for p, h in records.items()}
     returns = {
         p: monday + ASSUMED_ABSENCE
         for p, h in records.items()
         if len(h.rows) >= 3 and all(r.points is None for r in h.rows[-3:])
     }
-    profiles = rotations(r for h in records.values() for r in h.rows)
+    adjusted_dates = evidence.returns(monday, teams, returns)
+    profiles = rotations((r for h in records.values() for r in h.rows), evidence.previous)
     for p, history in records.items():
         if p.startswith("TEAM_"):
             continue
@@ -83,14 +88,25 @@ def _forecast(
             p,
             base,
             adjust_role(base, history, trend, teams, returns),
-            adjust_role(base, history, profile, teams, returns),
+            adjust_role(
+                replace(base, returns_on=adjusted_dates.get(p)),
+                history,
+                profile,
+                teams,
+                adjusted_dates,
+            ),
         )
 
 
 def replay(
-    rows: Sequence[GameRow], archive: SeasonHistory | None = None, *, horizon: int = 1
+    rows: Sequence[GameRow],
+    archive: SeasonHistory | None = None,
+    *,
+    horizon: int = 1,
+    evidence: Evidence | None = None,
 ) -> Iterator[tuple[str, Case]]:
     """Freeze predictions at each Monday. Future rows supply schedule dates and labels only."""
+    evidence = evidence or Evidence()
     by_week: dict[int, list[GameRow]] = defaultdict(list)
     schedule: dict[tuple[str, int], set[date]] = defaultdict(set)
     outcomes: dict[tuple[str, str], dict[date, float | None]] = defaultdict(dict)
@@ -117,7 +133,7 @@ def replay(
             records = archive.before(week)
             forecasts = archive.forecasts.get(week, {})
             owned = {p for team in archive.rosters[week - 1].values() for p in team}
-        candidates = list(_forecast(records, forecasts, monday))
+        candidates = list(_forecast(records, forecasts, monday, evidence))
         free = sorted(
             (item for item in candidates if item[0] not in owned),
             key=lambda item: (-item[1].level, item[0]),
@@ -219,11 +235,13 @@ def report(results: Iterable[tuple[str, Case]]) -> dict[str, dict[str, float]]:
     return result
 
 
-def league_report(folder: Path, weeks: int) -> dict[str, dict[str, dict[str, float]]]:
+def league_report(
+    folder: Path, weeks: int, evidence: Evidence | None = None
+) -> dict[str, dict[str, dict[str, float]]]:
     """Join realized starter scores only after generating all predictions."""
     archive = archived_season(folder, range(1, weeks + 1))
     rows = [r for r, _ in archive.games]
-    results = list(replay(rows, archive))
+    results = list(replay(rows, archive, evidence=evidence))
     counted = starter_scores(folder, range(2, weeks + 1))
     starters = [
         replace(case, actual=counted[case.week, case.player])
@@ -233,7 +251,10 @@ def league_report(folder: Path, weeks: int) -> dict[str, dict[str, dict[str, flo
     weekly = report(results)
     if starters:
         weekly["actual_starters"] = {**summarize(starters), "available": len(counted)}
-    return {"league_1w": weekly, "league_4w": report(replay(rows, archive, horizon=4))}
+    return {
+        "league_1w": weekly,
+        "league_4w": report(replay(rows, archive, horizon=4, evidence=evidence)),
+    }
 
 
 def main() -> None:
