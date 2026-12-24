@@ -156,10 +156,10 @@ def test_saved_roles_use_live_return_dates_beyond_the_rosters_and_pool(
         sources.stats[9].append(sources.game("f2", 9, when, 30 if day < 17 else None))
         sources.stats[9].append(sources.game("TEAM_DEN", 9, when, 240))
 
-    monkeypatch.delenv("TRADE_ROLE_ADJUSTMENTS", raising=False)
+    monkeypatch.setenv("TRADE_ROLE_ADJUSTMENTS", "0")
     legacy = _save(sources)
     baseline = _load(sources, legacy)
-    monkeypatch.setenv("TRADE_ROLE_ADJUSTMENTS", "1")
+    monkeypatch.delenv("TRADE_ROLE_ADJUSTMENTS")
     saved = _save(sources)
     profiles = decode(saved).profiles
     assert profiles and "TEAM_DEN" not in profiles
@@ -176,5 +176,5 @@ def test_saved_roles_use_live_return_dates_beyond_the_rosters_and_pool(
         assert candidate.game_parameters(date(2027, 1, 9))[0] > original.level
         assert candidate.game_parameters(date(2027, 1, 10))[0] < original.level
 
-    monkeypatch.delenv("TRADE_ROLE_ADJUSTMENTS")
+    monkeypatch.setenv("TRADE_ROLE_ADJUSTMENTS", "0")
     assert _load(sources, saved) == baseline

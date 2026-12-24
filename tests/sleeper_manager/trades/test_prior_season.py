@@ -7,9 +7,10 @@ from typing import Any
 
 import pytest
 
+from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.trades.prior_season import prior_games
 from sleeper_manager.trades.roles import rotations
-from sleeper_manager.trades.snapshot import decode, encode, fetch_slow_sources
+from sleeper_manager.trades.snapshot import decode, encode, fetch_slow_sources, with_roles
 from tests.sleeper_manager.trades.fake_sources import NOW, FakeSources
 
 
@@ -89,7 +90,7 @@ def test_previous_minutes_survive_snapshot_but_incomplete_history_falls_back(
     for row in sources.stats[9]:
         if row["stats"]:
             row["stats"] = {"min": 30, "pts": 20}
-    monkeypatch.setenv("TRADE_ROLE_ADJUSTMENTS", "1")
+    monkeypatch.delenv("TRADE_ROLE_ADJUSTMENTS", raising=False)
 
     def profiles() -> float:
         data = asyncio.run(fetch_slow_sources(sources, season=2026, week=10, now=NOW))
@@ -99,5 +100,17 @@ def test_previous_minutes_survive_snapshot_but_incomplete_history_falls_back(
         return sum(t.extra for t in restored.profiles["a"].links)
 
     assert profiles() > 0
+    monkeypatch.setenv("TRADE_ROLE_ADJUSTMENTS", "0")
+    legacy = asyncio.run(fetch_slow_sources(sources, season=2026, week=10, now=NOW))
+    assert legacy.profiles is None
+    monkeypatch.delenv("TRADE_ROLE_ADJUSTMENTS")
+    sleeper = CloudflareSleeperClient(sources)
+    sources.urls.clear()
+    upgraded = asyncio.run(with_roles(decode(encode(legacy)), sleeper))
+    assert upgraded.profiles and upgraded.profiles["a"].links[0].extra > 0
+    assert len(sources.urls) == 25 and all("/stats/nba/2025/" in url for url in sources.urls)
+    sources.urls.clear()
+    assert asyncio.run(with_roles(upgraded, sleeper)) is upgraded
+    assert not sources.urls
     sources.failing = "/stats/nba/2025/9?"
     assert profiles() == 0

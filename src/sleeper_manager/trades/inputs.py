@@ -46,8 +46,8 @@ from sleeper_manager.trades.outlook import (
     player_level,
     player_outlook,
 )
-from sleeper_manager.trades.roles import Rotation, adjust_role, roles_enabled, rotations
-from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable
+from sleeper_manager.trades.roles import adjust_role
+from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable, with_roles
 from sleeper_manager.trades.team_totals import TradeInputs
 from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week, player_week
 
@@ -173,6 +173,8 @@ async def _fetch_sources(
     slow = usable(saved, season=season, today=now.astimezone(FANTASY_ZONE).date())
     if slow is None:
         slow = await fetch_slow_sources(fetch, season=season, week=week, now=now)
+    else:
+        slow = await with_roles(slow, sleeper)
     return _Sources(week, league, rosters, users, catalog, injuries.records, slow)
 
 
@@ -255,13 +257,7 @@ def _projections(
     }
     free_agents = _free_agents(sources, histories, forecasts)
     players = tuple(dict.fromkeys((*rostered, *free_agents)))
-    profiles: Mapping[str, Rotation] = {}
-    if roles_enabled():
-        profiles = (
-            sources.slow.profiles
-            if sources.slow.profiles is not None
-            else rotations(row for h in histories.values() for row in h.rows)
-        )
+    profiles = sources.slow.profiles or {}
     needed = dict.fromkeys(players)
     for player in players:
         if player in profiles:

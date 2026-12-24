@@ -17,8 +17,8 @@ _PRIOR_GAMES = 6
 
 
 def roles_enabled() -> bool:
-    """Keep the candidate confined to explicitly enabled trade jobs."""
-    return os.environ.get("TRADE_ROLE_ADJUSTMENTS") == "1"
+    """Allow an explicit rollback to the unadjusted trade model."""
+    return os.environ.get("TRADE_ROLE_ADJUSTMENTS", "1") == "1"
 
 
 @dataclass(frozen=True, slots=True)

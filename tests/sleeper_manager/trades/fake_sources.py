@@ -99,6 +99,8 @@ class FakeSources:
                 {"player_id": player, "stats": {"pts": points}}
                 for player, points in FORECASTS.items()
             ] + [{"player_id": "y", "stats": {"adp_std": 999.0}}]
+        if "/stats/nba/2025/" in path:
+            return []
         if "/stats/nba/" in path:
             return self.stats.get(int(path.rsplit("/", 1)[1]), [])
         if path.endswith("/injuries"):

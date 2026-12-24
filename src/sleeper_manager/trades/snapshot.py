@@ -6,7 +6,7 @@ import gzip
 import json
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, TextIO
 
@@ -83,14 +83,7 @@ async def fetch_slow_sources(
     )
     taken_on = now.astimezone(FANTASY_ZONE).date()
     lines = [row for rows in stats for row in rows]
-    profiles = None
-    if roles_enabled():
-        previous = await prior_rotations(sleeper, season - 1, MAX_CONCURRENT_REQUESTS)
-        neutral = ScoringPolicy()
-        games = (game_row(raw, neutral) for raw in lines)
-        profiles = rotations((g for g in games if g.played_on < taken_on), previous)
     found = SlowSources(
-        profiles=profiles,
         season=season,
         taken_on=taken_on,
         stats=lines,
@@ -99,7 +92,18 @@ async def fetch_slow_sources(
         schedules={team: schedule.records for team, schedule in zip(teams, schedules, strict=True)},
     )
     _check_schedules(found)
-    return found
+    return await with_roles(found, sleeper)
+
+
+async def with_roles(sources: SlowSources, sleeper: CloudflareSleeperClient) -> SlowSources:
+    """Upgrade older daily saves without fetching current stats and schedules again."""
+    if not roles_enabled() or sources.profiles is not None:
+        return sources
+    previous = await prior_rotations(sleeper, sources.season - 1, MAX_CONCURRENT_REQUESTS)
+    neutral = ScoringPolicy()
+    games = (game_row(raw, neutral) for raw in sources.stats)
+    profiles = rotations((g for g in games if g.played_on < sources.taken_on), previous)
+    return replace(sources, profiles=profiles)
 
 
 def _check_schedules(sources: SlowSources) -> None:
@@ -239,4 +243,4 @@ if __name__ == "__main__":
     raise SystemExit(main(sys.stdout))
 
 
-__all__ = ("SlowSources", "decode", "encode", "fetch_slow_sources", "main", "usable")
+__all__ = ("SlowSources", "decode", "encode", "fetch_slow_sources", "main", "usable", "with_roles")
