@@ -13,7 +13,6 @@ import {
 import {
   fetchSetup,
   fetchTrades,
-  signIn,
   submitTrade,
   watchTrades,
   type Loaded,
@@ -24,7 +23,6 @@ import { TradeView, type TradeState } from "./trade-view";
 const INITIAL: TradeState = {
   phase: "loading",
   message: null,
-  rejected: false,
   setup: null,
   analyses: [],
   draft: null,
@@ -38,8 +36,6 @@ function withLoaded(
   trades: Loaded<Trades>,
 ): TradeState {
   const failed = [setup, trades].find((loaded) => loaded.status !== "ok");
-  if (failed?.status === "login")
-    return { ...INITIAL, phase: "login", draft: state.draft };
   if (setup.status !== "ok" || trades.status !== "ok")
     return {
       ...state,
@@ -62,8 +58,6 @@ function withLoaded(
 function withTrades(state: TradeState, trades: Loaded<Trades>): TradeState {
   if (trades.status === "ok")
     return { ...state, analyses: trades.data.analyses };
-  if (trades.status === "login")
-    return { ...INITIAL, phase: "login", draft: state.draft };
   return state;
 }
 
@@ -104,16 +98,6 @@ export function TradeApp() {
     void load();
   }
 
-  async function onSignIn(password: string) {
-    const result = await signIn(password);
-    if (result.status === "ok") return reload();
-    setState((current) => ({
-      ...current,
-      rejected: result.status === "rejected",
-      message: result.status === "error" ? result.message : null,
-    }));
-  }
-
   async function onAnalyze(draft: Offer) {
     setState((current) => ({
       ...current,
@@ -126,7 +110,6 @@ export function TradeApp() {
       const next = { ...withTrades(current, trades), submitting: false };
       if (trades.status === "error")
         return { ...next, message: trades.message };
-      if (trades.status !== "ok") return next;
       const match = findAnalysis(trades.data.analyses, draft);
       return {
         ...next,
@@ -151,9 +134,8 @@ export function TradeApp() {
     showResult();
   }
 
-  const onReport = useCallback((report: SavedReport | "login") => {
+  const onReport = useCallback((report: SavedReport) => {
     setState((current) => {
-      if (report === "login") return withTrades(current, { status: "login" });
       if (!current.setup || current.phase !== "ready") return current;
       return { ...current, setup: { ...current.setup, league_report: report } };
     });
@@ -163,7 +145,6 @@ export function TradeApp() {
     <TradeView
       state={state}
       onReport={onReport}
-      onSignIn={(password) => void onSignIn(password)}
       onReload={reload}
       onDraft={(draft) =>
         setState((current) => ({ ...current, draft, message: null }))

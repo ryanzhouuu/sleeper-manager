@@ -44,7 +44,7 @@ function timestamp(value: unknown) {
   return time;
 }
 
-/** A bad cached report shouldn't prevent the owner from building an offer. */
+/** A bad cached report shouldn't prevent anyone from building an offer. */
 export function savedReport(value: unknown): SavedReport | undefined {
   if (value == null) return;
   try {
@@ -119,7 +119,7 @@ function deal(value: unknown): Deal {
   };
 }
 
-/** Strip unrelated fields before the owner proxy relays a report. */
+/** Strip unrelated fields before the proxy relays a report. */
 export function parseLeagueTrades(value: unknown): LeagueTrades {
   const { status, state, result, saved_at, fresh_until } = row(value);
   if (status !== "league_trades") throw new Error("Invalid status");

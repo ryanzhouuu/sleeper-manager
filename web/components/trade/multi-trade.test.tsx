@@ -83,9 +83,7 @@ function render(offer: MultiDraft) {
         selectedId: "three",
         message: null,
         submitting: false,
-        rejected: false,
       }}
-      onSignIn={vi.fn()}
       onReload={vi.fn()}
       onDraft={vi.fn()}
       onAnalyze={vi.fn()}
@@ -145,23 +143,17 @@ it("refuses partial or mismatched grades even with otherwise valid periods", () 
 });
 
 it("submits a single offer and preserves each drop and return date", async () => {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-    )
-    .mockResolvedValueOnce(Response.json(saved()));
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(saved()));
   vi.stubGlobal("fetch", fetchMock);
   try {
     const offer = structuredClone(draft);
     offer.sides[0].drops = ["b"];
     offer.returns.z = "2027-01-09";
     expect(await submitTrade(offer)).toMatchObject({ status: "ok" });
-    const body = fetchMock.mock.calls[1][1].body as URLSearchParams;
+    const body = fetchMock.mock.calls[0][1].body as URLSearchParams;
     expect(Object.fromEntries(body)).toEqual({
       mode: "multi",
       start_week: "11",
-      csrf: "proof",
       sides: JSON.stringify(offer.sides),
       returns: "z:2027-01-09",
     });

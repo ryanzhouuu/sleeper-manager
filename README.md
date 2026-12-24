@@ -180,7 +180,7 @@ alerts.
 
 The dashboard's `/trade` page compares one roster (yours by default) before and after an
 offer with any other team, in average points a week for the rest of the season, with a
-likely range and what would change the answer. It asks for the owner access key. The
+likely range and what would change the answer. Anyone with the link can use it. The
 model lives in `sleeper_manager.trades` and runs in the container described in
 [infra/compute](infra/compute/README.md); nothing is sent to Sleeper.
 

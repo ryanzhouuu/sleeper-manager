@@ -7,8 +7,9 @@ Lock state comes from Sleeper; the only manual input is the tipoff-eligibility
 override shown on an unverified game, which asks for the owner access key once per
 session.
 
-The trade page (`/trade`) asks for the owner access key and has two tabs, each with
-choices on the left and a result on the right. Player photos come from Sleeper's CDN.
+The trade page (`/trade`) is open to anyone with the link and has two tabs, each with
+choices on the left and a result on the right. Every visitor shares the same rosters
+and "recent offers". Player photos come from Sleeper's CDN.
 Signed numbers are green, red, or white at zero. "How to read this" holds the
 definitions.
 
@@ -36,7 +37,7 @@ totals each team's net value across its trades, leaving out any with an unprojec
 player. The projected Lock-In score is the expected score of the one game that counts
 each week. Roster setup includes the latest successful report and its save time.
 Opening the tab reuses it for ten minutes from the request. If it’s older or
-missing, the signed-in browser sends `mode=league_values` to the trade endpoint
+missing, the browser sends `mode=league_values` to the trade endpoint
 and polls `GET /manage/api/league-trades`. A saved report stays visible during
 refreshes and remains available if a refresh fails.
 
@@ -45,8 +46,8 @@ The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` t
 credentials or Worker secrets.
 
 `GET /manage/api` reads the owner session, and `GET /manage/api/{trade-setup,trades}`
-the rosters and recent analyses. Owner writes use
-`POST /manage/api/{login,override,replan,logout,trade}`. These fixed server routes validate
+the rosters and recent analyses. Trade reads and `POST /manage/api/trade` need no
+session. Owner writes use `POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
 browser POST origins, forward only the owner session cookie and bounded URL-encoded
 forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker
 sessions, CSRF proofs, and row versions remain authoritative.
@@ -76,7 +77,7 @@ deploy `infra/compute` before both: older servers ignore the first team and anal
 
 The trade page also needs the `trade-analysis` queue, migrations `0009_trade_analyses.sql`
 and `0010_trade_snapshots.sql`, and the container Worker in `infra/compute`; the rest of the dashboard works without them.
-The app server forwards authenticated traffic, so no browser CORS configuration or
+The app server forwards all Worker traffic, so no browser CORS configuration or
 cross-site cookies are needed. Preview deployments use their own origin-scoped
 owner sessions; submitting a decision there still affects the configured league.
 

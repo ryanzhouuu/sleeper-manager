@@ -6,7 +6,6 @@ import {
   leagueTrades,
   fetchTrades,
   POLL_MS,
-  signIn,
   submitTrade,
   watchTrades,
 } from "./trade-client";
@@ -46,12 +45,15 @@ describe("reads", () => {
     ]);
   });
 
-  it("asks for the access key when signed out", async () => {
+  it("treats a sign-in request from an older server as unreachable", async () => {
     fetchMock.mockResolvedValue(
       Response.json({ status: "login", rejected: false }, { status: 403 }),
     );
 
-    expect(await fetchSetup()).toEqual({ status: "login" });
+    expect(await fetchSetup()).toEqual({
+      status: "error",
+      message: "Could not reach your league.",
+    });
   });
 
   it("reports an unavailable league and a dropped connection", async () => {
@@ -76,18 +78,14 @@ describe("reads", () => {
 });
 
 describe("submitTrade", () => {
-  it("posts the draft with the session proof", async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-      )
-      .mockResolvedValueOnce(Response.json(tradesFixture));
+  it("posts the draft without asking for a session", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(tradesFixture));
 
     expect(await submitTrade(DRAFT)).toMatchObject({ status: "ok" });
-    const [url, init] = fetchMock.mock.calls[1];
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/manage/api/trade");
     expect(Object.fromEntries(init.body as URLSearchParams)).toEqual({
-      csrf: "proof",
       their_roster_id: "3",
       give: "a,b",
       get: "x",
@@ -99,38 +97,12 @@ describe("submitTrade", () => {
   });
 
   it("names the first team only when it is not the owner's", async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-      )
-      .mockResolvedValueOnce(Response.json(tradesFixture));
+    fetchMock.mockResolvedValueOnce(Response.json(tradesFixture));
 
     await submitTrade({ ...DRAFT, my_roster_id: 4 });
 
-    const body = fetchMock.mock.calls[1][1].body as URLSearchParams;
+    const body = fetchMock.mock.calls[0][1].body as URLSearchParams;
     expect(body.get("my_roster_id")).toBe("4");
-  });
-
-  it("does not post without a session", async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({ status: "session", signed_in: false, csrf: null }),
-    );
-
-    expect(await submitTrade(DRAFT)).toEqual({ status: "login" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("signIn", () => {
-  it.each([
-    [{ status: "saved" }, "ok"],
-    [{ status: "login", rejected: true }, "rejected"],
-    [{ status: "message", title: "Request rejected" }, "error"],
-  ])("maps %j", async (document, status) => {
-    fetchMock.mockResolvedValue(Response.json(document));
-
-    expect((await signIn("key")).status).toBe(status);
-    expect(fetchMock.mock.calls[0][0]).toBe("/manage/api/login");
   });
 });
 
@@ -195,12 +167,12 @@ describe("watchTrades", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps trying after a failed read but stops when signed out", async () => {
+  it("keeps trying after a failed read", async () => {
     vi.useFakeTimers();
     const load = vi
       .fn()
       .mockResolvedValueOnce({ status: "error", message: "offline" })
-      .mockResolvedValueOnce({ status: "login" });
+      .mockResolvedValueOnce({ status: "ok", data: done });
     watchTrades(load, vi.fn(), fakePage().page);
 
     await vi.advanceTimersByTimeAsync(POLL_MS * 5);
@@ -209,30 +181,18 @@ describe("watchTrades", () => {
   });
 });
 
-it("queues one league report with CSRF and polls by GET", async () => {
+it("queues one league report and polls by GET", async () => {
   const queued = { status: "league_trades", state: "queued", result: null };
   fetchMock
-    .mockResolvedValueOnce(
-      Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-    )
     .mockResolvedValueOnce(Response.json(queued))
     .mockResolvedValueOnce(Response.json(queued));
   expect(await leagueTrades(true)).toEqual({ status: "ok", data: queued });
   expect(await leagueTrades(false)).toEqual({ status: "ok", data: queued });
-  expect(Object.fromEntries(fetchMock.mock.calls[1][1].body)).toEqual({
-    csrf: "proof",
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toEqual({
     mode: "league_values",
   });
-  expect(fetchMock.mock.calls[2]).toMatchObject([
+  expect(fetchMock.mock.calls[1]).toMatchObject([
     "/manage/api/league-trades",
     { method: "GET" },
   ]);
-});
-
-it("stops a league refresh if the session has expired", async () => {
-  fetchMock.mockResolvedValueOnce(
-    Response.json({ status: "login", rejected: false }, { status: 403 }),
-  );
-  expect(await leagueTrades(true)).toEqual({ status: "login" });
-  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

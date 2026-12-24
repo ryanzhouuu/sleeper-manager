@@ -10,7 +10,6 @@ const setup = parseTradeSetup(setupFixture);
 const { analyses } = parseTrades(tradesFixture);
 const handlers = {
   onReport: vi.fn(),
-  onSignIn: vi.fn(),
   onReload: vi.fn(),
   onDraft: vi.fn(),
   onSelect: vi.fn(),
@@ -21,7 +20,6 @@ function render(changes: Partial<TradeState>): string {
   const state: TradeState = {
     phase: "ready",
     message: null,
-    rejected: false,
     setup,
     analyses: [],
     draft: emptyDraft(setup),
@@ -60,14 +58,6 @@ describe("before picking", () => {
     expect(render({ phase: "loading", setup: null, draft: null })).toContain(
       "loading rosters",
     );
-  });
-
-  it("shows only the sign-in form when signed out", () => {
-    const html = render({ phase: "login", analyses, selectedId: "done1" });
-
-    expect(html).toContain('type="password"');
-    for (const name of ["Dončić", "Jaren Jackson", "My Team"])
-      expect(html).not.toContain(name);
   });
 
   it("explains an unavailable league and offers to try again", () => {

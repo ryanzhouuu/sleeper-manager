@@ -1,11 +1,10 @@
-/** The offer builder and league history share the same owner session. */
+/** The offer builder and league history share one league report. */
 import { useState, type ReactNode } from "react";
 import { LeagueHistory } from "./league-trades";
 import { findAnalysis } from "@/lib/trade-draft";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import Link from "next/link";
-import { OwnerSignIn } from "@/components/owner-sign-in";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { ExplainDialog } from "./explain-dialog";
 import { FaceOff } from "./headshots";
@@ -19,9 +18,8 @@ const FAILURES: Record<string, string> = {
   not_queued: "The analysis could not be started.",
 };
 export interface TradeState {
-  phase: "loading" | "login" | "unavailable" | "ready";
+  phase: "loading" | "unavailable" | "ready";
   message: string | null;
-  rejected: boolean;
   setup: TradeSetup | null;
   analyses: Analysis[];
   draft: Offer | null;
@@ -30,8 +28,7 @@ export interface TradeState {
 }
 
 export interface TradeHandlers {
-  onReport: (report: SavedReport | "login") => void;
-  onSignIn: (password: string) => void;
+  onReport: (report: SavedReport) => void;
   onReload: () => void;
   onDraft: (draft: Offer) => void;
   onSelect: (analysis: Analysis) => void;
@@ -49,16 +46,7 @@ export function TradeView({
       <main className="page trade-page">
         <Heading />
         <section className="block">
-          {phase === "login" ? (
-            <>
-              <p>sign in to analyze a trade.</p>
-              {state.message ? <p role="alert">{state.message}</p> : null}
-              <OwnerSignIn
-                rejected={state.rejected}
-                onSubmit={handlers.onSignIn}
-              />
-            </>
-          ) : phase === "unavailable" ? (
+          {phase === "unavailable" ? (
             <Problem
               text={state.message ?? "Could not reach your league."}
               action="try again"

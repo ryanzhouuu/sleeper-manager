@@ -16,9 +16,7 @@ const FAST_POLLS = 10;
 export const POLL_MS = 3000;
 
 export type Loaded<T> =
-  | { status: "ok"; data: T }
-  | { status: "login" }
-  | { status: "error"; message: string };
+  { status: "ok"; data: T } | { status: "error"; message: string };
 
 const UNREACHABLE = {
   status: "error",
@@ -36,7 +34,7 @@ async function request(path: string, body?: URLSearchParams): Promise<unknown> {
   return response.json();
 }
 
-/** Anything other than the expected document is a sign-in request or a message. */
+/** Anything other than the expected document is a message or unusable. */
 function interpret<T>(
   value: unknown,
   status: string,
@@ -45,7 +43,6 @@ function interpret<T>(
   if ((value as { status?: unknown } | null)?.status === status)
     return { status: "ok", data: parse(value) };
   const document = parseControlDocument(value);
-  if (document.status === "login") return { status: "login" };
   if (document.status !== "message") return UNREACHABLE;
   return {
     status: "error",
@@ -78,17 +75,12 @@ export async function leagueTrades(
   start: boolean,
 ): Promise<Loaded<LeagueTrades>> {
   try {
-    let value: unknown;
-    if (start) {
-      const session = parseControlDocument(await request("/manage/api"));
-      if (session.status === "login") return { status: "login" };
-      if (session.status !== "session") return UNREACHABLE;
-      if (session.csrf === null) return { status: "login" };
-      value = await request(
-        "/manage/api/trade",
-        new URLSearchParams({ csrf: session.csrf, mode: "league_values" }),
-      );
-    } else value = await request("/manage/api/league-trades");
+    const value = start
+      ? await request(
+          "/manage/api/trade",
+          new URLSearchParams({ mode: "league_values" }),
+        )
+      : await request("/manage/api/league-trades");
     return interpret(value, "league_trades", parseLeagueTrades);
   } catch {
     return UNREACHABLE;
@@ -97,13 +89,9 @@ export async function leagueTrades(
 
 export async function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
   try {
-    const session = parseControlDocument(await request("/manage/api"));
-    if (session.status !== "session") return UNREACHABLE;
-    if (session.csrf === null) return { status: "login" };
     const value = await request(
       "/manage/api/trade",
       new URLSearchParams({
-        csrf: session.csrf,
         ...("sides" in draft
           ? { mode: draft.mode, sides: JSON.stringify(draft.sides) }
           : {
@@ -123,27 +111,6 @@ export async function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
       }),
     );
     return interpret(value, "trades", parseTrades);
-  } catch {
-    return UNREACHABLE;
-  }
-}
-
-export async function signIn(
-  password: string,
-): Promise<
-  | { status: "ok" }
-  | { status: "rejected" }
-  | { status: "error"; message: string }
-> {
-  try {
-    const document = parseControlDocument(
-      await request("/manage/api/login", new URLSearchParams({ password })),
-    );
-    if (document.status === "saved") return { status: "ok" };
-    if (document.status === "login") return { status: "rejected" };
-    return document.status === "message"
-      ? { status: "error", message: document.title }
-      : UNREACHABLE;
   } catch {
     return UNREACHABLE;
   }
@@ -173,10 +140,7 @@ export function watchTrades(
     loading = false;
     if (stopped) return;
     onUpdate(loaded);
-    if (
-      loaded.status === "login" ||
-      (loaded.status === "ok" && !loaded.data.analyses.some(isUnfinished))
-    )
+    if (loaded.status === "ok" && !loaded.data.analyses.some(isUnfinished))
       stop();
     else schedule();
   }
