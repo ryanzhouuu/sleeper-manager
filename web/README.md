@@ -17,7 +17,8 @@ definitions.
 **Build an offer** starts with two teams, including yours once picked. Pick players from each
 roster, then analyze. Each roster sorts by value or name, in either direction, and shows
 each player's value above the best projected free agent. The page asks for new values
-when the saved ones are over 12 hours old or miss a rostered player. The result shows both teams' change in projected weekly points
+when the saved ones are over 12 hours old or miss a rostered player. The compute Worker also
+reprices every NBA player each night after the games finish. The result shows both teams' change in projected weekly points
 through the playoffs, how often the first team's score improves in simulations, and each
 player's value above the best projected free agent in the model's pool. The team
 projection accounts for lineup slots and roster moves, so it can differ from the net

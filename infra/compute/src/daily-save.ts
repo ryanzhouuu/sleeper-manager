@@ -1,4 +1,4 @@
-/** Take the daily save of slow data, and hand it to analyses. */
+/** Take the daily save of slow data, hand it to analyses, and price players from it. */
 import type { RunJob } from "./run-analysis";
 
 /** D1 rejects rows above 2 MB. */
@@ -8,6 +8,21 @@ export interface SaveStore {
   /** The Eastern date of the current save, or null before the first. */
   savedOn(): Promise<string | null>;
   save(takenOn: string, documentJson: string, now: string): Promise<void>;
+}
+
+export interface PricingStore {
+  /** False when there is nothing to repeat or the current save is already priced. */
+  queueUnlessPriced(id: string, now: string): Promise<boolean>;
+}
+
+/** Safe to call again: the second daily try only prices when the first did not. */
+export async function priceDaily(
+  store: PricingStore,
+  analyze: (id: string) => Promise<void>,
+  now: Date,
+): Promise<void> {
+  const id = crypto.randomUUID().replaceAll("-", "");
+  if (await store.queueUnlessPriced(id, now.toISOString())) await analyze(id);
 }
 
 /** Throws without touching the previous save when the new one is unusable. */

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, test } from "vitest";
-import { D1AnalysisStore, D1SaveStore } from "../src/store";
+import { D1AnalysisStore, D1PricingStore, D1SaveStore } from "../src/store";
 
 const MIGRATIONS = ["0009_trade_analyses.sql", "0010_trade_snapshots.sql"].map(
   (name) => join(import.meta.dirname, "../../cloudflare/migrations", name),
@@ -82,4 +82,55 @@ test("a new save replaces the last one", async () => {
 
   expect(await saves.savedOn()).toBe("2026-12-23");
   expect(await saves.latest()).toBe('{"format": 1, "season": 2026}');
+});
+
+const SAVED = "2026-12-23T10:01:00.000Z";
+const TRY = "2026-12-23T10:02:00.000Z";
+const PRICING = '{"mode": "league_values", "league_id": "L"}';
+
+function addPricing(
+  id: string,
+  status: string,
+  createdAt: string,
+  result: string | null = null,
+) {
+  database
+    .prepare(
+      `INSERT INTO trade_analyses
+       (analysis_id, league_id, request_hash, request_json, status, result_json, created_at)
+       VALUES (?, 'L', 'prices', ?, ?, ?, ?)`,
+    )
+    .run(id, PRICING, status, result, createdAt);
+}
+
+test("a new save repeats the newest pricing request once", async () => {
+  const pricing = new D1PricingStore(asD1(database));
+  await new D1SaveStore(asD1(database)).save("2026-12-23", "{}", SAVED);
+  addPricing("old", "done", "2026-12-23T04:00:00.123456+00:00", "{}");
+
+  expect(await pricing.queueUnlessPriced("daily", TRY)).toBe(true);
+  expect(await store.claim("daily", TRY)).toBe(PRICING);
+  await store.finish("daily", '{"schema": 1}', TRY);
+
+  expect(await pricing.queueUnlessPriced("again", TRY)).toBe(false);
+});
+
+test.each([
+  ["failed", null],
+  ["done", '{"schema": 1, "error": {"code": "source_unavailable"}}'],
+])("the second try repeats a %s pricing", async (status, result) => {
+  await new D1SaveStore(asD1(database)).save("2026-12-23", "{}", SAVED);
+  addPricing("first", status, TRY, result);
+
+  expect(
+    await new D1PricingStore(asD1(database)).queueUnlessPriced("second", TRY),
+  ).toBe(true);
+});
+
+test("offers alone give nothing to price", async () => {
+  await new D1SaveStore(asD1(database)).save("2026-12-23", "{}", SAVED);
+
+  expect(
+    await new D1PricingStore(asD1(database)).queueUnlessPriced("daily", TRY),
+  ).toBe(false);
 });

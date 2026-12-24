@@ -1,8 +1,8 @@
 /** Run trade analyses and their daily data save in one container. No public route. */
 import { DurableObject } from "cloudflare:workers";
-import { jobInput, takeDailySave } from "./daily-save";
+import { jobInput, priceDaily, takeDailySave } from "./daily-save";
 import { JOB_TIMEOUT_MS, runAnalysis } from "./run-analysis";
-import { D1AnalysisStore, D1SaveStore } from "./store";
+import { D1AnalysisStore, D1PricingStore, D1SaveStore } from "./store";
 
 interface Env {
   ANALYSIS_CONTAINER: DurableObjectNamespace<AnalysisContainer>;
@@ -88,21 +88,29 @@ async function latestSave(saves: D1SaveStore): Promise<string | null> {
   }
 }
 
+function tradeContainer(env: Env) {
+  return env.ANALYSIS_CONTAINER.getByName("trade-analysis");
+}
+
+async function analyze(id: string, env: Env): Promise<void> {
+  const saves = new D1SaveStore(env.sleeper_manager_state);
+  await runAnalysis(
+    id,
+    new D1AnalysisStore(env.sleeper_manager_state),
+    async (request) =>
+      tradeContainer(env).run(
+        "analysis",
+        jobInput(request, await latestSave(saves)),
+      ),
+  );
+}
+
 export default {
   async queue(batch, env): Promise<void> {
-    const container = env.ANALYSIS_CONTAINER.getByName("trade-analysis");
-    const store = new D1AnalysisStore(env.sleeper_manager_state);
-    const saves = new D1SaveStore(env.sleeper_manager_state);
     for (const message of batch.messages) {
       try {
-        if (message.body === WARM_SIGNAL) await container.warm();
-        else
-          await runAnalysis(message.body, store, async (request) =>
-            container.run(
-              "analysis",
-              jobInput(request, await latestSave(saves)),
-            ),
-          );
+        if (message.body === WARM_SIGNAL) await tradeContainer(env).warm();
+        else await analyze(message.body, env);
       } catch (error) {
         console.error("Message was not handled", withoutIds(String(error)));
       }
@@ -111,10 +119,14 @@ export default {
   },
 
   async scheduled(_controller, env): Promise<void> {
-    const container = env.ANALYSIS_CONTAINER.getByName("trade-analysis");
     await takeDailySave(
       new D1SaveStore(env.sleeper_manager_state),
-      () => container.run("save", ""),
+      () => tradeContainer(env).run("save", ""),
+      new Date(),
+    );
+    await priceDaily(
+      new D1PricingStore(env.sleeper_manager_state),
+      (id) => analyze(id, env),
       new Date(),
     );
   },

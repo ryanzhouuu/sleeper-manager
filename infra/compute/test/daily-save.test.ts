@@ -3,7 +3,9 @@ import {
   easternDate,
   jobInput,
   MAX_SAVE_BYTES,
+  priceDaily,
   takeDailySave,
+  type PricingStore,
   type SaveStore,
 } from "../src/daily-save";
 
@@ -88,5 +90,22 @@ test.each([null, "{broken"])(
   "a request without a usable save is unchanged (%s)",
   (saved) => {
     expect(jobInput('{"schema": 1}', saved)).toBe('{"schema": 1}');
+  },
+);
+
+test.each([true, false])(
+  "pricing runs only what it queued (%s)",
+  async (queued) => {
+    const queueUnlessPriced = vi
+      .fn<PricingStore["queueUnlessPriced"]>()
+      .mockResolvedValue(queued);
+    const analyze = vi.fn<(id: string) => Promise<void>>();
+
+    await priceDaily({ queueUnlessPriced }, analyze, NOW);
+
+    const [id, at] = queueUnlessPriced.mock.calls[0];
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
+    expect(at).toBe(NOW.toISOString());
+    expect(analyze.mock.calls).toEqual(queued ? [[id]] : []);
   },
 );

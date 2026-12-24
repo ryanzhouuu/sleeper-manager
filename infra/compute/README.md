@@ -6,8 +6,9 @@ Worker has. It has no public route. The Python Worker saves a request in the
 the row, runs `python -m sleeper_manager.trades.job` in a container with the request on
 standard input, and saves the JSON it prints.
 
-A request with `mode: "league_values"` prices every rostered player, and all players in
-this season’s completed league trades, in one job. It uses the same player projections as the offer builder
+A request with `mode: "league_values"` prices every NBA player with a projection in one
+job. Rostered players and those in this season’s completed league trades are listed even
+without one. It uses the same player projections as the offer builder
 and skips the roster simulations. Deploy the updated image before the dashboard Worker.
 
 The container has outbound internet for Sleeper and ESPN, and no database access or
@@ -18,7 +19,9 @@ Once a day (10:00 UTC, with a second try at 11:00) the same container runs
 `python -m sleeper_manager.trades.snapshot` and the Worker keeps its output in
 `trade_snapshots`: game stats, forecasts, schedules, and ESPN's player list. Analyses use
 that save when it is from today or yesterday (Eastern) and read rosters, injuries, and player
-statuses live; otherwise they fetch everything. Opening the trade page sends `warm` on the
+statuses live; otherwise they fetch everything. Once that day's save exists, the same run
+repeats the newest `league_values` request, so every player is priced from the finished
+night's games. The second try prices only if the first did not succeed. Opening the trade page sends `warm` on the
 queue, which only starts the container.
 
 ## Checks

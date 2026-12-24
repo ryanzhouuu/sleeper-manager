@@ -1,5 +1,5 @@
 /** Analyses that the Python Worker creates and reads, and the daily save, in the state database. */
-import type { SaveStore } from "./daily-save";
+import type { PricingStore, SaveStore } from "./daily-save";
 import type { AnalysisStore, FailureReason } from "./run-analysis";
 
 export class D1AnalysisStore implements AnalysisStore {
@@ -34,6 +34,36 @@ export class D1AnalysisStore implements AnalysisStore {
       )
       .bind(error, now, id)
       .run();
+  }
+}
+
+/** Repeats the newest pricing request, so this Worker needs no league settings of its own. */
+export class D1PricingStore implements PricingStore {
+  constructor(private readonly database: D1Database) {}
+
+  async queueUnlessPriced(id: string, now: string): Promise<boolean> {
+    const row = await this.database
+      .prepare(
+        `INSERT INTO trade_analyses
+           (analysis_id, league_id, request_hash, request_json, status, created_at)
+         SELECT ?, last.league_id, last.request_hash, last.request_json, 'queued', ?
+         FROM trade_analyses AS last
+         WHERE json_extract(last.request_json, '$.mode') = 'league_values'
+           AND NOT EXISTS (
+             SELECT 1 FROM trade_analyses AS priced
+             WHERE priced.league_id = last.league_id
+               AND priced.request_hash = last.request_hash
+               AND priced.status = 'done'
+               AND json_type(priced.result_json, '$.error') IS NULL
+               AND priced.created_at >
+                 (SELECT saved_at FROM trade_snapshots WHERE singleton_id = 1)
+           )
+         ORDER BY last.created_at DESC LIMIT 1
+         RETURNING analysis_id`,
+      )
+      .bind(id, now)
+      .first<{ analysis_id: string }>();
+    return row !== null;
   }
 }
 
