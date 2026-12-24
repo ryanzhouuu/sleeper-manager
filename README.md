@@ -219,6 +219,39 @@ Run one analysis locally with a JSON request on standard input:
 uv run python -m sleeper_manager.trades.job < request.json
 ```
 
+### Backtest trade projections
+
+Compare the current estimate, a recent-minutes adjustment and the full teammate model
+offline. Use only completed weeks. The input folder defaults to the saved
+`backtesting.trade_weeks` payloads under `.local/trades/calibration`. Each optional
+`forecast-N.json` contains `persisted_at` and `players` keyed by Sleeper ID with per-game
+stat lines. Forecasts must predate Monday in US Eastern time.
+
+```bash
+uv run python -m sleeper_manager.backtesting.trade_roles --weeks 9
+uv run --extra historical python -m sleeper_manager.backtesting.trade_roles --weeks 9 --raw .local/model-validation/raw
+```
+
+The second command also rescores the local regular-season NBA archives for season
+end years 2023–2026. These lack archived league rosters and forecasts. Both commands
+print JSON with paired mean absolute error, signed bias (estimate minus result) and
+percentage error reduction. The models share the existing trade calibration constants.
+The replay infers a two-week absence after three consecutive recorded misses because
+historical return estimates are unavailable.
+
+- `game` scores games played when the player was projected available.
+- `lock` compares weekly projections with scores from a common policy that locks when
+  a game meets the baseline's expected value of waiting. Four-week results average
+  weekly scores with projections frozen at the first Monday. Windows overlap.
+- `actual_starters` uses the recorded Sleeper starter scores, joined after prediction.
+- `free_agent_pool` and `top_free_agent` approximate availability from the previous
+  week's roster lists. A missing result for the top choice excludes that comparison.
+
+Players must have prior game records, at least 10 projected points per appearance,
+and a complete set of results on their previous NBA team's realized schedule for the
+evaluated window. A recorded missed game contributes zero. Missing records and
+schedule changes can affect coverage. The replay does not estimate trade verdict accuracy.
+
 ## Forecast archive
 
 `run-scheduled` writes forecast evidence to `forecasts.db` beside `SQLITE_PATH`
