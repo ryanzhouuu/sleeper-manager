@@ -2,7 +2,6 @@
 
 import asyncio
 import sys
-from collections import defaultdict
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -26,17 +25,15 @@ from sleeper_manager.integrations.nba.identity import (
     SleeperPlayerIdentity,
 )
 from sleeper_manager.integrations.nba.mapping import normalize_team
-from sleeper_manager.trades.history import transactions
+from sleeper_manager.trades.history import Transaction, transactions
 from sleeper_manager.trades.league import owned_roster_id, pickup_order, player_name, team_rosters
 from sleeper_manager.trades.models import (
-    GameRow,
     LeagueValues,
     Offer,
     PlayerOutlook,
     TeamRoster,
     TradeRefusal,
     TradeSide,
-    game_row,
     offer_sides,
 )
 from sleeper_manager.trades.outlook import (
@@ -44,10 +41,12 @@ from sleeper_manager.trades.outlook import (
     LevelSource,
     PlayerHistory,
     forecast_level,
-    observed_extras,
-    player_level,
+    free_agent_pool,
+    nba_players,
+    player_histories,
     player_outlook,
 )
+from sleeper_manager.trades.pricing import Market, displayed
 from sleeper_manager.trades.roles import adjust_role
 from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable, with_roles
 from sleeper_manager.trades.team_totals import TradeInputs, roster_players
@@ -56,7 +55,6 @@ from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week, player_wee
 FREE_AGENT_COUNT = 60
 ASSUMED_ABSENCE = timedelta(days=14)
 PLAYOFF_WEEKS = 3
-_DAY_TO_DAY = frozenset({"DTD", "GTD"})
 _BENCH_SLOTS = frozenset({"BN", "IR"})
 _RESERVE_SETTINGS = {
     "Out": "reserve_allow_out",
@@ -77,10 +75,12 @@ class _Sources:
     week: int
     league: Mapping[str, Any]
     rosters: Sequence[Mapping[str, Any]]
-    users: Sequence[Mapping[str, Any]]
+    teams: Mapping[int, TeamRoster]
     catalog: Mapping[str, Mapping[str, Any]]
     injuries: Sequence[PlayerAvailability]
     slow: SlowSources
+    deals: Sequence[Transaction]
+    blocked: frozenset[str]
 
 
 async def league_values(
@@ -91,13 +91,13 @@ async def league_values(
         sources = await _fetch_sources(request, fetch, now, saved)
         if owned_roster_id(sources.rosters, request.user_id) is None:
             raise TradeRefusal("invalid_request", "The configured owner has no roster.")
-        deals = await transactions(
-            CloudflareSleeperClient(fetch), request.league_id, first=0, last=sources.week
-        )
-        rostered = {p for roster in sources.rosters for p in roster["players"] or ()}
+        deals = sources.deals
+        rostered = {p for team in sources.teams.values() for p in roster_players(team)}
         listed = rostered.union(*(deal.adds for deal in deals))
-        players = sorted(listed.union(_nba_players(sources.catalog)))
-        free_agents, projections = _projections(sources, now, players, {}, (LevelSource.BLEND,))
+        players = sorted(listed.union(nba_players(sources.catalog)))
+        free_agents, projections, market = _projections(
+            sources, now, players, {}, (LevelSource.BLEND,)
+        )
         playoff = int(sources.league["settings"]["playoff_week_start"])
         weeks = tuple(range(sources.week + 1, playoff + PLAYOFF_WEEKS))
         if not weeks:
@@ -105,22 +105,23 @@ async def league_values(
         games = games_by_week(
             sources.slow.schedules, weeks=weeks, current_week=sources.week, now=now
         )
-        scores = {
-            p: fmean(player_week(outlook, games.get((outlook.team, w), ())).mean for w in weeks)
-            for p, outlook in projections[LevelSource.BLEND].items()
-            if outlook.team
+        outlooks = projections[LevelSource.BLEND]
+        weekly = {
+            p: tuple(player_week(o, games.get((o.team or "", w), ())) for w in weeks)
+            for p, o in outlooks.items()
         }
-        best = max((p for p in free_agents if p in scores), key=scores.__getitem__, default=None)
+        scores = {p: fmean(w.mean for w in rows) for p, rows in weekly.items() if outlooks[p].team}
+        best, prices = market.prices(
+            outlooks, weekly, games, weeks, playoff, _slots(sources), free_agents
+        )
+        included = [p for p in players if p in scores or p in listed]
         return {
             "schema": 1,
             "data_from": sources.slow.taken_on.isoformat(),
             "start_week": weeks[0],
             "trades": [deal.summary(sources.catalog) for deal in deals],
-            "weekly_points": {
-                p: round(scores[p], 1) if p in scores else None
-                for p in players
-                if p in scores or p in listed
-            },
+            "weekly_points": {p: round(scores[p], 1) if p in scores else None for p in included},
+            "trade_values": displayed(prices, included),
             "replacement": {
                 "name": player_name(best, sources.catalog),
                 "weekly_points": round(scores[best], 1),
@@ -184,7 +185,30 @@ async def _fetch_sources(
         slow = await fetch_slow_sources(fetch, season=season, week=week, now=now)
     else:
         slow = await with_roles(slow, sleeper)
-    return _Sources(week, league, rosters, users, catalog, injuries.records, slow)
+    days = league["settings"].get("waiver_clear_days", 0)
+    deals, blocked = await transactions(
+        sleeper,
+        request.league_id,
+        first=0 if isinstance(request, LeagueValues) else max(0, week - 1),
+        last=week,
+        now=now,
+        days=days,
+    )
+    return _Sources(
+        week,
+        league,
+        rosters,
+        team_rosters(rosters, users),
+        catalog,
+        injuries.records,
+        slow,
+        deals,
+        blocked,
+    )
+
+
+def _slots(sources: _Sources) -> tuple[str, ...]:
+    return tuple(slot for slot in sources.league["roster_positions"] if slot not in _BENCH_SLOTS)
 
 
 def _normalize(request: Offer, sources: _Sources, now: datetime) -> TradeInputs:
@@ -195,7 +219,7 @@ def _normalize(request: Offer, sources: _Sources, now: datetime) -> TradeInputs:
             "invalid_request",
             f"The trade must start between week {sources.week + 1} and week {playoff_start - 1}.",
         )
-    teams = team_rosters(sources.rosters, sources.users)
+    teams = sources.teams
     sides = offer_sides(request, owned_roster_id(sources.rosters, request.user_id))
     if any(side.roster_id not in teams for side in sides):
         raise TradeRefusal("invalid_request", "Pick teams in this league.")
@@ -208,8 +232,12 @@ def _normalize(request: Offer, sources: _Sources, now: datetime) -> TradeInputs:
     }
     _check_rosters(sides, teams, names)
     priority, priority_note = pickup_order(sources.rosters, sides)
-    free_agents, outlooks = _projections(
-        sources, now, rostered, request.returns, tuple(LevelSource)
+    free_agents, outlooks, market = _projections(
+        sources,
+        now,
+        rostered,
+        request.returns,
+        tuple(LevelSource),
     )
     unknown = [player for player in rostered if player not in outlooks[LevelSource.BLEND]]
     traded = [names[player] for player in unknown if player in sent]
@@ -232,7 +260,8 @@ def _normalize(request: Offer, sources: _Sources, now: datetime) -> TradeInputs:
         games=games_by_week(
             sources.slow.schedules, weeks=weeks, current_week=sources.week, now=now
         ),
-        slots=tuple(slot for slot in league["roster_positions"] if slot not in _BENCH_SLOTS),
+        slots=_slots(sources),
+        market=market,
         active_limit=sum(slot != "IR" for slot in league["roster_positions"]),
         reserve_limit=int(league["settings"].get("reserve_slots") or 0),
         weeks=weeks,
@@ -249,22 +278,25 @@ def _projections(
     rostered: Sequence[str],
     overrides: Mapping[str, date],
     levels: Sequence[LevelSource],
-) -> tuple[tuple[str, ...], dict[LevelSource, dict[str, PlayerOutlook]]]:
+) -> tuple[tuple[str, ...], dict[LevelSource, dict[str, PlayerOutlook]], Market]:
     """Share the same projected free-agent pool and injury assumptions across both views."""
     league, catalog = sources.league, sources.catalog
     policy = ScoringPolicy.from_sleeper(league["scoring_settings"])
     today = now.astimezone(FANTASY_ZONE).date()
-    histories = _histories(sources.slow.stats, policy, sources.slow.taken_on)
+    histories = player_histories(sources.slow.stats, policy, sources.slow.taken_on)
     forecasts = {
         row["player_id"]: forecast_level(row["stats"], policy)
         for row in sources.slow.forecast
         if "pts" in (row.get("stats") or {})
     }
-    free_agents = _free_agents(sources, histories, forecasts)
+    rosters = [roster_players(t) for t in sources.teams.values()]
+    taken = {p for team in rosters for p in team}
+    free_agents = free_agent_pool(catalog, taken, histories, forecasts, FREE_AGENT_COUNT)
     players = tuple(dict.fromkeys((*rostered, *free_agents)))
     profiles = sources.slow.profiles or {}
-    needed = dict.fromkeys(players)
-    for player in players:
+    universe = sorted(taken.union(players, nba_players(catalog)))
+    needed = dict.fromkeys(universe)
+    for player in universe:
         if player in profiles:
             needed.update(dict.fromkeys(link.player for link in profiles[player].links))
     teams = {p: normalize_team(catalog.get(p, {}).get("team")) for p in needed}
@@ -272,6 +304,7 @@ def _projections(
     dates = {p: day for p, (day, _) in returns.items()}
 
     outlooks: dict[LevelSource, dict[str, PlayerOutlook]] = {}
+    base = {}
     for source in levels:
         found = {
             player: player_outlook(
@@ -286,8 +319,10 @@ def _projections(
                 returns_on=returns.get(player, (None, None))[0],
                 return_source=returns.get(player, (None, None))[1],
             )
-            for player in players
+            for player in (universe if source == LevelSource.BLEND else players)
         }
+        if source == LevelSource.BLEND:
+            base = {p: o.level for p, o in found.items() if o is not None}
         outlooks[source] = {
             player: adjust_role(outlook, histories[player], profiles[player], teams, dates, source)
             if player in profiles and player in histories
@@ -295,7 +330,7 @@ def _projections(
             for player, outlook in found.items()
             if outlook is not None
         }
-    return free_agents, outlooks
+    return free_agents, outlooks, Market(rosters, histories, base, sources.blocked)
 
 
 def _check_rosters(
@@ -314,58 +349,6 @@ def _check_rosters(
             f"Rosters changed: {', '.join(listed)} moved. Reload the rosters and try again.",
             listed,
         )
-
-
-def _histories(
-    rows: Sequence[Mapping[str, Any]], policy: ScoringPolicy, taken_on: date
-) -> dict[str, PlayerHistory]:
-    """Skip rows from ``taken_on``: an unfinished game looks the same as a missed one."""
-    games: dict[str, list[GameRow]] = defaultdict(list)
-    lines: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
-    for raw in rows:
-        row = game_row(raw, policy)
-        if row.played_on >= taken_on:
-            continue
-        games[row.player_id].append(row)
-        if row.points is not None:
-            lines[row.player_id].append(raw["stats"])
-    return {
-        player: PlayerHistory(tuple(found), observed_extras(lines[player], policy))
-        for player, found in games.items()
-    }
-
-
-def _nba_players(catalog: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
-    return tuple(
-        player
-        for player, record in catalog.items()
-        if record.get("team") and record.get("fantasy_positions")
-    )
-
-
-def _free_agents(
-    sources: _Sources, histories: Mapping[str, PlayerHistory], forecasts: Mapping[str, float]
-) -> tuple[str, ...]:
-    """The best unrostered players, without those ruled out since before the season.
-
-    ESPN lists a return date even for a player who has stepped away from basketball.
-    """
-    taken = {player for roster in sources.rosters for player in roster["players"] or ()}
-    levels = {}
-    for player in _nba_players(sources.catalog):
-        if player in taken:
-            continue
-        history = histories.get(player, PlayerHistory((), 0.0))
-        scores = [row.points for row in history.rows if row.points is not None]
-        injury = sources.catalog[player].get("injury_status")
-        if not scores and injury and injury not in _DAY_TO_DAY:
-            continue
-        level = player_level(
-            forecasts.get(player), scores, history.extras, LevelSource.BLEND, DEFAULT_SETTINGS
-        )
-        if level is not None:
-            levels[player] = level
-    return tuple(sorted(levels, key=lambda player: -levels[player])[:FREE_AGENT_COUNT])
 
 
 def _return_dates(

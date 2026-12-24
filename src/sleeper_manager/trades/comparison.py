@@ -9,10 +9,12 @@ from enum import StrEnum
 from statistics import fmean, quantiles
 from typing import Any
 
+from sleeper_manager.decisions.win_probability import Finish
 from sleeper_manager.trades.flips import nearest_flips
 from sleeper_manager.trades.futures import draw_futures
 from sleeper_manager.trades.models import MultiTradeRequest, Offer, offer_sides
 from sleeper_manager.trades.outlook import LevelSource, OutlookSettings
+from sleeper_manager.trades.pricing import displayed
 from sleeper_manager.trades.rosters import RosterChange, apply_exchange
 from sleeper_manager.trades.team_totals import (
     Totals,
@@ -105,7 +107,7 @@ def compare(
         "computed_at": computed_at.isoformat(),
         "data_from": inputs.data_from.isoformat(),
         "start_week": request.start_week,
-        "player_values": _player_values(traded, inputs, scores),
+        "player_values": _player_values(traded, inputs, scores, blend),
         "assumptions": _assumptions((*traded, *involved), inputs),
         "warnings": list(inputs.warnings),
     }
@@ -208,12 +210,23 @@ def _grade(ranges: Mapping[LevelSource, Mapping[str, _Range]], team: str) -> dic
 
 
 def _player_values(
-    players: Sequence[str], inputs: TradeInputs, scores: Mapping[str, float]
+    players: Sequence[str],
+    inputs: TradeInputs,
+    scores: Mapping[str, float],
+    weekly: Mapping[str, Sequence[Finish]],
 ) -> dict[str, object]:
     """Freeze the benchmark before either roster claims a free agent."""
-    pool = (player for player in inputs.free_agents if player in scores)
-    best = max(pool, key=scores.__getitem__, default=None)
+    best, prices = inputs.market.prices(
+        inputs.outlooks[LevelSource.BLEND],
+        weekly,
+        inputs.games,
+        inputs.weeks,
+        inputs.playoff_start,
+        inputs.slots,
+        inputs.free_agents,
+    )
     return {
+        "trade_values": displayed(prices, players),
         "replacement": (
             {"id": best, "name": inputs.names[best], "weekly_points": round(scores[best], 1)}
             if best is not None

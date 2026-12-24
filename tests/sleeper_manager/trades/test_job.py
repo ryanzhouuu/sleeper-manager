@@ -233,6 +233,10 @@ def test_history_matches_current_offer_prices_and_marks_unavailable_players() ->
         == offer["player_values"]["replacement"]["weekly_points"]
     )
     assert prices["start_week"] == 11
+    assert prices["trade_values"]["y"] is None
+    for player, value in offer["player_values"]["trade_values"].items():
+        assert prices["trade_values"][player] == value
+        assert value is not None
     assert prices["data_from"] == "2026-12-22"
 
 
@@ -251,3 +255,28 @@ def test_prices_cover_every_nba_player_without_any_trades() -> None:
         prices["weekly_points"][player] for player in others
     }
     assert prices["weekly_points"]["a"] > prices["replacement"]["weekly_points"]
+
+
+def test_prices_use_other_rosters_and_skip_unavailable_replacements() -> None:
+    """A player held only on reserve or just dropped cannot set the baseline."""
+    sources = FakeSources()
+    sources.league["settings"]["waiver_clear_days"] = 1
+    sources.rosters.append({"roster_id": 7, "players": [], "reserve": ["f1"]})
+    _, league = _run(sources, LEAGUE)
+    assert league["replacement"]["name"] == "Other Free Agent"
+    assert league["trade_values"]["f1"] is not None
+    sources.transactions[9] = [
+        {
+            "status": "complete",
+            "type": "waiver",
+            "status_updated": int(NOW.timestamp() * 1000) - 86_399_999,
+            "drops": {"f2": 7},
+        }
+    ]
+    assert _run(sources, LEAGUE)[1]["replacement"] is None
+    assert _run(sources, REQUEST)[1]["player_values"]["replacement"] is None
+    sources.transactions[9][0]["status_updated"] -= 1
+    _, offer = _run(sources, {**REQUEST, "returns": {}})
+    assert offer["player_values"]["replacement"]["id"] == "f2"
+    for player, value in offer["player_values"]["trade_values"].items():
+        assert value == league["trade_values"][player]

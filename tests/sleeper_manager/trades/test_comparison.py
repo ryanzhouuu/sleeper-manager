@@ -221,6 +221,7 @@ def test_values_share_the_pickup_pool_before_an_uneven_trade() -> None:
     assert result["player_values"] == {
         "replacement": {"id": "f", "name": "Player f", "weekly_points": 20.0},
         "weekly_points": {"a": 30.0, "b": 15.0, "x": 42.0},
+        "trade_values": {"a": 0.0, "b": 0.0, "x": 40.0},
     }
     assert _period(result, "all")["change"] == 12.0
 
@@ -231,4 +232,14 @@ def test_no_replacement_still_reports_weekly_scores_including_missed_weeks() -> 
     assert result["player_values"] == {
         "replacement": None,
         "weekly_points": {"a": 30.0, "x": 9.0},
+        "trade_values": {"a": None, "x": None},
     }
+
+
+def test_scaled_values_weight_playoff_opportunities_and_include_outside_teams() -> None:
+    """Only the playoff weeks let x beat the starter on either other team."""
+    league = inputs({"a": 30.0, "x": 50.0, "f": 20.0, "z": 40.0}, returns={"x": PLAYOFFS_BEGIN})
+    market = replace(league.market, teams=(("a",), ("x",), ("z",)))
+    result = _compare(replace(league, free_agents=("f",), market=market))
+    expected = (20 + 10) / 2 * 3.3 / 14.3 * 100 / 30
+    assert result["player_values"]["trade_values"]["x"] == round(expected, 1)

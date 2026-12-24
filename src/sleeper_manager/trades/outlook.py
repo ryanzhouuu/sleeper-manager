@@ -1,5 +1,6 @@
 """Estimate what a player scores per game and how often he plays."""
 
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -9,7 +10,7 @@ from typing import Any
 
 from sleeper_manager.domain.scoring import ScoringPolicy, calculate_score_breakdown
 from sleeper_manager.integrations.sleeper.game_stats import box_score_line
-from sleeper_manager.trades.models import GameRow, PlayerOutlook
+from sleeper_manager.trades.models import GameRow, PlayerOutlook, game_row
 
 _BONUS_FIELDS = frozenset(
     {"tf", "ff", "bonus_pt_40p", "bonus_pt_50p", "bonus_ast_15p", "bonus_reb_20p"}
@@ -179,3 +180,59 @@ __all__ = (
     "player_outlook",
     "without_absences",
 )
+
+
+def player_histories(
+    rows: Sequence[Mapping[str, Any]], policy: ScoringPolicy, taken_on: date
+) -> dict[str, PlayerHistory]:
+    """Skip rows from ``taken_on``: an unfinished game looks the same as a missed one."""
+    games: dict[str, list[GameRow]] = defaultdict(list)
+    lines: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for raw in rows:
+        row = game_row(raw, policy)
+        if row.played_on >= taken_on:
+            continue
+        games[row.player_id].append(row)
+        if row.points is not None:
+            lines[row.player_id].append(raw["stats"])
+    return {
+        player: PlayerHistory(tuple(found), observed_extras(lines[player], policy))
+        for player, found in games.items()
+    }
+
+
+def nba_players(catalog: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
+    """Keep players with an NBA team and fantasy positions."""
+    return tuple(
+        player
+        for player, record in catalog.items()
+        if record.get("team") and record.get("fantasy_positions")
+    )
+
+
+def free_agent_pool(
+    catalog: Mapping[str, Mapping[str, Any]],
+    taken: set[str],
+    histories: Mapping[str, PlayerHistory],
+    forecasts: Mapping[str, float],
+    limit: int,
+) -> tuple[str, ...]:
+    """The best unrostered players, without those ruled out since before the season.
+
+    ESPN lists a return date even for a player who has stepped away from basketball.
+    """
+    levels = {}
+    for player in nba_players(catalog):
+        if player in taken:
+            continue
+        history = histories.get(player, PlayerHistory((), 0.0))
+        scores = [row.points for row in history.rows if row.points is not None]
+        injury = catalog[player].get("injury_status")
+        if not scores and injury and injury not in {"DTD", "GTD"}:
+            continue
+        level = player_level(
+            forecasts.get(player), scores, history.extras, LevelSource.BLEND, DEFAULT_SETTINGS
+        )
+        if level is not None:
+            levels[player] = level
+    return tuple(sorted(levels, key=lambda player: -levels[player])[:limit])

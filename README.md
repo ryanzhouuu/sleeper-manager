@@ -200,15 +200,21 @@ performance and absence draws before and after the offer. These are scoring
 changes, not matchup or title odds. A `close` verdict means the middle 90% of
 changes includes zero. The projected change still gives its direction.
 
-For trade value, `player_values` supplies each traded player's average weekly
-Lock-In projection and the best projected free agent before either team makes
-pickups. The pool considers up to 60 unrostered players by blended per-game
-score, then ranks them by remaining weekly projections including the schedule
-and expected return dates. Free agents who are ruled out and haven't played this season
-are excluded, since a listed return date doesn't mean they are coming back. Subtract the same free agent's score from each
-player's score and sum each side. Without a projected free agent the benchmark
-is null. These standalone values exclude lineup constraints, automatic moves
-and the adjustments used in the team simulation.
+The league report and offer `player_values` include projected Lock-In scores
+(`weekly_points`) and standalone scaled prices (`trade_values`). For each remaining
+week the model compares adding a player versus the best available free agent to
+every other team's legal starting lineup. It includes reserves, accounts for the
+number of games and return dates, and weights playoff weeks 10% more. An average
+gain of 30 weekly lineup points is worth 100, with no cap. The internal price also
+retains raw lineup gain and the composite rating. Package totals sum displayed
+tenths. Offer grades still use the participating teams’ simulated weekly points.
+
+The benchmark comes from up to 60 unrostered players by blended per-game score,
+ranked by remaining average weekly projections. Players ruled out without a game
+this season and players still on post-drop waivers are excluded from consideration.
+The saved league clearance period applies to completed drops, except free agents
+held for less than 24 hours. With no eligible benchmark only the projected scores
+are available. Missing player prices are null.
 
 Both trade tabs adjust for player roles by default, using the same initial 60-player pool.
 The blended and season estimates use recent playing time and up to three current

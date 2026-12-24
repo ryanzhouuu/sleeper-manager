@@ -144,7 +144,7 @@ def test_saved_roles_use_live_return_dates_beyond_the_rosters_and_pool(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sources = FakeSources()
-    sources.rosters.append({"roster_id": 7, "players": ["f2"]})
+    sources.catalog["f2"]["fantasy_positions"] = []
     sources.stats = {9: []}
     for day in range(12, 23):
         when = f"2026-12-{day}"

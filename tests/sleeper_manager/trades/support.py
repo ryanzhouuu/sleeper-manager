@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from sleeper_manager.trades.comparison import TradeInputs
 from sleeper_manager.trades.models import PlayerOutlook, TeamRoster, TradeRequest
 from sleeper_manager.trades.outlook import LevelSource, OutlookSettings
+from sleeper_manager.trades.pricing import Market
 
 WEEKS = tuple(range(11, 25))
 WEEK_11 = date(2026, 12, 28)
@@ -75,6 +76,7 @@ def inputs(
         mine=TeamRoster(6, "Mine", mine, ()),
         theirs=TeamRoster(3, "Theirs", theirs, ()),
         free_agents=(),
+        market=Market((mine, theirs), {}, levels, frozenset()),
         outlooks={
             LevelSource.BLEND: outlooks(levels),
             LevelSource.FORECAST: outlooks(levels),

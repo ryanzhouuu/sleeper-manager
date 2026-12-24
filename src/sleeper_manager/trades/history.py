@@ -3,10 +3,12 @@
 import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.trades.league import player_name
+from sleeper_manager.trades.waivers import Move, held_players
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,8 +88,14 @@ def _transaction(raw: Mapping[str, Any]) -> Transaction:
 
 
 async def transactions(
-    sleeper: CloudflareSleeperClient, league_id: str, *, first: int, last: int
-) -> Sequence[Transaction]:
+    sleeper: CloudflareSleeperClient,
+    league_id: str,
+    *,
+    first: int,
+    last: int,
+    now: datetime,
+    days: int,
+) -> tuple[Sequence[Transaction], frozenset[str]]:
     """Fetch each week once. Refuse conflicting copies of the same trade."""
     if not 0 <= first <= last <= 52:
         raise ValueError("Invalid season weeks")
@@ -99,11 +107,24 @@ async def transactions(
 
     weeks = await asyncio.gather(*(read(w) for w in range(first, last + 1)))
     found: dict[str, Transaction] = {}
+    moves = []
     for rows in weeks:
         for row in rows:
-            if row["status"] != "complete" or row["type"] != "trade":
+            if row["status"] != "complete":
+                continue
+            moves.append(
+                Move(
+                    _integer(row["status_updated"], minimum=1),
+                    row["type"],
+                    _moves(row.get("adds")),
+                    _moves(row.get("drops")),
+                )
+            )
+            if row["type"] != "trade":
                 continue
             item = _transaction(row)
             if found.setdefault(item.id, item) != item:
                 raise ValueError("Conflicting transaction history")
-    return sorted(found.values(), key=lambda item: (item.completed, item.id), reverse=True)
+    deals = sorted(found.values(), key=lambda item: (item.completed, item.id), reverse=True)
+    moves.sort(key=lambda m: m.timestamp)
+    return deals, held_players(moves, int(now.timestamp() * 1000), days)
