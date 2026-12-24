@@ -1,7 +1,6 @@
 /** Keep return dates and drop overrides attached to the offer that produced the result. */
-import { PlayerValues, TradeSummary } from "./trade-summary";
 import type { FormEvent } from "react";
-import { signed } from "@/lib/trade-draft";
+import { firstTeam } from "@/lib/trade-draft";
 import type {
   EstimateKey,
   NamedPlayer,
@@ -10,7 +9,11 @@ import type {
   TradeDraft,
   TradePlayer,
   TradeResult,
+  TradeSetup,
 } from "@/lib/trade";
+import { Delta } from "./delta";
+import { did, resultSides, type Sides } from "./sides";
+import { OfferValues, TradeSummary } from "./trade-summary";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
   next_two: "next 2 weeks",
@@ -44,97 +47,49 @@ function names(players: NamedPlayer[]): string {
 export function ResultBlock({
   result,
   request,
-  mine,
-  theirs,
+  setup,
   submitting,
   onAnalyze,
 }: {
   result: TradeResult;
   request: TradeDraft;
-  mine: TradePlayer[];
-  theirs: TradePlayer[];
+  setup: TradeSetup;
   submitting: boolean;
   onAnalyze: (draft: TradeDraft) => void;
 }) {
-  const decided =
-    result.verdict.code === "helps" || result.verdict.code === "hurts";
-  const { mine: myMoves, theirs: theirMoves } = result.changes;
+  const sides = resultSides(result, setup.me);
+  const { mine, theirs } = result.changes;
   const moves = [
-    ["you drop", myMoves.dropped],
-    ["you add", myMoves.added],
-    ["they drop", theirMoves.dropped],
-    ["they add", theirMoves.added],
+    [did(sides.first, "drop"), mine.dropped],
+    [did(sides.first, "add"), mine.added],
+    [did(sides.second, "drop"), theirs.dropped],
+    [did(sides.second, "add"), theirs.added],
   ] as const;
+  const roster = (id: number) =>
+    setup.teams.find((team) => team.roster_id === id)?.players ?? [];
   return (
     <>
-      <TradeSummary result={result} />
-      <PlayerValues result={result} />
-      <PeriodTable result={result} />
-      <p className="plan-detail">
-        Ranges show the middle 90% of simulated changes in weekly points. A
-        range crossing zero means you could gain or lose points. We assume no
-        other roster moves. Changes are calculated before rounding.
-      </p>
-      <dl className="facts">
-        <dt>How player projections affect your weekly change</dt>
-        {result.estimates.map(({ key, change }) => (
-          <dd key={key} className="estimate-line">
-            <span>{ESTIMATE_LABELS[key]}</span>
-            <span>{signed(change)} pts</span>
-          </dd>
-        ))}
-        <dd>
-          The combined estimate gives this season’s scores more weight as games
-          are played.
-        </dd>
-        {decided ? (
-          <>
-            <dt>What could reverse the projected change?</dt>
-            <dd>
-              {result.flips.map(({ text }) => text).join("; ") ||
-                "No single change we tested reversed it."}
-            </dd>
-          </>
-        ) : null}
-        {moves.some(([, players]) => players.length > 0) ? (
-          <>
-            <dt>Assumed roster moves</dt>
-            {moves.map(([label, players]) =>
-              players.length > 0 ? (
-                <dd key={label}>{`${label}: ${names(players)}`}</dd>
-              ) : null,
-            )}
-          </>
-        ) : null}
-        {result.assumptions.length > 0 ? (
-          <>
-            <dt>Expected return dates</dt>
-            {result.assumptions.map((player) => (
-              <dd key={player.id}>
-                {player.name} {shortDate(player.returns_on)} (
-                {SOURCE_LABELS[player.source]})
-              </dd>
-            ))}
-          </>
-        ) : null}
-      </dl>
+      <TradeSummary result={result} sides={sides} />
+      {moves.map(([label, players]) =>
+        players.length > 0 ? (
+          <p key={label}>{`${label}: ${names(players)}`}</p>
+        ) : null,
+      )}
+      <Periods result={result} />
+      <OfferValues result={result} sides={sides} />
       {result.warnings.map((warning) => (
-        <p className="plan-detail" key={warning}>
+        <p className="pick-detail" key={warning}>
           {warning}
         </p>
       ))}
-      {result.data_from && (
-        <p className="plan-detail">
-          game data as of {shortDate(result.data_from)}. Rosters and injuries
-          were read at analysis time.
-        </p>
-      )}
+      <Assumptions result={result} />
       <AssumptionsForm
         key={result.computed_at}
         result={result}
         request={request}
-        mine={mine}
-        theirs={theirs}
+        sides={sides}
+        mine={roster(firstTeam(request, setup))}
+        theirs={roster(request.their_roster_id)}
         submitting={submitting}
         onAnalyze={onAnalyze}
       />
@@ -142,18 +97,14 @@ export function ResultBlock({
   );
 }
 
-function PeriodTable({ result }: { result: TradeResult }) {
+function Periods({ result }: { result: TradeResult }) {
   return (
     <table className="periods">
-      <caption>Your projected points per week</caption>
-      <thead>
+      <caption className="label">weekly change by period</caption>
+      <thead className="visually-hidden">
         <tr>
-          <th scope="col">
-            period <span>before → after</span>
-          </th>
-          <th scope="col">
-            change <span>range of change</span>
-          </th>
+          <th scope="col">period, points before and after</th>
+          <th scope="col">change and range</th>
         </tr>
       </thead>
       <tbody>
@@ -161,14 +112,14 @@ function PeriodTable({ result }: { result: TradeResult }) {
           <tr key={period.key}>
             <th scope="row">
               {PERIOD_LABELS[period.key]}
-              <span>
-                {period.now.toFixed(1)} → {period.after.toFixed(1)}
+              <span className="pick-detail">
+                {period.now.toFixed(1)} to {period.after.toFixed(1)}
               </span>
             </th>
-            <td className="period-change">
-              {signed(period.change)}
-              <span>
-                {signed(period.low)} to {signed(period.high)}
+            <td>
+              <Delta value={period.change} />
+              <span className="pick-detail">
+                <Delta value={period.low} /> to <Delta value={period.high} />
               </span>
             </td>
           </tr>
@@ -178,10 +129,68 @@ function PeriodTable({ result }: { result: TradeResult }) {
   );
 }
 
+function Assumptions({ result }: { result: TradeResult }) {
+  const decided =
+    result.verdict.code === "helps" || result.verdict.code === "hurts";
+  const benchmark = result.player_values?.replacement;
+  return (
+    <details className="day">
+      <summary className="label">what this assumes</summary>
+      <dl className="facts">
+        <dt>change by player estimate</dt>
+        {result.estimates.map(({ key, change }) => (
+          <dd key={key} className="estimate-line">
+            <span>{ESTIMATE_LABELS[key]}</span>
+            <Delta value={change} />
+          </dd>
+        ))}
+        {decided ? (
+          <>
+            <dt>what could reverse it</dt>
+            <dd>
+              {result.flips.map(({ text }) => text).join("; ") ||
+                "No single change we tested reversed it."}
+            </dd>
+          </>
+        ) : null}
+        {result.assumptions.length > 0 ? (
+          <>
+            <dt>expected return dates</dt>
+            {result.assumptions.map((player) => (
+              <dd key={player.id}>
+                {player.name} {shortDate(player.returns_on)} (
+                {SOURCE_LABELS[player.source]})
+              </dd>
+            ))}
+          </>
+        ) : null}
+        {benchmark ? (
+          <>
+            <dt>best projected free agent</dt>
+            <dd>
+              {benchmark.name} ({benchmark.weekly_points.toFixed(1)})
+            </dd>
+          </>
+        ) : null}
+        {result.data_from ? (
+          <>
+            <dt>data</dt>
+            <dd>
+              Games through {shortDate(result.data_from)}. Rosters and injuries
+              when analyzed.
+            </dd>
+          </>
+        ) : null}
+      </dl>
+    </details>
+  );
+}
+
 /** Dates and drops the manager can correct; running again keeps the same players. */
 function AssumptionsForm({
   result,
   request,
+  sides,
   mine,
   theirs,
   submitting,
@@ -189,6 +198,7 @@ function AssumptionsForm({
 }: {
   result: TradeResult;
   request: TradeDraft;
+  sides: Sides;
   mine: TradePlayer[];
   theirs: TradePlayer[];
   submitting: boolean;
@@ -204,8 +214,13 @@ function AssumptionsForm({
       .map(({ id, name }) => [id, name]),
   );
   const drops = [
-    ["my_drops", "you drop", result.changes.mine.dropped, mine],
-    ["their_drops", "they drop", result.changes.theirs.dropped, theirs],
+    ["my_drops", did(sides.first, "drop"), result.changes.mine.dropped, mine],
+    [
+      "their_drops",
+      did(sides.second, "drop"),
+      result.changes.theirs.dropped,
+      theirs,
+    ],
   ] as const;
   const traded = new Set([...request.give, ...request.get]);
 
@@ -232,10 +247,8 @@ function AssumptionsForm({
   }
 
   return (
-    <details className="day assumptions-toggle">
-      <summary>
-        <span className="label">edit return dates and drops</span>
-      </summary>
+    <details className="day">
+      <summary className="label">edit return dates and drops</summary>
       <form className="assumptions" onSubmit={submit}>
         {[...players].map(([id, name]) => (
           <label key={id}>

@@ -1,187 +1,50 @@
-/* Stack ranges under each change so the units stay legible on phones. */
-.periods {
-  width: 100%;
-  border-collapse: collapse;
+.trade-page {
+  --gain: #4ade80;
+  --loss: #f87171;
+  max-width: 76rem;
 }
 
-.periods caption {
-  text-align: left;
-  font-weight: 500;
-  padding-bottom: 0.5rem;
-}
-
-.periods :is(th, td) {
-  text-align: left;
-  font-weight: 400;
-  padding: 0.375rem 0;
-}
-
-.periods tr > :last-child {
-  text-align: right;
-}
-
-.periods tbody tr {
-  border-top: 1px solid var(--rule);
-}
-
-.periods thead,
-.periods span {
-  color: var(--accent);
-  font-size: 0.875rem;
-}
-
-.periods span {
-  display: block;
-  font-weight: 400;
-}
-
-.periods .period-change {
-  font-weight: 500;
-}
-
-#analysis {
-  --gain: #74e4af;
-  --loss: #ffa090;
-  overflow-wrap: anywhere;
-  container-type: inline-size;
-}
-
-.trade-impact,
-.simulation-labels,
-.estimate-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 1ch;
-}
-
-.trade-impact > :last-child {
-  text-align: right;
-  max-width: 42%;
-}
-
-.trade-impact h3 {
-  font-size: 0.875rem;
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.impact-score strong {
-  font-size: 2.25rem;
-  font-weight: 500;
-  line-height: 1.2;
-  vertical-align: baseline;
-}
-
-.impact-score[data-direction="1"],
-.simulation-labels span:first-child {
-  color: var(--gain);
-}
-
-.impact-score[data-direction="-1"],
-.simulation-labels span:last-child {
-  color: var(--loss);
-}
-
-.simulation-bar {
-  display: flex;
-  height: 0.5rem;
-  margin: 0.5rem 0 0.25rem;
-  background: var(--accent);
-}
-
-.simulation-bar span:first-child {
-  background: var(--gain);
-}
-
-.simulation-bar span:last-child {
-  background: var(--loss);
-}
-
-.simulation-labels,
-#analysis .plan-detail {
-  font-size: 0.875rem;
-}
-
-.player-values,
-.periods caption,
-#analysis .facts {
-  border-top: 1px solid var(--rule);
-  padding-top: 0.875rem;
-}
-
-.player-values h3 {
-  font-weight: 500;
-  margin-bottom: 0.25rem;
-}
-
-.player-values table {
-  margin: 0.75rem 0;
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.player-values :is(th, td) {
-  text-align: right;
-  font-weight: 400;
-  padding: 0.25rem 0.5rem;
-  white-space: nowrap;
-}
-
-.player-values th:first-child {
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  width: 100%;
-}
-
-.player-values thead th:nth-child(2) {
-  white-space: normal;
-  min-width: 13ch;
-  line-height: 1.25;
-}
-
-.player-values thead {
-  color: var(--accent);
-  font-size: 0.875rem;
-}
-
-.package-total {
+.trade-page :is(button, select, input) {
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
   background: var(--background);
+  border: 1px solid var(--rule);
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  max-width: 100%;
+}
+
+.trade-page button {
+  cursor: pointer;
+}
+
+.trade-page :is(button, select, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trade-heading {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.trade-heading h1 {
+  margin-right: auto;
+}
+
+.trade-heading .nav-link {
+  align-self: center;
+}
+
+.trade-page .text-button {
+  background: none;
+  border: 0;
+  padding: 0;
   color: var(--accent);
-}
-
-.player-values tfoot {
-  border-top: 1px solid var(--rule);
-}
-
-.player-values tfoot :is(th, td) {
-  padding-top: 0.5rem;
-  font-weight: 500;
-}
-
-.estimate-line span:last-child {
-  white-space: nowrap;
-}
-
-@container (width < 20rem) {
-  .trade-impact {
-    flex-wrap: wrap;
-  }
-
-  .simulation-labels {
-    font-size: 0.8125rem;
-    gap: 0.25rem;
-    text-align: center;
-  }
-
-  .trade-impact > :last-child {
-    max-width: none;
-    text-align: left;
-  }
-
-  .player-values :is(th, td) {
-    padding-inline: 0.25rem;
-  }
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 .trade-switch {
@@ -190,107 +53,514 @@
   border-bottom: 1px solid var(--rule);
 }
 
-.trade-switch button,
-.deal-filter input {
-  font: inherit;
-  text-transform: inherit;
-  background: var(--background);
-  color: var(--accent);
+.trade-switch button {
   border: 0;
-  min-height: 2.75rem;
+  color: var(--accent);
 }
 
-.trade-switch button {
-  cursor: pointer;
-}
 .trade-switch button[aria-pressed="true"] {
   color: var(--text);
   background: var(--surface);
   box-shadow: inset 0 -2px var(--accent);
 }
 
-.league-page {
-  max-width: 46rem;
+.trade-columns {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
 }
-.deal-filter,
-.deal-head,
+
+/* Signed numbers: green up, red down, white when the shown tenth is zero. */
+.delta {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.trade-page [data-sign="1"] {
+  color: var(--gain);
+}
+
+.trade-page [data-sign="-1"] {
+  color: var(--loss);
+}
+
+.pick-detail {
+  display: block;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.big-number {
+  font-size: 2.5rem;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+/* Photos are cutouts, so they stand on whatever edge is below them. */
+.headshot {
+  display: block;
+  flex: none;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.face-off {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+.face-off > div,
+.faces {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.face-off > :last-child {
+  justify-content: flex-end;
+}
+
+/* Overlap the empty margins of each cutout, more when a package is crowded. */
+.face-off .headshot,
+.faces .headshot {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: -0.75rem;
+}
+
+.face-off > :last-child .headshot {
+  margin: 0 0 0 -0.75rem;
+}
+
+.two-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.face-off + .two-sides {
+  margin-top: 0.375rem;
+}
+
+.two-sides > :nth-child(even) {
+  text-align: right;
+}
+
+/* Offer builder */
+.team-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.team-choice select {
+  width: 100%;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.picker-players,
+.history {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.trade-page .pick {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.375rem 0.75rem 0 0.375rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.pick > :not(.headshot, .faces) {
+  padding-bottom: 0.375rem;
+}
+
+.trade-page .pick[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, var(--background));
+}
+
+.history .faces {
+  flex: none;
+}
+
+.player-name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.offer-submit {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  background: var(--surface);
+  border-top: 1px solid var(--rule);
+}
+
+.trade-page .analyze {
+  color: var(--background);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 500;
+}
+
+.trade-page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.start-week {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.start-week label {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  padding-top: 0.25rem;
+}
+
+/* Result */
+.simulation-bar {
+  display: flex;
+  height: 0.5rem;
+  margin-bottom: 0.25rem;
+  background: var(--text);
+}
+
+.simulation-bar :first-child {
+  background: var(--gain);
+}
+
+.simulation-bar :last-child {
+  background: var(--loss);
+}
+
+.simulation-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 1ch;
+  font-size: 13px;
+}
+
+.periods {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.periods caption {
+  padding: 0.75rem 0 0.25rem;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+
+.periods :is(th, td) {
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+}
+
+.periods td {
+  text-align: right;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1ch;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.net-value {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.player-value {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.player-value > :not(.headshot) {
+  padding-bottom: 0.25rem;
+}
+
+.facts {
+  margin: 0.5rem 0 0;
+}
+
+.facts dt {
+  color: var(--accent);
+}
+
+.facts dd {
+  margin: 0 0 0 2ch;
+}
+
+.facts dd + dt {
+  margin-top: 0.5rem;
+}
+
+.estimate-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1ch;
+}
+
+.assumptions {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.assumptions label {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 1ch;
+}
+
+/* League trades */
+.deal-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) auto;
+  gap: 0.5rem 0.75rem;
+}
+
+.deal-filter label {
+  display: flex;
+  align-items: center;
+  gap: 0.5ch;
+  cursor: pointer;
+}
+
+.trade-page .deal-filter input[type="checkbox"] {
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
+.deals {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.trade-page .deal {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem 0;
+  border-width: 0 0 0 3px;
+  border-color: transparent;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.trade-page .deal[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.deal-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+
+.deal-sides > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.deal-sides .faces {
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+
 .deal-team {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1ch;
+}
+
+.deal-team > :last-child {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.ranking {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trade-page .ranking button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 6ch;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.25rem 0;
+  border-width: 1px 0 0;
+  background: none;
+  text-align: left;
+}
+
+.trade-page .ranking button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.ranking .delta {
+  text-align: right;
+}
+
+.ranking-axis {
+  position: relative;
+  height: 0.5rem;
+  background: linear-gradient(var(--rule), var(--rule)) center / 1px 100%
+    no-repeat;
+}
+
+.ranking-axis span {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  background: var(--gain);
+}
+
+.ranking-axis [data-sign="-1"] {
+  right: 50%;
+  left: auto;
+  background: var(--loss);
+}
+
+/* Explanations */
+.explain {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.explain::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.explain > div {
+  padding: 1.25rem;
+}
+
+.explain header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  margin-bottom: 0.75rem;
 }
-.deal-filter input[type="search"] {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid var(--rule);
-  color: inherit;
-  padding: 0 0.75rem;
+
+.explain dl {
+  margin: 0;
 }
-.deal-filter label {
-  display: flex;
-  gap: 0.5ch;
-  align-items: center;
-  cursor: pointer;
-}
-.deal-filter input[type="checkbox"] {
-  accent-color: var(--accent);
-}
-.deal {
-  background: var(--surface);
-  border-left: 3px solid transparent;
-  overflow-wrap: anywhere;
-}
-.deal[data-mine="true"] {
-  border-color: var(--accent);
-}
-.deal.day + .deal.day {
-  margin-top: 0;
-}
-.deal.day > summary {
-  display: grid;
-  gap: 0.625rem;
-  padding: 1rem;
-}
-.deal.day > summary::before,
-.deal .collapse,
-.deal[open] .expand {
-  display: none;
-}
-.deal[open] .collapse {
-  display: inline;
-}
-.deal-head,
-.deal caption {
-  color: var(--accent);
-  text-align: left;
-}
-.deal-team {
-  border-top: 1px solid var(--rule);
-  padding-top: 0.625rem;
-}
-.deal-team strong {
+
+.explain dt {
   font-weight: 500;
 }
-.deal-team > :last-child {
-  white-space: nowrap;
-  font-size: 1.2rem;
-}
-.deal-team [data-sign="1"] {
-  color: #74e4af;
-}
-.deal-team [data-sign="-1"] {
-  color: #ffa090;
-}
-.received {
-  display: block;
+
+.explain dd {
+  margin: 0 0 0.75rem;
   color: var(--accent);
-  font-size: 0.9rem;
 }
-.deal .player-values {
-  margin: 0 1rem;
-  padding: 0 0 0.5rem;
+
+@media (min-width: 60rem) {
+  .trade-columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  /* The list is long, so the chosen trade stays beside it. */
+  .trade-side {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
+  .phone-only {
+    display: none;
+  }
 }
-.deal .player-values caption {
-  padding-bottom: 0.375rem;
+
+@media (max-width: 59.99rem) {
+  .phone-only {
+    padding-top: 0.375rem;
+  }
+
+  .wide-only {
+    display: none;
+  }
+}
+
+@media (max-width: 34rem) {
+  .deal-filter {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .deal-filter input[type="search"] {
+    grid-column: 1 / -1;
+  }
+
+  .deal-sides {
+    column-gap: 0.75rem;
+  }
+
+  .pickers {
+    gap: 0.375rem;
+  }
+
+  .trade-page .pick {
+    gap: 0.375rem;
+    padding-right: 0.375rem;
+  }
+
+  .pick .headshot {
+    width: 2.875rem;
+    height: auto;
+  }
+
+  .trade-heading {
+    gap: 0.875rem;
+  }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { parseTrades, parseTradeSetup, type Analysis } from "@/lib/trade";
-import { emptyDraft } from "@/lib/trade-draft";
+import { emptyDraft, swapTeams } from "@/lib/trade-draft";
 import { TradeView, type TradeState } from "./trade-view";
 
 const setup = parseTradeSetup(setupFixture);
@@ -29,7 +29,18 @@ function render(changes: Partial<TradeState>): string {
     submitting: false,
     ...changes,
   };
-  return renderToStaticMarkup(<TradeView state={state} {...handlers} />);
+  return renderToStaticMarkup(
+    <TradeView state={state} {...handlers} />,
+  ).replaceAll("<!-- -->", "");
+}
+
+/** Everything a reader sees without opening the explanations. */
+function withoutDialog(html: string): string {
+  return html.replace(/<dialog.*?<\/dialog>/s, "");
+}
+
+function delta(value: string, sign: number): string {
+  return `<span class="delta" data-sign="${sign}">${value}</span>`;
 }
 
 function select(id: string): string {
@@ -88,6 +99,39 @@ describe("picking", () => {
     ).not.toContain("disabled");
   });
 
+  it("shows each player's photo", () => {
+    expect(render({})).toContain(
+      encodeURIComponent(
+        "https://sleepercdn.com/content/nba/players/thumb/a.jpg",
+      ),
+    );
+  });
+
+  it("starts from the owner's team and never offers a team to itself", () => {
+    const [first, second] = render({}).match(/<select.*?<\/select>/gs)!;
+
+    expect(first).toContain('<option value="6" selected="">My Team (you)');
+    expect(first).not.toContain('value="3"');
+    expect(second).toContain('<option value="3" selected="">them');
+    expect(second).not.toContain('value="6"');
+  });
+
+  it("lists the chosen first team's players on the left", () => {
+    const html = render({ draft: swapTeams(emptyDraft(setup), setup) });
+
+    expect(html.indexOf("players from them")).toBeLessThan(
+      html.indexOf("players from My Team"),
+    );
+  });
+
+  it("folds the start week away and says when it is not next week", () => {
+    const later = { ...emptyDraft(setup), start_week: 13 };
+
+    expect(render({})).toContain("starts next week (11)</summary>");
+    expect(render({ draft: later })).toContain("starts week 13</summary>");
+    expect(render({})).not.toContain("<details open");
+  });
+
   it("offers start weeks from next week until the playoffs", () => {
     const html = render({});
 
@@ -112,23 +156,20 @@ describe("analyses", () => {
     expect(html).toContain("you can leave this page");
   });
 
-  it("shows the verdict, every period, and how to read the range", () => {
+  it("shows the change and range for every period", () => {
     const html = select("done1");
 
-    expect(html).not.toContain("Too close to call");
     expect(html).toContain("saved before");
     expect(html).not.toContain("simulation-bar");
     for (const label of ["next 2 weeks", "regular season", "playoffs"])
       expect(html).toContain(label);
-    expect(html).toContain("before → after");
-    expect(html).toContain("51.3 → 44.4");
-    expect(html).toContain("−6.9");
-    expect(html).toContain("−19.8 to +6.3");
-    expect(html).toContain("middle 90%");
-    expect(html).toContain("no other roster moves");
+    expect(html).toContain("51.3 before, 44.4 after");
+    expect(html).toContain("51.3 to 44.4");
+    expect(html).toContain(delta("−6.9", -1));
+    expect(html).toContain(`${delta("−19.8", -1)} to ${delta("+6.3", 1)}`);
     expect(html).toContain("season so far");
     expect(html).toContain("Jan 9");
-    expect(html).toContain("game data as of Dec 22");
+    expect(html).toContain("Games through Dec 22");
     expect(html).toContain("No estimate for No Estimate");
   });
 
@@ -144,11 +185,11 @@ describe("analyses", () => {
       },
     });
     const html = render({ ...parseTrades(trades), selectedId: "done1" });
-    expect(html).toContain("20.5% higher");
-    expect(html).toContain("5% unchanged");
-    expect(html).toContain("74.5% lower");
+    expect(html).toContain("better in 20.5%");
+    expect(html).toContain("same in 5%");
+    expect(html).toContain("worse in 74.5%");
     expect(html).toContain("Available Guard");
-    expect(html).toContain("Projected Lock-In score");
+    expect(html).toContain("43.5 projected");
     for (const value of ["+24.5", "−2.5", "+22.0", "+18.0", "−4.0", "−6.9"])
       expect(html).toContain(value);
   });
@@ -163,10 +204,11 @@ describe("analyses", () => {
       weekly_points: { a: 30, x: 30 },
     };
     const html = render({ analyses: [done], selectedId: done.id });
-    expect(html).toContain("100% unchanged");
+    expect(html).toContain("same in 100%");
+    expect(html).toContain(delta("0.0", 0));
     expect(html).toContain("No projected free agent");
     expect(html).toContain("30.0");
-    expect(html).not.toContain("Net player value");
+    expect(html).not.toContain("net player value");
     expect(html).not.toContain("Too close");
   });
 
@@ -198,7 +240,7 @@ describe("analyses", () => {
 
     expect(html).toContain("X plays 60%");
     expect(html).toContain("you drop: Bench Guard");
-    expect(html).toContain("they add: Free Agent");
+    expect(html).toContain("them adds: Free Agent");
   });
 
   it("explains when no tested change reversed the projection", () => {
@@ -211,12 +253,57 @@ describe("analyses", () => {
     );
   });
 
-  it("lists recent analyses by player name", () => {
+  it("lists recent offers by player and team name", () => {
     const html = render({ analyses });
 
-    expect(html).toContain("Luka Dončić → Jaren Jackson Jr.");
-    expect(html).toContain("week 11 · −6.9 pts/week");
+    expect(html).toContain("Luka Dončić for Jaren Jackson Jr.");
+    expect(html).toContain("you and them, week 11");
+    expect(html).toContain(delta("−6.9", -1));
     expect(html).not.toContain("too close");
     expect(html).toContain("rosters changed");
+  });
+
+  it("names both teams when the offer is about someone else's", () => {
+    const [, done] = structuredClone(analyses);
+    if (!done.result || "error" in done.result) throw new Error();
+    done.request = swapTeams(done.request, setup);
+    const { me, them } = done.result;
+    Object.assign(done.result, {
+      me: them,
+      them: me,
+      player_values: { replacement: null, weekly_points: { a: 30, x: 30 } },
+    });
+
+    const html = render({ analyses: [done], selectedId: done.id });
+
+    expect(html).toContain("them sends");
+    expect(html).toContain("them and you, week 11");
+    expect(html).toContain("them gets");
+    expect(html).not.toContain("you get<");
+  });
+
+  it("colors the signed numbers inside a tradeoff sentence", () => {
+    const [, done] = structuredClone(analyses);
+    if (!done.result || "error" in done.result) throw new Error();
+    done.result.verdict = {
+      code: "tradeoff",
+      text: "Regular season -7.1, playoffs +2.0 points a week.",
+    };
+
+    const html = render({ analyses: [done], selectedId: done.id });
+
+    expect(html).toContain(
+      `Regular season ${delta("−7.1", -1)}, playoffs ${delta("+2.0", 1)} points`,
+    );
+  });
+
+  it("keeps definitions in the dialog and out of the results", () => {
+    const html = select("done1");
+
+    expect(html).toContain("how to read this</button>");
+    expect(html).toContain("middle 90%");
+    expect(html).toContain("no other roster moves");
+    for (const definition of ["middle 90%", "minus value sent"])
+      expect(withoutDialog(html)).not.toContain(definition);
   });
 });

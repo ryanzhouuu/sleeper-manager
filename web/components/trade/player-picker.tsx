@@ -1,20 +1,19 @@
 import type { TradePlayer, TradeTeam } from "@/lib/trade";
+import { Headshot } from "./headshots";
 
 /** One roster as toggles; the pressed state carries the choice for screen readers. */
 export function PlayerPicker({
-  label,
   team,
   chosen,
   onToggle,
 }: {
-  label: string;
-  team: TradeTeam;
+  team: TradeTeam | undefined;
   chosen: string[];
   onToggle: (player: string) => void;
 }) {
+  if (!team) return <div />;
   return (
-    <div className="picker" role="group" aria-label={label}>
-      <h3 className="label">{label}</h3>
+    <div role="group" aria-label={`players from ${team.name}`}>
       <ul className="picker-players">
         {team.players.map((player) => (
           <li key={player.id}>
@@ -24,8 +23,11 @@ export function PlayerPicker({
               aria-pressed={chosen.includes(player.id)}
               onClick={() => onToggle(player.id)}
             >
-              <span>{player.name}</span>
-              <PlayerDetail player={player} />
+              <Headshot id={player.id} />
+              <span className="player-name">
+                {player.name}
+                <PlayerDetail player={player} />
+              </span>
             </button>
           </li>
         ))}
@@ -42,10 +44,10 @@ function PlayerDetail({ player }: { player: TradePlayer }) {
   ].filter(Boolean);
   return (
     <span className="pick-detail">
-      {detail.join(" · ")}
+      {detail.join(", ")}
       {player.injury_status === null ? null : (
         <span className="status" data-injury-status={player.injury_status}>
-          {" · "}
+          {" "}
           {player.injury_status}
         </span>
       )}

@@ -1,0 +1,170 @@
+/** Pick two teams and the players each one sends. */
+import {
+  chooseFirstTeam,
+  chooseSecondTeam,
+  firstTeam,
+  swapTeams,
+  togglePlayer,
+} from "@/lib/trade-draft";
+import type { TradeDraft, TradeSetup } from "@/lib/trade";
+import { FaceOff } from "./headshots";
+import { PlayerPicker } from "./player-picker";
+
+export function OfferBlock({
+  setup,
+  draft,
+  message,
+  submitting,
+  onDraft,
+  onAnalyze,
+}: {
+  setup: TradeSetup;
+  draft: TradeDraft;
+  message: string | null;
+  submitting: boolean;
+  onDraft: (draft: TradeDraft) => void;
+  onAnalyze: (draft: TradeDraft) => void;
+}) {
+  const first = firstTeam(draft, setup);
+  const second = draft.their_roster_id;
+  const roster = (id: number) =>
+    setup.teams.find((team) => team.roster_id === id);
+  const yours = first === setup.me || second === setup.me;
+  const label = (id: number) =>
+    id === setup.me ? "you send" : yours ? "they send" : "sends";
+  const ready = draft.give.length > 0 && draft.get.length > 0;
+  return (
+    <section className="block">
+      <div className="team-choice">
+        <TeamSelect
+          label={label(first)}
+          setup={setup}
+          value={first}
+          other={second}
+          onChange={(id) => onDraft(chooseFirstTeam(draft, setup, id))}
+        />
+        <button
+          type="button"
+          aria-label="swap teams"
+          title="swap teams"
+          onClick={() => onDraft(swapTeams(draft, setup))}
+        >
+          ⇄
+        </button>
+        <TeamSelect
+          label={label(second)}
+          setup={setup}
+          value={second}
+          other={first}
+          onChange={(id) => onDraft(chooseSecondTeam(draft, id))}
+        />
+      </div>
+      <div className="pickers">
+        <PlayerPicker
+          team={roster(first)}
+          chosen={draft.give}
+          onToggle={(id) => onDraft(togglePlayer(draft, "give", id))}
+        />
+        <PlayerPicker
+          team={roster(second)}
+          chosen={draft.get}
+          onToggle={(id) => onDraft(togglePlayer(draft, "get", id))}
+        />
+      </div>
+      <div className="offer-submit">
+        {draft.give.length + draft.get.length > 0 ? (
+          <FaceOff left={draft.give} right={draft.get} compact />
+        ) : null}
+        {message ? <p role="alert">{message}</p> : null}
+        <button
+          type="button"
+          className="analyze"
+          disabled={submitting || !ready}
+          onClick={() => onAnalyze(draft)}
+        >
+          {submitting
+            ? "starting…"
+            : ready
+              ? "analyze"
+              : "pick a player from each team"}
+        </button>
+        <StartWeek setup={setup} draft={draft} onDraft={onDraft} />
+      </div>
+    </section>
+  );
+}
+
+/** The team on the other side is left out, so a team can't trade with itself. */
+function TeamSelect({
+  label,
+  setup,
+  value,
+  other,
+  onChange,
+}: {
+  label: string;
+  setup: TradeSetup;
+  value: number;
+  other: number;
+  onChange: (rosterId: number) => void;
+}) {
+  return (
+    <label>
+      <span className="pick-detail">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {setup.teams
+          .filter((team) => team.roster_id !== other)
+          .map((team) => (
+            <option key={team.roster_id} value={team.roster_id}>
+              {team.name}
+              {team.roster_id === setup.me ? " (you)" : ""}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+}
+
+/** Most offers start next week, so the choice stays folded until needed. */
+function StartWeek({
+  setup,
+  draft,
+  onDraft,
+}: {
+  setup: TradeSetup;
+  draft: TradeDraft;
+  onDraft: (draft: TradeDraft) => void;
+}) {
+  const next = setup.week + 1;
+  const weeks = Array.from(
+    { length: Math.max(setup.last_start_week - setup.week, 0) },
+    (_, index) => next + index,
+  );
+  return (
+    <details className="day start-week">
+      <summary>
+        {draft.start_week === next
+          ? `starts next week (${next})`
+          : `starts week ${draft.start_week}`}
+      </summary>
+      <label>
+        first week after trade
+        <select
+          value={draft.start_week}
+          onChange={(event) =>
+            onDraft({ ...draft, start_week: Number(event.target.value) })
+          }
+        >
+          {weeks.map((week) => (
+            <option key={week} value={week}>
+              {week}
+            </option>
+          ))}
+        </select>
+      </label>
+    </details>
+  );
+}
