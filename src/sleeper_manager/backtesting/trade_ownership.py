@@ -7,17 +7,8 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from sleeper_manager.backtesting.trade_weeks import SeasonHistory
+from sleeper_manager.trades.waivers import Move, held_players
 from sleeper_manager.trades.weeks import FANTASY_ZONE
-
-_DAY = 86_400_000
-
-
-@dataclass(frozen=True)
-class Move:
-    timestamp: int
-    kind: str
-    adds: dict[str, int]
-    drops: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -107,23 +98,7 @@ def reconstruct(
                 raise ValueError("Release disagrees with ownership history")
             current[p] = t
 
-    acquired: dict[str, Move] = {}
-    blocked = set()
-    for move in moves:
-        if move.timestamp > stamp:
-            break
-        for p in move.drops:
-            prior = acquired.pop(p, None)
-            short = (
-                prior is not None
-                and prior.kind == "free_agent"
-                and move.timestamp - prior.timestamp < _DAY
-            )
-            if not short and stamp - move.timestamp < days * _DAY:
-                blocked.add(p)
-        for p in move.adds:
-            acquired[p] = move
-            blocked.discard(p)
+    blocked = held_players(moves, stamp, days)
     return Market(
         tuple(tuple(sorted(p for p, t in current.items() if t == team)) for team in teams),
         frozenset((blocked | game_locks) - current.keys()),

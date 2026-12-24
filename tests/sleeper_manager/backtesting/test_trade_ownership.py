@@ -9,8 +9,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from sleeper_manager.backtesting.trade_archive import capture
-from sleeper_manager.backtesting.trade_ownership import Move, _read_moves, reconstruct
+from sleeper_manager.backtesting.trade_ownership import _read_moves, reconstruct
 from sleeper_manager.integrations.sleeper.client import SleeperClient
+from sleeper_manager.trades.waivers import Move
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
 MONDAY = datetime(2026, 11, 2, 4, tzinfo=FANTASY_ZONE)

@@ -6,20 +6,20 @@ from datetime import date
 from random import Random
 from statistics import fmean, stdev
 
-from sleeper_manager.backtesting.trade_value import (
+from sleeper_manager.backtesting.trade_value_data import Prediction, Week
+from sleeper_manager.trades.inputs import FREE_AGENT_COUNT
+from sleeper_manager.trades.value import (
     WEIGHTS,
     Positions,
     Price,
-    ceiling,
+    absence,
     displaced,
+    factors_for,
     impacts,
     lineup_for,
     percentiles,
     rating,
 )
-from sleeper_manager.backtesting.trade_value_data import Prediction, Week
-from sleeper_manager.trades.inputs import FREE_AGENT_COUNT
-from sleeper_manager.trades.outlook import DEFAULT_SETTINGS
 from sleeper_manager.trades.weeks import player_week
 
 
@@ -111,15 +111,6 @@ def _variants(prediction: Prediction, days: Sequence[date]) -> dict[str, float]:
     }
 
 
-def _absence(prediction: Prediction) -> float:
-    """Shrink observed whole-week misses toward the fitted long-run absence rate."""
-    rows = prediction.history.rows
-    missed = {r.week for r in rows} - {r.week for r in rows if r.points is not None}
-    s = DEFAULT_SETTINGS
-    prior = s.absence_start / (s.absence_start + s.absence_end)
-    return (len(missed) + 8 * prior) / (len({r.week for r in rows}) + 8)
-
-
 def average(values: Sequence[float], weeks: Sequence[Week], playoff: int, bonus: float) -> float:
     """A zero bonus counts every week once. Every score already includes its opportunities."""
     return fmean(values, weights=[1 + bonus if w.number >= playoff else 1 for w in weeks])
@@ -182,30 +173,23 @@ def replay(
         scores["playoffs_1.25"] = average(raw, weeks, playoff, 0.25)
         scores["playoffs_2"] = average(raw, weeks, playoff, 1)
         scores["half_lineup"] = 0.5 * (baseline + scores["marginal"])
-        risk = _absence(pred)
+        risk = absence(pred.history)
         for strength in (0.5, 1.0, 1.5):
             scores[f"absence_{strength}"] = scores["marginal"] - max(0.0, scores["marginal"]) * min(
                 1.0, strength * risk
             )
         estimates[p] = scores
-        axes[0][p] = pred.base.level
-        axes[1][p] = (
-            role.play_rate
-            * (1 - risk)
-            * sum(
-                role.returns_on is None or day >= role.returns_on
-                for group in dates[p]
-                for day in group
-            )
-            / max(1, sum(map(len, dates[p])))
+        values_by_factor = factors_for(
+            pred.base.level,
+            replace(role, positions=positions[p]),
+            pred.history,
+            dates[p],
+            means,
+            costs,
+            [forecasts[p][i]["marginal"] for i in playoffs],
         )
-        axes[2][p] = ceiling(pred.history, role.level, role.spread)
-        axes[3][p] = min(1.0, role.level / pred.base.level)
-        axes[4][p] = -fmean(
-            min(means.get(cost[pos] or "", 0.0) for pos in positions[p] if pos in cost)
-            for cost in costs
-        )
-        axes[5][p] = fmean(forecasts[p][i]["marginal"] for i in playoffs) if playoffs else 0.0
+        for axis, value in zip(axes, values_by_factor, strict=True):
+            axis[p] = value
     ranks = [percentiles(axis) for axis in axes]
     cases = []
     for p in candidates:

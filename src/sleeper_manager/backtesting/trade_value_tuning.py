@@ -4,9 +4,9 @@ from collections.abc import Sequence
 from dataclasses import replace
 from statistics import fmean
 
-from sleeper_manager.backtesting.trade_value import WEIGHTS
 from sleeper_manager.backtesting.trade_value_metrics import grid, summarize, tune
 from sleeper_manager.backtesting.trade_value_replay import Window
+from sleeper_manager.trades.value import WEIGHTS
 
 type Sample = tuple[int, int, Window]
 

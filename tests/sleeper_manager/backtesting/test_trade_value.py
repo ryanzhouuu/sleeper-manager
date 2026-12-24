@@ -5,10 +5,10 @@ from itertools import combinations
 
 import pytest
 
-from sleeper_manager.backtesting.trade_value import Price, ceiling, impacts, percentiles, rating
 from sleeper_manager.decisions.win_probability import Finish
 from sleeper_manager.trades.models import GameRow, PlayerOutlook
 from sleeper_manager.trades.outlook import PlayerHistory
+from sleeper_manager.trades.value import Price, ceiling, impacts, percentiles, rating
 from sleeper_manager.trades.weeks import team_week
 
 

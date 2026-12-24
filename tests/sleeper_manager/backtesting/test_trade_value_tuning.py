@@ -1,8 +1,8 @@
 """Validation weeks must never influence fitted prices or rating weights."""
 
-from sleeper_manager.backtesting.trade_value import WEIGHTS, Price
 from sleeper_manager.backtesting.trade_value_replay import Case, Window
 from sleeper_manager.backtesting.trade_value_tuning import league_fit, league_grid
+from sleeper_manager.trades.value import WEIGHTS, Price
 
 
 def _window(actual: float) -> Window:

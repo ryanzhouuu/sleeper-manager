@@ -1,12 +1,14 @@
-"""Offline prices in lineup points, a linear display scale and a composite rating."""
+"""League and replay prices in lineup points, a linear display scale and a composite rating."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from statistics import fmean, quantiles
 from typing import Literal
 
 from sleeper_manager.domain.eligibility import eligible_for_slot
-from sleeper_manager.trades.outlook import PlayerHistory
+from sleeper_manager.trades.models import PlayerOutlook
+from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, PlayerHistory
 
 type Positions = Mapping[str, tuple[str, ...]]
 type Scores = Mapping[str, float]
@@ -162,3 +164,41 @@ def impacts(
             if extra is not None:
                 totals[p].append(extra - baseline)
     return {p: fmean(values) for p, values in totals.items() if values}
+
+
+def absence(history: PlayerHistory) -> float:
+    """Shrink observed whole-week misses toward the fitted long-run absence rate."""
+    rows = history.rows
+    missed = {r.week for r in rows} - {r.week for r in rows if r.points is not None}
+    s = DEFAULT_SETTINGS
+    prior = s.absence_start / (s.absence_start + s.absence_end)
+    return (len(missed) + 8 * prior) / (len({r.week for r in rows}) + 8)
+
+
+def factors_for(
+    base: float,
+    role: PlayerOutlook,
+    history: PlayerHistory,
+    dates: Sequence[Sequence[date]],
+    means: Scores,
+    costs: Sequence[Mapping[str, str | None]],
+    playoffs: Sequence[float],
+) -> tuple[float, ...]:
+    """Measure the six rating inputs before ranking them across the league."""
+    available = sum(
+        role.returns_on is None or day >= role.returns_on for group in dates for day in group
+    ) / max(1, sum(map(len, dates)))
+    return (
+        base,
+        role.play_rate * (1 - absence(history)) * available,
+        ceiling(history, role.level, role.spread),
+        min(1.0, role.level / base) if base else 1.0,
+        -fmean(
+            min(
+                (means.get(cost[pos] or "", 0.0) for pos in role.positions if pos in cost),
+                default=0.0,
+            )
+            for cost in costs
+        ),
+        fmean(playoffs) if playoffs else 0.0,
+    )
