@@ -202,8 +202,12 @@ and the adjustments used in the team simulation.
 Set `TRADE_ROLE_ADJUSTMENTS=1` in the analysis process to opt into the experimental
 minutes model for both trade tabs. It keeps the same initial 60-player pool. The blended
 and season estimates use recent playing time and up to three current teammates' expected
-return dates. The forecast-only estimate stays independent. The daily snapshot can
-precompute the minutes splits with the same flag. Older saves work without them.
+return dates. The forecast-only estimate stays independent. When enabled, the daily snapshot
+and uncached requests fetch the previous season's 25 regular-season weeks. For teammates
+still together on the same NBA team, last year's minute difference anchors the estimate
+until this year's games carry more weight. Only current-season appearances determine
+the baseline minutes and absence frequency. If the prior download fails, or a save predates
+this feature, analysis uses the current season alone.
 This is off by default and has no effect on the lineup advisor.
 
 On **League trades**, the analyzer applies today’s player values to this season’s

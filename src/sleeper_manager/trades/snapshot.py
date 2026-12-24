@@ -26,6 +26,7 @@ from sleeper_manager.integrations.http_fetch import httpx_fetch
 from sleeper_manager.integrations.nba.mapping import NBA_TEAM_NAMES
 from sleeper_manager.integrations.sleeper.game_stats import SCORING_STATS
 from sleeper_manager.trades.models import game_row
+from sleeper_manager.trades.prior_season import prior_rotations
 from sleeper_manager.trades.roles import Rotation, roles_enabled, rotations
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
@@ -80,10 +81,19 @@ async def fetch_slow_sources(
         asyncio.gather(*(limited(espn.team_roster(team)) for team in teams)),
         asyncio.gather(*(limited(espn.team_schedule(team, season_end)) for team in teams)),
     )
+    taken_on = now.astimezone(FANTASY_ZONE).date()
+    lines = [row for rows in stats for row in rows]
+    profiles = None
+    if roles_enabled():
+        previous = await prior_rotations(sleeper, season - 1, MAX_CONCURRENT_REQUESTS)
+        neutral = ScoringPolicy()
+        games = (game_row(raw, neutral) for raw in lines)
+        profiles = rotations((g for g in games if g.played_on < taken_on), previous)
     found = SlowSources(
+        profiles=profiles,
         season=season,
-        taken_on=now.astimezone(FANTASY_ZONE).date(),
-        stats=[row for rows in stats for row in rows],
+        taken_on=taken_on,
+        stats=lines,
         forecast=forecast,
         espn_players=[player for roster in rosters for player in roster.records],
         schedules={team: schedule.records for team, schedule in zip(teams, schedules, strict=True)},
@@ -120,12 +130,8 @@ def encode(sources: SlowSources) -> dict[str, Any]:
             for team, games in sources.schedules.items()
         },
     }
-    if roles_enabled():
-        # The daily job has no league credentials. Minutes do not require scoring weights.
-        neutral = ScoringPolicy()
-        rows = (game_row(raw, neutral) for raw in sources.stats)
-        profiles = rotations(row for row in rows if row.played_on < sources.taken_on)
-        content["rotations_v1"] = _ROTATIONS.dump_python(profiles, mode="json")
+    if sources.profiles is not None:
+        content["rotations_v2"] = _ROTATIONS.dump_python(dict(sources.profiles), mode="json")
     packed = gzip.compress(json.dumps(content, separators=(",", ":")).encode())
     return {
         "format": FORMAT,
@@ -147,8 +153,8 @@ def decode(document: Mapping[str, Any]) -> SlowSources:
     taken_on = date.fromisoformat(document["taken_on"])
     source = SourceMetadata("espn", "saved", datetime.combine(taken_on, datetime.min.time(), UTC))
     profiles = None
-    if roles_enabled() and "rotations_v1" in content:
-        profiles = _ROTATIONS.validate_json(json.dumps(content["rotations_v1"]), strict=True)
+    if roles_enabled() and "rotations_v2" in content:
+        profiles = _ROTATIONS.validate_json(json.dumps(content["rotations_v2"]), strict=True)
         if any(not 0 < p.average <= 100 for p in profiles.values()):
             raise ValueError("Invalid average minutes")
     return SlowSources(

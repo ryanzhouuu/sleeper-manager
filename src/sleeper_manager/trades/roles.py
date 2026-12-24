@@ -44,21 +44,24 @@ def _weighted(values: list[float]) -> float:
     return (1 - _RECENT_WEIGHT) * fmean(values) + _RECENT_WEIGHT * fmean(values[-_RECENT_GAMES:])
 
 
-def _link(player: str, pairs: list[tuple[float, float]]) -> Teammate | None:
-    """Shrink noisy splits toward no effect using the smaller group's size."""
+def _link(player: str, pairs: list[tuple[float, float]], previous: float = 0.0) -> Teammate | None:
+    """Shrink toward the same pairing last season, or zero, using the smaller group."""
     together = [own for own, other in pairs if other > 0]
     alone = [own for own, other in pairs if other == 0]
     support = min(len(together), len(alone))
-    if support < 2 or fmean(other for _, other in pairs if other > 0) < 18:
+    if together and fmean(other for _, other in pairs if other > 0) < 18:
         return None
-    difference = fmean(alone) - fmean(together)
-    if abs(difference) < 3:
+    difference = fmean(alone) - fmean(together) if support >= 2 else 0.0
+    if not previous and abs(difference) < 3:
         return None
-    extra = difference * support / (support + _PRIOR_GAMES)
+    extra = (difference * support + previous * _PRIOR_GAMES) / (support + _PRIOR_GAMES)
     return Teammate(player, extra, _weighted([float(other == 0) for _, other in pairs]))
 
 
-def rotations(rows: Iterable[GameRow]) -> dict[str, Rotation]:
+def rotations(
+    rows: Iterable[GameRow],
+    previous: Mapping[str, Rotation] | None = None,
+) -> dict[str, Rotation]:
     """Use only supplied past games. A missing teammate row is unknown, never a DNP."""
     games: dict[tuple[str, date], dict[str, float]] = defaultdict(dict)
     latest: dict[str, tuple[date, str]] = {}
@@ -84,10 +87,17 @@ def rotations(rows: Iterable[GameRow]) -> dict[str, Rotation]:
     for player, played in minutes.items():
         if len(played) < _RECENT_GAMES or sum(played) < 60:
             continue
+        past = previous.get(player) if previous else None
+        prior = (
+            {link.player: link.extra for link in past.links}
+            if past and past.team == latest[player][1]
+            else {}
+        )
         links = [
             link
             for other, pairs in splits[player].items()
-            if len(pairs) >= 0.75 * len(played) and (link := _link(other, pairs))
+            if len(pairs) >= 0.75 * len(played)
+            and (link := _link(other, pairs, prior.get(other, 0.0)))
         ]
         links.sort(key=lambda link: (-abs(link.extra), link.player))
         average = fmean(played)
