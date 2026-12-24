@@ -5,33 +5,58 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import fixture from "@/test/fixtures/league-trades.json";
 import { parseTradeSetup } from "@/lib/trade";
 import { parseLeagueTrades, type Report } from "@/lib/league-trades";
-import { LeagueHistory, LeagueReport } from "./league-trades";
+import { LeagueReport } from "./league-report";
+import { LeagueHistory } from "./league-trades";
 
 const setup = parseTradeSetup(setupFixture);
 const report = parseLeagueTrades(fixture).result as Report;
 const render = (data: Report) =>
-  renderToStaticMarkup(<LeagueReport setup={setup} report={data} />);
+  renderToStaticMarkup(<LeagueReport setup={setup} report={data} />).replaceAll(
+    "<!-- -->",
+    "",
+  );
 
-it("shows each side's net above replacement and highlights the owner's deal", () => {
+it("shows each side's net above replacement and marks the owner's deal", () => {
   const html = render(report);
-  expect(html).toContain("My Team (you)");
   expect(html.match(/your trade/g)).toHaveLength(1);
-  expect(html).toContain("Best Free Agent (15.5)");
-  expect(html).toContain("Projected Lock-In score");
-  expect(html).toContain("−2.8");
-  expect(html).toContain("+2.8");
-  expect(html).toContain("Jaren Jackson Jr.");
+  expect(html).toContain('data-sign="-1">−2.8');
+  expect(html).toContain('data-sign="1">+2.8');
+  expect(html).toContain("got Jaren Jackson Jr.");
   expect(html).toContain("picks or waiver budget excluded");
-  expect(html).toContain("Affected totals are");
+  expect(html).toContain("n/a");
   expect(html).toContain("Team 5");
   expect(html).toContain("Team 4");
 });
 
-it("falls back to raw points without labelling them net value", () => {
+it("prices the newest trade in the side panel until another is chosen", () => {
+  const html = render(report);
+  expect(html).toContain('aria-label="week 9 trade"');
+  expect(html).not.toContain('aria-label="week 7 trade"');
+  expect(html).toContain("you received");
+  expect(html).toContain("40.2 projected");
+});
+
+it("shows what each team sent when more than two teams trade", () => {
+  const html = render({ ...report, trades: [report.trades[1]] });
+  expect(html).toContain("them sent");
+  expect(html).toContain("no projection");
+  expect(html).not.toContain("face-off");
+});
+
+it("ranks every team by the net value of its trades", () => {
+  const html = render(report);
+  const ranking = html.slice(html.indexOf("who has won the trades"));
+  expect(ranking.indexOf(">them")).toBeLessThan(ranking.indexOf(">you"));
+  expect(ranking).toContain("2 trades");
+});
+
+it("falls back to raw points without calling them net value or ranking them", () => {
   const html = render({ ...report, replacement: null });
   expect(html).toContain("54.4");
-  expect(html).toContain("Projected Lock-In total");
+  expect(html).toContain("projected Lock-In total");
   expect(html).not.toContain("net value");
+  expect(html).not.toContain("data-sign");
+  expect(html).not.toContain("who has won");
 });
 
 it("handles a season without completed deals", () => {

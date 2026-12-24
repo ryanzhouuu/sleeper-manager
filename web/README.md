@@ -7,18 +7,24 @@ Lock state comes from Sleeper; the only manual input is the tipoff-eligibility
 override shown on an unverified game, which asks for the owner access key once per
 session.
 
-The trade page (`/trade`) asks for the owner access key, shows both rosters, and
-compares yours before and after an offer. Results and recent trades show the change
-in projected weekly points through the playoffs. New analyses also show how often
-your score improves in simulations and each package's value above the best
-projected free agent in the model's pool. The team projection accounts for lineup
-slots and roster moves, so it can differ from the net player value.
-Analyses run on the server. The page checks
-every second at first and then every three while one is unfinished, and a finished one stays under "recent".
+The trade page (`/trade`) asks for the owner access key and has two tabs, each with
+choices on the left and a result on the right. Player photos come from Sleeper's CDN.
+Signed numbers are green, red, or white at zero. "How to read this" holds the
+definitions.
 
-Open **League trades** to price all completed deals in a single job. Search by
-player or team, filter to your trades, and expand a deal for individual prices.
-The projected Lock-In score is the expected score of the one game that counts
+**Build an offer** compares any two teams, starting from yours. Pick players from each
+roster, then analyze. The result shows both teams' change in projected weekly points
+through the playoffs, how often the first team's score improves in simulations, and each
+player's value above the best projected free agent in the model's pool. The team
+projection accounts for lineup slots and roster moves, so it can differ from the net
+player value. Offers start next week unless you change it under the analyze button.
+Analyses run on the server. The page checks every second at first and then every three
+while one is unfinished, and a finished one stays under "recent offers".
+
+**League trades** prices all completed deals in a single job. Search by player or team,
+filter to one team or your trades, and choose a deal for individual prices. A ranking
+totals each team's net value across its trades, leaving out any with an unprojected
+player. The projected Lock-In score is the expected score of the one game that counts
 each week. Roster setup includes the latest successful report and its save time.
 Opening the tab reuses it for ten minutes from the request. If it’s older or
 missing, the signed-in browser sends `mode=league_values` to the trade endpoint
@@ -36,7 +42,8 @@ browser POST origins, forward only the owner session cookie and bounded URL-enco
 forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker
 sessions, CSRF proofs, and row versions remain authoritative.
 
-Deploy the updated Worker before the updated web app.
+Deploy the updated Worker before the updated web app. For trades between two other teams,
+deploy `infra/compute` before both: older servers ignore the first team and analyze yours.
 
 ## Deploy to Vercel
 
