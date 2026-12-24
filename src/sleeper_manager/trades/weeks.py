@@ -66,8 +66,10 @@ def player_week(
     ]
     if not remaining:
         return Finish(0.0, 0.0)
-    outcomes = _game_outcomes(outlook.level, outlook.spread, outlook.play_rate)
-    base = starter_finish([outcomes] * len(remaining))
+    outcomes = [
+        _game_outcomes(*outlook.game_parameters(day), outlook.play_rate) for day in remaining
+    ]
+    base = starter_finish(outcomes)
     return Finish(base.mean * level_factor, base.variance * level_factor**2)
 
 
