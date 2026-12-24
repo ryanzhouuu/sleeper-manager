@@ -26,8 +26,8 @@ const ESTIMATE_LABELS: Record<EstimateKey, string> = {
   forecast: "season forecast",
   season: "season so far",
 };
-const SOURCE_LABELS: Record<ReturnAssumption["source"], string> = {
-  yours: "your date",
+export const SOURCE_LABELS: Record<ReturnAssumption["source"], string> = {
+  yours: "entered by hand",
   espn: "ESPN",
   assumed: "estimated, no date reported",
 };
@@ -57,7 +57,7 @@ export function ResultBlock({
   submitting: boolean;
   onAnalyze: (draft: TradeDraft) => void;
 }) {
-  const sides = resultSides(result, setup.me);
+  const sides = resultSides(result, setup.you);
   const { mine, theirs } = result.changes;
   const moves = [
     [did(sides.first, "drop"), mine.dropped],

@@ -17,7 +17,13 @@ import {
   watchTrades,
   type Loaded,
 } from "@/lib/trade-client";
-import { currentDraft, emptyDraft, findAnalysis } from "@/lib/trade-draft";
+import {
+  currentDraft,
+  draftForTeam,
+  emptyDraft,
+  findAnalysis,
+} from "@/lib/trade-draft";
+import { saveTeam, withSavedTeam } from "@/lib/your-team";
 import { TradeView, type TradeState } from "./trade-view";
 
 const INITIAL: TradeState = {
@@ -43,14 +49,13 @@ function withLoaded(
       message: failed?.status === "error" ? failed.message : null,
     };
   const { analyses } = trades.data;
+  const league = withSavedTeam(setup.data);
   return {
     ...INITIAL,
     phase: "ready",
-    setup: setup.data,
+    setup: league,
     analyses,
-    draft: state.draft
-      ? currentDraft(state.draft, setup.data)
-      : emptyDraft(setup.data),
+    draft: state.draft ? currentDraft(state.draft, league) : emptyDraft(league),
     selectedId: analyses.find(isUnfinished)?.id ?? null,
   };
 }
@@ -134,6 +139,15 @@ export function TradeApp() {
     showResult();
   }
 
+  function onTeam(you: number | undefined) {
+    saveTeam(you);
+    setState((current) => {
+      if (!current.setup || !current.draft) return current;
+      const setup = { ...current.setup, you };
+      return { ...current, setup, draft: draftForTeam(current.draft, setup) };
+    });
+  }
+
   const onReport = useCallback((report: SavedReport) => {
     setState((current) => {
       if (!current.setup || current.phase !== "ready") return current;
@@ -145,6 +159,7 @@ export function TradeApp() {
     <TradeView
       state={state}
       onReport={onReport}
+      onTeam={onTeam}
       onReload={reload}
       onDraft={(draft) =>
         setState((current) => ({ ...current, draft, message: null }))

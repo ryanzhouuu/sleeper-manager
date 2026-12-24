@@ -2,10 +2,12 @@
 import { currentMulti, type Offer } from "./multi-offer";
 import type { Analysis, TradeDraft, TradeSetup } from "./trade";
 
+/** Start from the visitor's team, or the owner's until one is picked. */
 export function emptyDraft(setup: TradeSetup): TradeDraft {
-  const other = setup.teams.find((team) => team.roster_id !== setup.me);
-  return {
-    their_roster_id: other?.roster_id ?? setup.me,
+  const first = setup.you ?? setup.me;
+  const other = setup.teams.find((team) => team.roster_id !== first);
+  const draft = {
+    their_roster_id: other?.roster_id ?? first,
     give: [],
     get: [],
     my_drops: [],
@@ -13,6 +15,17 @@ export function emptyDraft(setup: TradeSetup): TradeDraft {
     returns: {},
     start_week: Math.min(setup.week + 1, setup.last_start_week),
   };
+  return withFirstTeam(draft, setup, first);
+}
+
+/** A newly picked team moves to the left, unless players are already in the offer. */
+export function draftForTeam(draft: Offer, setup: TradeSetup): Offer {
+  if ("sides" in draft || draft.give.length + draft.get.length > 0)
+    return draft;
+  const next = { ...emptyDraft(setup), start_week: draft.start_week };
+  return draft.their_roster_id === firstTeam(next, setup)
+    ? next
+    : { ...next, their_roster_id: draft.their_roster_id };
 }
 
 function keepReturns(

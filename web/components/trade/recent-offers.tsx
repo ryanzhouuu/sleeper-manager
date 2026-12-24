@@ -89,7 +89,7 @@ function tradeTitle(analysis: Analysis, setup: TradeSetup): string {
 
 function teamsTitle({ request }: Analysis, setup: TradeSetup): string {
   const name = (id: number) =>
-    id === setup.me
+    id === setup.you
       ? "you"
       : (setup.teams.find((team) => team.roster_id === id)?.name ??
         `team ${id}`);

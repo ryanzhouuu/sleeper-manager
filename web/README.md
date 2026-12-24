@@ -9,11 +9,12 @@ session.
 
 The trade page (`/trade`) is open to anyone with the link and has two tabs, each with
 choices on the left and a result on the right. Every visitor shares the same rosters
-and "recent offers". Player photos come from Sleeper's CDN.
+and "recent offers". **Your team** sets who "you" and "my trades" refer to and which
+roster a new offer starts from. The browser remembers it. Player photos come from Sleeper's CDN.
 Signed numbers are green, red, or white at zero. "How to read this" holds the
 definitions.
 
-**Build an offer** starts with two teams, including yours by default. Pick players from each
+**Build an offer** starts with two teams, including yours once picked. Pick players from each
 roster, then analyze. Each roster sorts by value or name, in either direction, and shows
 each player's value above the best projected free agent. The page asks for new values
 when the saved ones are over 12 hours old or miss a rostered player. The result shows both teams' change in projected weekly points

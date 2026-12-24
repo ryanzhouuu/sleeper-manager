@@ -2,7 +2,12 @@
 import type { MultiDraft, MultiResult } from "@/lib/multi-offer";
 import type { TradeSetup } from "@/lib/trade";
 import { Delta, DeltaText } from "./delta";
-import { AssumptionsForm, Periods, shortDate } from "./trade-result";
+import {
+  AssumptionsForm,
+  Periods,
+  shortDate,
+  SOURCE_LABELS,
+} from "./trade-result";
 import { OfferValues, SimulationSplit } from "./trade-summary";
 
 export function MultiGrades({
@@ -24,13 +29,13 @@ export function MultiGrades({
       <div>
         {grades.map((grade) => {
           const overall = grade.periods.find((p) => p.key === "all")!;
-          const owner = grade.roster_id === setup.me;
+          const yours = grade.roster_id === setup.you;
           return (
             <section className="team-grade" key={grade.roster_id}>
               <div className="section-head">
                 <h3>
                   {grade.name}
-                  {owner ? " (you)" : ""}
+                  {yours ? " (you)" : ""}
                   <span className="pick-detail">{grade.verdict.code}</span>
                 </h3>
                 <p>
@@ -73,7 +78,7 @@ export function MultiGrades({
                   ))}
                   <OfferValues
                     result={{ ...grade, player_values: values }}
-                    sides={{ first: { owner, name: grade.name } }}
+                    sides={{ first: { yours, name: grade.name } }}
                   />
                 </div>
               </details>
@@ -99,7 +104,7 @@ export function MultiGrades({
         ) : null}
         {result.assumptions.map((p) => (
           <p key={p.id}>
-            {p.name} back {shortDate(p.returns_on)} ({p.source})
+            {p.name} back {shortDate(p.returns_on)} ({SOURCE_LABELS[p.source]})
           </p>
         ))}
       </details>

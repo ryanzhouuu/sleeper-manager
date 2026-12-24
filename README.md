@@ -178,7 +178,7 @@ alerts.
 
 ## Trade analyses
 
-The dashboard's `/trade` page compares one roster (yours by default) before and after an
+The dashboard's `/trade` page compares one roster (the configured owner’s by default) before and after an
 offer with any other team, in average points a week for the rest of the season, with a
 likely range and what would change the answer. Anyone with the link can use it. The
 model lives in `sleeper_manager.trades` and runs in the container described in
@@ -225,7 +225,7 @@ completed Sleeper trades. It projects from next week through the playoffs and
 subtracts the value sent from the value received for each team. It skips lineup
 simulations and historical roster reconstruction. The report flags deals with
 draft picks or waiver budget and leaves affected totals unavailable when a player
-has no projection. The owner can search by team or player and filter to their trades.
+has no projection. Visitors can search by team or player and filter to their own team’s trades.
 
 Run one analysis locally with a JSON request on standard input:
 

@@ -8,7 +8,7 @@ import { parseLeagueTrades, type Report } from "@/lib/league-trades";
 import { LeagueReport } from "./league-report";
 import { LeagueHistory } from "./league-trades";
 
-const setup = parseTradeSetup(setupFixture);
+const setup = { ...parseTradeSetup(setupFixture), you: 6 };
 const report = parseLeagueTrades(fixture).result as Report;
 const render = (data: Report) =>
   renderToStaticMarkup(<LeagueReport setup={setup} report={data} />).replaceAll(
@@ -26,6 +26,15 @@ it("shows each side's net above replacement and marks the owner's deal", () => {
   expect(html).toContain("n/a");
   expect(html).toContain("Team 5");
   expect(html).toContain("Team 4");
+});
+
+it('offers no "my trades" filter until a team is picked', () => {
+  const html = renderToStaticMarkup(
+    <LeagueReport setup={{ ...setup, you: undefined }} report={report} />,
+  );
+  expect(html).not.toContain("my trades");
+  expect(html).not.toContain("your trade");
+  expect(render(report)).toContain("my trades");
 });
 
 it("prices the newest trade in the side panel until another is chosen", () => {

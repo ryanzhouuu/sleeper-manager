@@ -7,11 +7,12 @@ import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
 import { TradeView, type TradeState } from "./trade-view";
 
-const setup = parseTradeSetup(setupFixture);
+const setup = { ...parseTradeSetup(setupFixture), you: 6 };
 const { analyses } = parseTrades(tradesFixture);
 const handlers = {
   onReport: vi.fn(),
   onReload: vi.fn(),
+  onTeam: vi.fn(),
   onDraft: vi.fn(),
   onSelect: vi.fn(),
   onAnalyze: vi.fn(),
@@ -133,12 +134,40 @@ describe("picking", () => {
   });
 
   it("starts from the owner's team and never offers a team to itself", () => {
-    const [first, second] = render({}).match(/<select.*?<\/select>/gs)!;
+    const [, first, second] = render({}).match(/<select.*?<\/select>/gs)!;
 
     expect(first).toContain('<option value="6" selected="">My Team (you)');
     expect(first).not.toContain('value="3"');
     expect(second).toContain('<option value="3" selected="">them');
     expect(second).not.toContain('value="6"');
+  });
+
+  it('calls nobody "you" until the visitor picks a team', () => {
+    const html = withoutDialog(
+      render({
+        setup: { ...setup, you: undefined },
+        analyses,
+        selectedId: "done1",
+      }),
+    );
+
+    expect(html).toContain("which team are you?");
+    expect(html).toContain("My Team and them, week 11");
+    expect(html.replace("which team are you?", "")).not.toMatch(/\byou\b/);
+  });
+
+  it('calls the picked team "you", even when it is not the owner\'s', () => {
+    const html = render({
+      setup: { ...setup, you: 3 },
+      analyses,
+      selectedId: "done1",
+    });
+
+    expect(html).toContain("them (you)");
+    expect(html).not.toContain("My Team (you)");
+    expect(html).toContain("My Team and you, week 11");
+    expect(html).toContain('<h3 class="label">My Team</h3>');
+    expect(html).toContain('<h3 class="label">your team</h3>');
   });
 
   it("lists the chosen first team's players on the left", () => {

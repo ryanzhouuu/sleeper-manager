@@ -47,7 +47,10 @@ export interface TradeSetup {
   league_report?: SavedReport;
   week: number;
   last_start_week: number;
+  /** The configured owner's team, which saved offers mean when they name no first team. */
   me: number;
+  /** The visitor's own team, once picked in this browser. Never sent by the Worker. */
+  you?: number;
   teams: TradeTeam[];
 }
 

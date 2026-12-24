@@ -23,7 +23,7 @@ interface Props {
 
 function teamName(id: number, setup: TradeSetup) {
   const team = setup.teams.find((t) => t.roster_id === id);
-  return team ? team.name + (setup.me === id ? " (you)" : "") : "Team " + id;
+  return team ? team.name + (setup.you === id ? " (you)" : "") : "Team " + id;
 }
 
 export function AddTeam({ draft, setup, onDraft }: Props) {

@@ -62,9 +62,9 @@ export function OfferBlock({
   const second = draft.their_roster_id;
   const roster = (id: number) =>
     setup.teams.find((team) => team.roster_id === id);
-  const yours = first === setup.me || second === setup.me;
+  const yours = first === setup.you || second === setup.you;
   const label = (id: number) =>
-    id === setup.me ? "you send" : yours ? "they send" : "sends";
+    id === setup.you ? "you send" : yours ? "they send" : "sends";
   const ready = draft.give.length > 0 && draft.get.length > 0;
   return (
     <section className="block">
@@ -181,7 +181,7 @@ function TeamSelect({
           .map((team) => (
             <option key={team.roster_id} value={team.roster_id}>
               {team.name}
-              {team.roster_id === setup.me ? " (you)" : ""}
+              {team.roster_id === setup.you ? " (you)" : ""}
             </option>
           ))}
       </select>

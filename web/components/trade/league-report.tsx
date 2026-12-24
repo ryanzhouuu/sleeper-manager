@@ -34,12 +34,12 @@ export function LeagueReport({
   const [openId, setOpenId] = useState<string | null>(null);
   const names = new Map(setup.teams.map((t) => [t.roster_id, t.name]));
   const team = (id: number) => names.get(id) ?? `Team ${id}`;
-  const label: TeamLabel = (id) => (id === setup.me ? "you" : team(id));
-  const has = (deal: Deal, id: number) =>
+  const label: TeamLabel = (id) => (id === setup.you ? "you" : team(id));
+  const has = (deal: Deal, id: number | undefined) =>
     deal.sides.some((side) => side.roster_id === id);
   const matches = report.trades.filter(
     (deal) =>
-      (!mine || has(deal, setup.me)) &&
+      (!mine || setup.you === undefined || has(deal, setup.you)) &&
       (teamId === null || has(deal, teamId)) &&
       searchable(
         [
@@ -76,18 +76,20 @@ export function LeagueReport({
               {setup.teams.map((t) => (
                 <option key={t.roster_id} value={t.roster_id}>
                   {t.name}
-                  {t.roster_id === setup.me ? " (you)" : ""}
+                  {t.roster_id === setup.you ? " (you)" : ""}
                 </option>
               ))}
             </select>
-            <label>
-              <input
-                type="checkbox"
-                checked={mine}
-                onChange={(event) => setMine(event.target.checked)}
-              />
-              my trades
-            </label>
+            {setup.you === undefined ? null : (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={mine}
+                  onChange={(event) => setMine(event.target.checked)}
+                />
+                my trades
+              </label>
+            )}
           </div>
           <p className="pick-detail" role="status">
             {matches.length} of {report.trades.length} trades, newest first
@@ -102,7 +104,7 @@ export function LeagueReport({
                 deal={deal}
                 report={report}
                 label={label}
-                mine={has(deal, setup.me)}
+                mine={has(deal, setup.you)}
                 shown={deal === shown}
                 onOpen={() => setOpenId(deal.id === openId ? null : deal.id)}
               />

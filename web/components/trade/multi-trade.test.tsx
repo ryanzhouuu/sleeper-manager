@@ -85,6 +85,7 @@ function render(offer: MultiDraft) {
         submitting: false,
       }}
       onReload={vi.fn()}
+      onTeam={vi.fn()}
       onDraft={vi.fn()}
       onAnalyze={vi.fn()}
       onSelect={vi.fn()}

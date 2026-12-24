@@ -29,6 +29,8 @@ export interface TradeState {
 
 export interface TradeHandlers {
   onReport: (report: SavedReport) => void;
+  /** Undefined clears the visitor's team. */
+  onTeam: (rosterId: number | undefined) => void;
   onReload: () => void;
   onDraft: (draft: Offer) => void;
   onSelect: (analysis: Analysis) => void;
@@ -64,6 +66,7 @@ export function TradeView({
       <Heading>
         <ExplainDialog replacement={setup.league_report?.result.replacement} />
       </Heading>
+      <YourTeam setup={setup} onTeam={handlers.onTeam} />
       <div
         className="trade-switch"
         role="group"
@@ -123,6 +126,35 @@ export function TradeView({
         </div>
       )}
     </main>
+  );
+}
+
+function YourTeam({
+  setup,
+  onTeam,
+}: {
+  setup: TradeSetup;
+  onTeam: (rosterId: number | undefined) => void;
+}) {
+  return (
+    <label className="quiet-choice your-team">
+      your team
+      <select
+        value={setup.you ?? ""}
+        onChange={(event) =>
+          onTeam(event.target.value ? Number(event.target.value) : undefined)
+        }
+      >
+        <option value="">
+          {setup.you === undefined ? "which team are you?" : "none"}
+        </option>
+        {setup.teams.map((team) => (
+          <option key={team.roster_id} value={team.roster_id}>
+            {team.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

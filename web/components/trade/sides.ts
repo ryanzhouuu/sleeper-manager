@@ -1,9 +1,9 @@
-/** Say "you" for the owner's team and use the team's name for any other. */
+/** Say "you" for the visitor's team and use the team's name for any other. */
 import type { TradeResult } from "@/lib/trade";
 
 export interface NamedSide {
   name: string;
-  owner: boolean;
+  yours: boolean;
 }
 
 export interface Sides {
@@ -11,20 +11,20 @@ export interface Sides {
   second: NamedSide;
 }
 
-export function resultSides({ me, them }: TradeResult, owner: number): Sides {
+export function resultSides({ me, them }: TradeResult, you?: number): Sides {
   return {
-    first: { name: me.name, owner: me.roster_id === owner },
-    second: { name: them.name, owner: them.roster_id === owner },
+    first: { name: me.name, yours: me.roster_id === you },
+    second: { name: them.name, yours: them.roster_id === you },
   };
 }
 
-export function teamName({ name, owner }: NamedSide): string {
-  return owner ? "your team" : name;
+export function teamName({ name, yours }: NamedSide): string {
+  return yours ? "your team" : name;
 }
 
 export function did(
-  { name, owner }: NamedSide,
+  { name, yours }: NamedSide,
   verb: "send" | "get" | "drop" | "add",
 ): string {
-  return owner ? `you ${verb}` : `${name} ${verb}s`;
+  return yours ? `you ${verb}` : `${name} ${verb}s`;
 }
