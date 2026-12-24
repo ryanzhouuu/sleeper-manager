@@ -98,6 +98,50 @@ class TradeRefusal(Exception):
         self.players = tuple(players)
 
 
+@dataclass(frozen=True, slots=True)
+class TradeSide:
+    """A recipient's get list identifies where each outgoing player lands."""
+
+    roster_id: int
+    give: tuple[str, ...]
+    get: tuple[str, ...]
+    drops: tuple[str, ...] = ()
+
+
+def validate_exchange(sides: Sequence[TradeSide]) -> None:
+    """Reject incomplete routes, duplicated assets and unrelated swaps bundled together."""
+    if len(sides) < 3 or len({s.roster_id for s in sides}) != len(sides):
+        raise TradeRefusal("invalid_request", "Pick at least three different teams.")
+    for side in sides:
+        if not side.give or not side.get:
+            raise TradeRefusal("invalid_request", "Every team must send and receive a player.")
+        if max(len(side.give), len(side.get)) > MAX_PLAYERS_PER_SIDE:
+            raise TradeRefusal(
+                "invalid_request",
+                f"Each team can send or receive up to {MAX_PLAYERS_PER_SIDE} players.",
+            )
+        if set(side.give).intersection(side.get):
+            raise TradeRefusal("invalid_request", "A team cannot trade with itself.")
+    sent = [p for s in sides for p in s.give]
+    received = [p for s in sides for p in s.get]
+    named = sent + [p for s in sides for p in s.drops]
+    if len(set(named)) != len(named) or sorted(sent) != sorted(received):
+        raise TradeRefusal("invalid_request", "Each player needs one sender and one destination.")
+
+    owners = {p: s.roster_id for s in sides for p in s.give}
+    neighbors: dict[int, set[int]] = {s.roster_id: set() for s in sides}
+    for side in sides:
+        for player in side.get:
+            neighbors[owners[player]].add(side.roster_id)
+            neighbors[side.roster_id].add(owners[player])
+    pending = [sides[0].roster_id]
+    while pending:
+        current = pending.pop()
+        pending.extend(neighbors.pop(current, set()))
+    if neighbors:
+        raise TradeRefusal("invalid_request", "Connect all teams in one trade.")
+
+
 def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
     """Check a request's shape; whether players are still rostered is checked against Sleeper."""
     if not isinstance(payload, Mapping) or payload.get("schema") != 1:
@@ -219,6 +263,8 @@ __all__ = (
     "TeamRoster",
     "TradeRefusal",
     "TradeRequest",
+    "TradeSide",
+    "validate_exchange",
     "game_row",
     "parse_trade_request",
     "trade_payload",

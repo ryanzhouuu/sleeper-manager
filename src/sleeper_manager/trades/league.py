@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sleeper_manager.trades.models import TeamRoster
+from sleeper_manager.trades.models import TeamRoster, TradeSide
 
 
 def player_name(player: str, catalog: Mapping[str, Mapping[str, Any]]) -> str:
@@ -41,4 +41,25 @@ def owned_roster_id(rosters: Sequence[Mapping[str, Any]], user_id: str) -> int |
     return owned[0] if len(owned) == 1 else None
 
 
-__all__ = ("owned_roster_id", "player_name", "team_rosters")
+def pickup_order(
+    rosters: Sequence[Mapping[str, Any]], sides: Sequence[TradeSide]
+) -> tuple[tuple[int, ...], str]:
+    """Fall back for the entire deal when participating teams lack a unique priority."""
+    ids = sorted(s.roster_id for s in sides)
+    positions = {
+        r["roster_id"]: r["settings"].get("waiver_position")
+        for r in rosters
+        if r["roster_id"] in ids and isinstance(r.get("settings"), Mapping)
+    }
+    if (
+        len(positions) != len(ids)
+        or any(type(p) is not int or p < 1 for p in positions.values())
+        or len(set(positions.values())) != len(ids)
+    ):
+        return tuple(ids), "Waiver order unavailable or tied. Pickups use roster ID order."
+    return tuple(
+        sorted(ids, key=positions.__getitem__)
+    ), "Pickups use current Sleeper waiver order."
+
+
+__all__ = ("owned_roster_id", "player_name", "team_rosters", "pickup_order")
