@@ -263,3 +263,33 @@ def test_unreadable_cache_does_not_block_rosters(env: SimpleNamespace) -> None:
     data = _get(env, "/manage/trade-setup").data
     assert data["status"] == "trade_setup"
     assert "league_report" not in data
+
+
+def test_multi_offer_shares_recent_offers_and_deduplicates(env: SimpleNamespace) -> None:
+    sides = [
+        {"roster_id": 6, "give": ["a"], "get": ["x"], "drops": []},
+        {"roster_id": 3, "give": ["x"], "get": ["z"], "drops": []},
+        {"roster_id": 7, "give": ["z"], "get": ["a"], "drops": []},
+    ]
+    _post(env)
+    for _ in range(2):
+        response = _post(
+            env, mode="multi", sides=json.dumps(sides), their_roster_id=None, give=None, get=None
+        )
+        assert response.status == 200
+        newest, older = response.data["analyses"]  # type: ignore[misc]
+        assert newest["request"] == {
+            "mode": "multi",
+            "sides": sides,
+            "returns": {"x": "2027-01-09"},
+            "start_week": 11,
+        }
+        assert older["request"]["give"] == ["a"]
+        assert _get(env, "/manage/trades").data == response.data
+    assert len(env.TRADE_QUEUE.bodies) == 2
+
+
+@pytest.mark.parametrize("sides", ["{", "[]", "null", "[{}]", "[false]", '[{"roster_id":true}]'])
+def test_bad_multi_form_cannot_fall_back_to_two_teams(env: SimpleNamespace, sides: str) -> None:
+    assert _post(env, mode="multi", sides=sides).status == 400
+    assert env.TRADE_QUEUE.bodies == []

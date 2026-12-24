@@ -142,12 +142,66 @@ def validate_exchange(sides: Sequence[TradeSide]) -> None:
         raise TradeRefusal("invalid_request", "Connect all teams in one trade.")
 
 
-def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
+@dataclass(frozen=True, slots=True)
+class MultiTradeRequest:
+    """All participants are explicit, even when the owner takes part."""
+
+    league_id: str
+    user_id: str
+    sides: tuple[TradeSide, ...]
+    returns: Mapping[str, date]
+    start_week: int
+
+
+type Offer = TradeRequest | MultiTradeRequest
+
+
+def offer_sides(request: Offer, owner: int | None) -> tuple[TradeSide, ...]:
+    """Resolve the implicit first roster of an older two-team offer."""
+    if isinstance(request, MultiTradeRequest):
+        return request.sides
+    first = request.my_roster_id or owner
+    if not first or first == request.their_roster_id:
+        raise _invalid("Pick two different teams in this league.")
+    return (
+        TradeSide(first, request.give, request.get, request.my_drops),
+        TradeSide(request.their_roster_id, request.get, request.give, request.their_drops),
+    )
+
+
+def _parse_side(value: object) -> TradeSide:
+    if not isinstance(value, Mapping):
+        raise _invalid("Each team needs a roster and players.")
+    team = value.get("roster_id")
+    if type(team) is not int or team < 1:
+        raise _invalid("Pick a valid team.")
+    return TradeSide(
+        team, _player_ids(value, "give"), _player_ids(value, "get"), _player_ids(value, "drops")
+    )
+
+
+def parse_trade_request(payload: object) -> Offer | LeagueValues:
     """Check a request's shape; whether players are still rostered is checked against Sleeper."""
     if not isinstance(payload, Mapping) or payload.get("schema") != 1:
         raise _invalid("The request format is not supported.")
     if payload.get("mode") == "league_values":
         return LeagueValues(_text(payload, "league_id"), _text(payload, "user_id"))
+    returns, start_week = payload.get("returns", {}), payload.get("start_week")
+    if not isinstance(returns, Mapping) or type(start_week) is not int:
+        raise _invalid("The request is missing a start week or return dates.")
+    try:
+        dates = {str(player): date.fromisoformat(day) for player, day in returns.items()}
+    except (TypeError, ValueError) as error:
+        raise _invalid("A return date is not a valid date.") from error
+    if payload.get("mode") == "multi":
+        raw = payload.get("sides")
+        if not isinstance(raw, list):
+            raise _invalid("List the teams in the trade.")
+        sides = tuple(_parse_side(item) for item in raw)
+        validate_exchange(sides)
+        return MultiTradeRequest(
+            _text(payload, "league_id"), _text(payload, "user_id"), sides, dates, start_week
+        )
     give, get = _player_ids(payload, "give"), _player_ids(payload, "get")
     my_drops, their_drops = _player_ids(payload, "my_drops"), _player_ids(payload, "their_drops")
     named = (*give, *get, *my_drops, *their_drops)
@@ -157,23 +211,14 @@ def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
         raise _invalid(f"A trade can have at most {MAX_PLAYERS_PER_SIDE} players a side.")
     if len(set(named)) != len(named):
         raise _invalid("A player can only appear once.")
-    returns = payload.get("returns", {})
-    their_roster_id, start_week = payload.get("their_roster_id"), payload.get("start_week")
-    if (
-        not isinstance(returns, Mapping)
-        or not isinstance(their_roster_id, int)
-        or not isinstance(start_week, int)
-    ):
-        raise _invalid("The request is missing a team, start week, or return dates.")
+    their_roster_id = payload.get("their_roster_id")
+    if type(their_roster_id) is not int:
+        raise _invalid("The request is missing a team.")
     my_roster_id = payload.get("my_roster_id")
-    if my_roster_id is not None and not isinstance(my_roster_id, int):
+    if my_roster_id is not None and type(my_roster_id) is not int:
         raise _invalid("The first team is not valid.")
     if my_roster_id == their_roster_id:
         raise _invalid("Pick two different teams.")
-    try:
-        dates = {str(player): date.fromisoformat(day) for player, day in returns.items()}
-    except (TypeError, ValueError) as error:
-        raise _invalid("A return date is not a valid date.") from error
     return TradeRequest(
         league_id=_text(payload, "league_id"),
         user_id=_text(payload, "user_id"),
@@ -188,7 +233,7 @@ def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
     )
 
 
-def trade_payload(request: TradeRequest | LeagueValues) -> dict[str, object]:
+def trade_payload(request: Offer | LeagueValues) -> dict[str, object]:
     """The JSON form that ``parse_trade_request`` reads back."""
     if isinstance(request, LeagueValues):
         return {
@@ -196,6 +241,24 @@ def trade_payload(request: TradeRequest | LeagueValues) -> dict[str, object]:
             "mode": "league_values",
             "league_id": request.league_id,
             "user_id": request.user_id,
+        }
+    if isinstance(request, MultiTradeRequest):
+        return {
+            "schema": 1,
+            "mode": "multi",
+            "league_id": request.league_id,
+            "user_id": request.user_id,
+            "sides": [
+                {
+                    "roster_id": side.roster_id,
+                    "give": list(side.give),
+                    "get": list(side.get),
+                    "drops": list(side.drops),
+                }
+                for side in request.sides
+            ],
+            "returns": {p: day.isoformat() for p, day in request.returns.items()},
+            "start_week": request.start_week,
         }
     chosen = {} if request.my_roster_id is None else {"my_roster_id": request.my_roster_id}
     return {
@@ -263,6 +326,9 @@ __all__ = (
     "TeamRoster",
     "TradeRefusal",
     "TradeRequest",
+    "MultiTradeRequest",
+    "Offer",
+    "offer_sides",
     "TradeSide",
     "validate_exchange",
     "game_row",

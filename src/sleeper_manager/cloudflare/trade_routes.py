@@ -1,6 +1,7 @@
 """Owner routes that list rosters and queue trade analyses for the compute Worker."""
 
 import asyncio
+import json
 from datetime import datetime
 from typing import Any
 
@@ -45,6 +46,9 @@ async def submit_trade(
             {
                 "schema": 1,
                 "mode": values.get("mode"),
+                "sides": json.loads(values.get("sides", "null"))
+                if values.get("mode") == "multi"
+                else None,
                 "league_id": str(env.SLEEPER_LEAGUE_ID),
                 "user_id": str(env.SLEEPER_USER_ID),
                 "my_roster_id": _chosen_team(values),
@@ -57,6 +61,8 @@ async def submit_trade(
                 "start_week": _integer(values, "start_week"),
             }
         )
+    except (ValueError, RecursionError):
+        return _rejected("Could not read the teams in the trade.")
     except TradeRefusal as refusal:
         return _rejected(refusal.text)
     if not isinstance(request, LeagueValues):

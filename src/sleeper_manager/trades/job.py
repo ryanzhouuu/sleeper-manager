@@ -18,8 +18,8 @@ from sleeper_manager.trades.comparison import compare
 from sleeper_manager.trades.inputs import league_values, load_inputs
 from sleeper_manager.trades.models import (
     LeagueValues,
+    Offer,
     TradeRefusal,
-    TradeRequest,
     parse_trade_request,
 )
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS
@@ -62,7 +62,7 @@ def main(
 
 
 async def _analyze(
-    request: TradeRequest | LeagueValues,
+    request: Offer | LeagueValues,
     fetch: Callable[..., Awaitable[Any]] | None,
     now: datetime,
     saved: object,

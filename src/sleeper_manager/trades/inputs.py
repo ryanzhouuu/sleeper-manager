@@ -27,15 +27,17 @@ from sleeper_manager.integrations.nba.identity import (
 )
 from sleeper_manager.integrations.nba.mapping import normalize_team
 from sleeper_manager.trades.history import transactions
-from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
+from sleeper_manager.trades.league import owned_roster_id, pickup_order, player_name, team_rosters
 from sleeper_manager.trades.models import (
     GameRow,
     LeagueValues,
+    Offer,
     PlayerOutlook,
     TeamRoster,
     TradeRefusal,
-    TradeRequest,
+    TradeSide,
     game_row,
+    offer_sides,
 )
 from sleeper_manager.trades.outlook import (
     DEFAULT_SETTINGS,
@@ -48,7 +50,7 @@ from sleeper_manager.trades.outlook import (
 )
 from sleeper_manager.trades.roles import adjust_role
 from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable, with_roles
-from sleeper_manager.trades.team_totals import TradeInputs
+from sleeper_manager.trades.team_totals import TradeInputs, roster_players
 from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week, player_week
 
 FREE_AGENT_COUNT = 60
@@ -122,7 +124,7 @@ async def league_values(
 
 
 async def load_inputs(
-    request: TradeRequest,
+    request: Offer,
     fetch: Callable[..., Awaitable[Any]],
     *,
     now: datetime,
@@ -155,7 +157,7 @@ def _source_errors() -> Iterator[None]:
 
 
 async def _fetch_sources(
-    request: TradeRequest | LeagueValues,
+    request: Offer | LeagueValues,
     fetch: Callable[..., Awaitable[Any]],
     now: datetime,
     saved: object,
@@ -178,7 +180,7 @@ async def _fetch_sources(
     return _Sources(week, league, rosters, users, catalog, injuries.records, slow)
 
 
-def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> TradeInputs:
+def _normalize(request: Offer, sources: _Sources, now: datetime) -> TradeInputs:
     league, catalog = sources.league, sources.catalog
     playoff_start = int(league["settings"]["playoff_week_start"])
     if not sources.week < request.start_week < playoff_start:
@@ -187,38 +189,33 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
             f"The trade must start between week {sources.week + 1} and week {playoff_start - 1}.",
         )
     teams = team_rosters(sources.rosters, sources.users)
-    my_roster_id = request.my_roster_id or owned_roster_id(sources.rosters, request.user_id)
-    mine = teams.get(my_roster_id or 0)
-    theirs = teams.get(request.their_roster_id)
-    if mine is None or theirs is None or mine == theirs:
-        raise TradeRefusal("invalid_request", "Pick two different teams in this league.")
+    sides = offer_sides(request, owned_roster_id(sources.rosters, request.user_id))
+    if any(side.roster_id not in teams for side in sides):
+        raise TradeRefusal("invalid_request", "Pick teams in this league.")
+    participants = tuple(teams[s.roster_id] for s in sides)
+    rostered = tuple(player for team in participants for player in roster_players(team))
+    sent = {p for side in sides for p in side.give}
     names = {
         player: player_name(player, catalog)
-        for player in {
-            *catalog,
-            *(player for roster in sources.rosters for player in roster["players"] or ()),
-            *request.give,
-            *request.get,
-            *request.my_drops,
-            *request.their_drops,
-        }
+        for player in {*catalog, *rostered, *sent, *(p for s in sides for p in s.drops)}
     }
-    _check_rosters(request, mine, theirs, names)
-
-    rostered = (*mine.active, *mine.reserve, *theirs.active, *theirs.reserve)
+    _check_rosters(sides, teams, names)
+    priority, priority_note = pickup_order(sources.rosters, sides)
     free_agents, outlooks = _projections(
         sources, now, rostered, request.returns, tuple(LevelSource)
     )
     unknown = [player for player in rostered if player not in outlooks[LevelSource.BLEND]]
-    traded = [names[player] for player in unknown if player in (*request.give, *request.get)]
+    traded = [names[player] for player in unknown if player in sent]
     if traded:
         raise TradeRefusal(
             "missing_estimate", f"There is no estimate for {', '.join(traded)}.", traded
         )
     weeks = tuple(range(request.start_week, playoff_start + PLAYOFF_WEEKS))
     return TradeInputs(
-        mine=mine,
-        theirs=theirs,
+        mine=participants[0],
+        theirs=participants[1],
+        additional=participants[2:],
+        priority=priority,
         free_agents=free_agents,
         outlooks=outlooks,
         names=names,
@@ -233,7 +230,8 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
         reserve_limit=int(league["settings"].get("reserve_slots") or 0),
         weeks=weeks,
         playoff_start=playoff_start,
-        warnings=tuple(f"No estimate for {names[player]}; counted as zero." for player in unknown),
+        warnings=tuple(f"No estimate for {names[player]}; counted as zero." for player in unknown)
+        + ((priority_note,) if len(sides) > 2 else ()),
         data_from=sources.slow.taken_on,
     )
 
@@ -294,15 +292,13 @@ def _projections(
 
 
 def _check_rosters(
-    request: TradeRequest, mine: TeamRoster, theirs: TeamRoster, names: Mapping[str, str]
+    sides: Sequence[TradeSide], teams: Mapping[int, TeamRoster], names: Mapping[str, str]
 ) -> None:
-    my_players = {*mine.active, *mine.reserve}
-    their_players = {*theirs.active, *theirs.reserve}
     gone = [
-        *(player for player in request.give if player not in my_players),
-        *(player for player in request.get if player not in their_players),
-        *(player for player in request.my_drops if player not in my_players),
-        *(player for player in request.their_drops if player not in their_players),
+        player
+        for side in sides
+        for player in (*side.give, *side.drops)
+        if player not in roster_players(teams[side.roster_id])
     ]
     if gone:
         listed = [names[player] for player in gone]

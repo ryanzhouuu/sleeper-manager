@@ -36,6 +36,8 @@ class TradeInputs:
     playoff_start: int
     warnings: tuple[str, ...]
     data_from: date
+    additional: tuple[TeamRoster, ...] = ()
+    priority: tuple[int, ...] = ()
 
 
 def roster_players(team: TeamRoster) -> tuple[str, ...]:

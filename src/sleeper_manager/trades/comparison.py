@@ -1,4 +1,4 @@
-"""Compare two rosters before and after a trade over the rest of the season."""
+"""Compare participating rosters before and after a trade over the rest of the season."""
 
 import hashlib
 import json
@@ -11,9 +11,9 @@ from typing import Any
 
 from sleeper_manager.trades.flips import nearest_flips
 from sleeper_manager.trades.futures import draw_futures
-from sleeper_manager.trades.models import TradeRequest
+from sleeper_manager.trades.models import MultiTradeRequest, Offer, offer_sides
 from sleeper_manager.trades.outlook import LevelSource, OutlookSettings
-from sleeper_manager.trades.rosters import RosterChange, apply_trade
+from sleeper_manager.trades.rosters import RosterChange, apply_exchange
 from sleeper_manager.trades.team_totals import (
     Totals,
     TradeInputs,
@@ -62,7 +62,7 @@ class _Range:
 
 
 def compare(
-    request: TradeRequest,
+    request: Offer,
     inputs: TradeInputs,
     *,
     settings: OutlookSettings,
@@ -71,21 +71,22 @@ def compare(
     """Build the result document; one seed per request and day makes a repeat match."""
     blend = weekly_finishes(inputs, LevelSource.BLEND)
     scores = {player: fmean(week.mean for week in weeks) for player, weeks in blend.items()}
-    my_change, their_change = apply_trade(
-        inputs.mine,
-        inputs.theirs,
-        give=request.give,
-        get=request.get,
+    sides = offer_sides(request, inputs.mine.roster_id)
+    teams = {t.roster_id: t for t in (inputs.mine, inputs.theirs, *inputs.additional)}
+    changes = apply_exchange(
+        teams,
+        sides,
+        priority=inputs.priority
+        if isinstance(request, MultiTradeRequest)
+        else (inputs.theirs.roster_id, inputs.mine.roster_id),
         value=scores,
         free_agents=inputs.free_agents,
         active_limit=inputs.active_limit,
         reserve_limit=inputs.reserve_limit,
         reserve_ok=inputs.reserve_eligible.__contains__,
-        my_drops=request.my_drops,
-        their_drops=request.their_drops,
     )
-    teams = (inputs.mine, my_change.roster, inputs.theirs, their_change.roster)
-    involved = tuple(sorted({player for team in teams for player in roster_players(team)}))
+    rosters = (*teams.values(), *(change.roster for change in changes.values()))
+    involved = sorted({player for team in rosters for player in roster_players(team)})
     futures = draw_futures(
         {
             player: inputs.outlooks[LevelSource.BLEND][player].level
@@ -98,55 +99,96 @@ def compare(
         settings=settings,
     )
 
-    periods = _periods(inputs)
-    ranges: dict[LevelSource, dict[str, _Range]] = {}
-    for source in LevelSource:
-        weekly = blend if source is LevelSource.BLEND else weekly_finishes(inputs, source)
-        now, after = (
-            team_totals(team, inputs, source, weekly, futures, settings.team_scale)
-            for team in teams[:2]
-        )
-        ranges[source] = {
-            key: _summarize(now, after, inputs.weeks, weeks) for key, weeks in periods.items()
+    traded = tuple(p for side in sides for p in side.give)
+    common = {
+        "schema": 1,
+        "computed_at": computed_at.isoformat(),
+        "data_from": inputs.data_from.isoformat(),
+        "start_week": request.start_week,
+        "player_values": _player_values(traded, inputs, scores),
+        "assumptions": _assumptions((*traded, *involved), inputs),
+        "warnings": list(inputs.warnings),
+    }
+    weekly = {
+        source: blend if source is LevelSource.BLEND else weekly_finishes(inputs, source)
+        for source in LevelSource
+    }
+
+    def ranges_for(roster_id: int) -> dict[LevelSource, dict[str, _Range]]:
+        """Reuse the same futures across teams, estimates and both roster states."""
+        ranges = {}
+        for source, finishes in weekly.items():
+            now, after = (
+                team_totals(team, inputs, source, finishes, futures, settings.team_scale)
+                for team in (teams[roster_id], changes[roster_id].roster)
+            )
+            ranges[source] = {
+                key: _summarize(now, after, inputs.weeks, weeks)
+                for key, weeks in _periods(inputs).items()
+            }
+        return ranges
+
+    if isinstance(request, MultiTradeRequest):
+        return {
+            **common,
+            "grades": [
+                {
+                    "roster_id": side.roster_id,
+                    "name": teams[side.roster_id].name,
+                    "give": _named(side.give, inputs),
+                    "get": _named(side.get, inputs),
+                    "changes": _roster_moves(changes[side.roster_id], inputs),
+                    **_grade(ranges_for(side.roster_id), teams[side.roster_id].name),
+                }
+                for side in sides
+            ],
         }
+
+    my_change, their_change = changes[inputs.mine.roster_id], changes[inputs.theirs.roster_id]
+    ranges = ranges_for(inputs.mine.roster_id)
     their_now, their_after = (
         team_totals(team, inputs, LevelSource.BLEND, blend, futures, settings.team_scale)
-        for team in teams[2:]
+        for team in (inputs.theirs, their_change.roster)
     )
     theirs = _summarize(their_now, their_after, inputs.weeks, inputs.weeks)
-    overall = ranges[LevelSource.BLEND]["all"]
-    verdict = _verdict(ranges)
     team = "Your team" if request.my_roster_id is None else inputs.mine.name
     flips = (
         nearest_flips(
             request,
             inputs,
-            before=teams[0],
-            after=teams[1],
+            before=inputs.mine,
+            after=my_change.roster,
             weekly=blend,
             futures=futures[:FLIP_FUTURE_COUNT],
         )
-        if verdict in (VerdictCode.HELPS, VerdictCode.HURTS)
+        if _verdict(ranges) in (VerdictCode.HELPS, VerdictCode.HURTS)
         else []
     )
     return {
-        "schema": 1,
-        "computed_at": computed_at.isoformat(),
-        "data_from": inputs.data_from.isoformat(),
-        "start_week": request.start_week,
+        **common,
+        **_grade(ranges, team),
+        "flips": flips,
+        "their_change": _change(theirs),
         "me": {"roster_id": inputs.mine.roster_id, "name": inputs.mine.name},
         "them": {"roster_id": inputs.theirs.roster_id, "name": inputs.theirs.name},
         "give": _named(request.give, inputs),
         "get": _named(request.get, inputs),
-        "player_values": _player_values(request, inputs, scores),
+        "changes": {
+            "mine": _roster_moves(my_change, inputs),
+            "theirs": _roster_moves(their_change, inputs),
+        },
+    }
+
+
+def _grade(ranges: Mapping[LevelSource, Mapping[str, _Range]], team: str) -> dict[str, object]:
+    """Use the same verdict thresholds for every participant."""
+    overall = ranges[LevelSource.BLEND]["all"]
+    verdict = _verdict(ranges)
+    return {
         "simulations": {
             "total": overall.total,
             "improved": overall.improved,
             "unchanged": overall.unchanged,
-        },
-        "changes": {
-            "mine": _roster_moves(my_change, inputs),
-            "theirs": _roster_moves(their_change, inputs),
         },
         "periods": [
             {
@@ -162,15 +204,11 @@ def compare(
             {"key": source.value, "change": round(found["all"].change, 1)}
             for source, found in ranges.items()
         ],
-        "flips": flips,
-        "assumptions": _assumptions((*request.give, *request.get, *involved), inputs),
-        "their_change": _change(theirs),
-        "warnings": list(inputs.warnings),
     }
 
 
 def _player_values(
-    request: TradeRequest, inputs: TradeInputs, scores: Mapping[str, float]
+    players: Sequence[str], inputs: TradeInputs, scores: Mapping[str, float]
 ) -> dict[str, object]:
     """Freeze the benchmark before either roster claims a free agent."""
     pool = (player for player in inputs.free_agents if player in scores)
@@ -181,15 +219,16 @@ def _player_values(
             if best is not None
             else None
         ),
-        "weekly_points": {
-            player: round(scores[player], 1) for player in (*request.give, *request.get)
-        },
+        "weekly_points": {player: round(scores[player], 1) for player in players},
     }
 
 
-def _seed(request: TradeRequest, computed_at: datetime) -> int:
+def _seed(request: Offer, computed_at: datetime) -> int:
     day = computed_at.astimezone(FANTASY_ZONE).date()
-    content = json.dumps([asdict(request), day], sort_keys=True, default=str)
+    fields = asdict(request)
+    if isinstance(request, MultiTradeRequest):
+        fields["sides"] = sorted(fields["sides"], key=lambda side: side["roster_id"])
+    content = json.dumps([fields, day], sort_keys=True, default=str)
     return int(hashlib.sha256(content.encode()).hexdigest()[:16], 16)
 
 

@@ -184,6 +184,16 @@ likely range and what would change the answer. It asks for the owner access key.
 model lives in `sleeper_manager.trades` and runs in the container described in
 [infra/compute](infra/compute/README.md); nothing is sent to Sleeper.
 
+Multi-team offers use `mode=multi` and a JSON `sides` array. Each entry has a
+`roster_id` and lists of player IDs in `give`, `get` and optional `drops`.
+Every team sends and receives one to eight players. Each player moves once,
+and the transfers must connect all teams. The analyzer checks current ownership,
+settles all rosters together and returns a `grades` entry per team. Teams fill
+new vacancies from one pool in Sleeper waiver order, one pickup per round.
+Missing or tied priority among participants triggers a visible fallback to
+ascending roster ID. This models priority without predicting bids or other claims.
+Two-team offers retain the other team's first choice of pickups.
+
 The result counts how often your team's average weekly score goes up, stays the
 same or goes down across 200 paired simulations. Each pair uses the same player
 performance and absence draws before and after the offer. These are scoring

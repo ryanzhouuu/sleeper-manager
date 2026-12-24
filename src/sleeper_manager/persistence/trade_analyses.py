@@ -8,7 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from sleeper_manager.persistence.d1 import D1StateRepository
-from sleeper_manager.trades.models import LeagueValues, TradeRequest, trade_payload
+from sleeper_manager.trades.models import LeagueValues, Offer, trade_payload
 
 REUSE_FOR = timedelta(minutes=10)
 GIVE_UP_AFTER = timedelta(minutes=10)
@@ -19,7 +19,7 @@ _PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id"})
 class D1TradeAnalyses(D1StateRepository):
     """Reuse D1 decoding without expanding the scheduler repository's interface."""
 
-    async def submit(self, request: TradeRequest | LeagueValues, now: datetime) -> tuple[str, bool]:
+    async def submit(self, request: Offer | LeagueValues, now: datetime) -> tuple[str, bool]:
         """Return the analysis id and whether it is new and still needs queueing.
 
         A saved refusal is not reused, since its cause may already be gone.
@@ -61,7 +61,7 @@ class D1TradeAnalyses(D1StateRepository):
         rows = await self._all(
             "SELECT analysis_id,request_json,status,result_json,error,created_at,started_at "
             "FROM trade_analyses WHERE league_id=? "
-            "AND COALESCE(json_extract(request_json,'$.mode'),'offer')='offer' "
+            "AND COALESCE(json_extract(request_json,'$.mode'),'offer') IN ('offer','multi') "
             "ORDER BY created_at DESC,rowid DESC LIMIT ?",
             league_id,
             _LIST_LENGTH,
@@ -101,7 +101,7 @@ class D1TradeAnalyses(D1StateRepository):
         return data
 
 
-def _encode(request: TradeRequest | LeagueValues) -> tuple[str, str]:
+def _encode(request: Offer | LeagueValues) -> tuple[str, str]:
     content = json.dumps(trade_payload(request), sort_keys=True)
     return content, sha256(content.encode()).hexdigest()
 
