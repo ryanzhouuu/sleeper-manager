@@ -236,12 +236,18 @@ def test_history_matches_current_offer_prices_and_marks_unavailable_players() ->
     assert prices["data_from"] == "2026-12-22"
 
 
-def test_prices_cover_every_rostered_player_without_any_trades() -> None:
+def test_prices_cover_every_nba_player_without_any_trades() -> None:
     sources = FakeSources()
 
     _, prices = _run(sources, LEAGUE)
 
     rostered = {player for roster in sources.rosters for player in roster["players"]}
+    others = prices["weekly_points"].keys() - rostered
     assert prices["trades"] == []
-    assert prices["weekly_points"].keys() == rostered
+    assert rostered <= prices["weekly_points"].keys()
+    assert others
+    assert all(prices["weekly_points"][player] is not None for player in others)
+    assert prices["replacement"]["weekly_points"] in {
+        prices["weekly_points"][player] for player in others
+    }
     assert prices["weekly_points"]["a"] > prices["replacement"]["weekly_points"]

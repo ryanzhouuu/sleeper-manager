@@ -99,7 +99,7 @@ owner. Responses use `Referrer-Policy: same-origin` and accept
 
 `GET /manage/trade-setup` returns every roster for the player picker, and `GET /manage/trades`
 the newest ten offer analyses. To price completed deals and every
-rostered player, send `mode=league_values` to `POST /manage/trade`. Poll `GET /manage/league-trades`
+NBA player, send `mode=league_values` to `POST /manage/trade`. Poll `GET /manage/league-trades`
 for that report. It includes completed deals from week zero through this week,
 newest first, with today’s player projections. Repeated requests reuse a job
 for ten minutes. Completed reports include `saved_at` and `fresh_until` timestamps.

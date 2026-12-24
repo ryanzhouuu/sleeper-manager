@@ -85,7 +85,7 @@ class _Sources:
 async def league_values(
     request: LeagueValues, fetch: Callable[..., Awaitable[Any]], *, now: datetime, saved: object
 ) -> dict[str, object]:
-    """Price every rostered player, and each traded one regardless of who owns them today."""
+    """Price every NBA player, listing rostered and traded ones even without a projection."""
     with _source_errors():
         sources = await _fetch_sources(request, fetch, now, saved)
         if owned_roster_id(sources.rosters, request.user_id) is None:
@@ -94,7 +94,8 @@ async def league_values(
             CloudflareSleeperClient(fetch), request.league_id, first=0, last=sources.week
         )
         rostered = {p for roster in sources.rosters for p in roster["players"] or ()}
-        players = sorted(rostered.union(*(deal.adds for deal in deals)))
+        listed = rostered.union(*(deal.adds for deal in deals))
+        players = sorted(listed.union(_nba_players(sources.catalog)))
         free_agents, projections = _projections(sources, now, players, {}, (LevelSource.BLEND,))
         playoff = int(sources.league["settings"]["playoff_week_start"])
         weeks = tuple(range(sources.week + 1, playoff + PLAYOFF_WEEKS))
@@ -114,7 +115,11 @@ async def league_values(
             "data_from": sources.slow.taken_on.isoformat(),
             "start_week": weeks[0],
             "trades": [deal.summary(sources.catalog) for deal in deals],
-            "weekly_points": {p: round(scores[p], 1) if p in scores else None for p in players},
+            "weekly_points": {
+                p: round(scores[p], 1) if p in scores else None
+                for p in players
+                if p in scores or p in listed
+            },
             "replacement": {
                 "name": player_name(best, sources.catalog),
                 "weekly_points": round(scores[best], 1),
@@ -329,13 +334,21 @@ def _histories(
     }
 
 
+def _nba_players(catalog: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
+    return tuple(
+        player
+        for player, record in catalog.items()
+        if record.get("team") and record.get("fantasy_positions")
+    )
+
+
 def _free_agents(
     sources: _Sources, histories: Mapping[str, PlayerHistory], forecasts: Mapping[str, float]
 ) -> tuple[str, ...]:
     taken = {player for roster in sources.rosters for player in roster["players"] or ()}
     levels = {}
-    for player, record in sources.catalog.items():
-        if player in taken or not record.get("team") or not record.get("fantasy_positions"):
+    for player in _nba_players(sources.catalog):
+        if player in taken:
             continue
         history = histories.get(player, PlayerHistory((), 0.0))
         scores = [row.points for row in history.rows if row.points is not None]
