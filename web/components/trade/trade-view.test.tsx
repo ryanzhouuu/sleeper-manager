@@ -114,6 +114,16 @@ describe("picking", () => {
     expect(mine).toContain("<span>n/a</span>");
   });
 
+  it("adds a team from the options under the analyze button", () => {
+    const larger = structuredClone(setup);
+    larger.teams.push({ roster_id: 7, name: "Third", players: [] });
+    const html = render({ setup: larger });
+
+    expect(html.indexOf('class="add-team"')).toBeGreaterThan(
+      html.indexOf('class="analyze"'),
+    );
+  });
+
   it("shows each player's photo", () => {
     expect(render({})).toContain(
       encodeURIComponent(

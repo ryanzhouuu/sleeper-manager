@@ -24,7 +24,7 @@ player value. Offers start next week unless you change it under the analyze butt
 Analyses run on the server. The page checks every second at first and then every three
 while one is unfinished, and a finished one stays under "recent offers".
 
-Use **+ add team** to bring more teams into the same offer. Choose the players each
+Use **+ add team** under the analyze button to bring more teams into the same offer. Choose the players each
 team sends and select a destination beside every player. Each team must send and
 receive one to eight players, and all teams must be connected. **Analyze all teams**
 shows each team's weekly change, range and verdict. Open **grade details** for

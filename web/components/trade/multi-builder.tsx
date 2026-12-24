@@ -65,10 +65,7 @@ export function MultiBuilder({
   );
   return (
     <>
-      <div className="section-head">
-        <h2 className="label">{draft.sides.length}-team offer</h2>
-        <AddTeam draft={draft} setup={setup} onDraft={onDraft} />
-      </div>
+      <h2 className="label">{draft.sides.length}-team offer</h2>
       {draft.sides.map(({ roster_id: id, give, get }) => {
         const roster = setup.teams.find((t) => t.roster_id === id);
         const name = teamName(id, setup);

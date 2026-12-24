@@ -246,6 +246,13 @@
   opacity: 0.5;
 }
 
+.offer-options {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1ch;
+}
+
 .start-week {
   color: var(--accent);
   font-size: 13px;

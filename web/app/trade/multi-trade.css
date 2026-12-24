@@ -1,7 +1,15 @@
+/* Reads as a text link; the menu still opens natively. */
 .trade-page .add-team {
-  align-self: flex-start;
+  appearance: none;
+  width: 11ch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--accent);
-  width: 10rem;
+  font-size: 13px;
+  text-align: right;
+  cursor: pointer;
 }
 
 .send-player {

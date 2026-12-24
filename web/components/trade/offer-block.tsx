@@ -53,7 +53,7 @@ export function OfferBlock({
           >
             {submitting ? "starting…" : (issue ?? "analyze all teams")}
           </button>
-          <StartWeek setup={setup} draft={draft} onDraft={onDraft} />
+          <OfferOptions setup={setup} draft={draft} onDraft={onDraft} />
         </div>
       </section>
     );
@@ -92,7 +92,6 @@ export function OfferBlock({
           onChange={(id) => onDraft(chooseSecondTeam(draft, id))}
         />
       </div>
-      <AddTeam draft={draft} setup={setup} onDraft={onDraft} />
       <ValuesStatus refresh={refresh} />
       <div className="pickers">
         <PlayerPicker
@@ -125,7 +124,7 @@ export function OfferBlock({
               ? "analyze"
               : "pick a player from each team"}
         </button>
-        <StartWeek setup={setup} draft={draft} onDraft={onDraft} />
+        <OfferOptions setup={setup} draft={draft} onDraft={onDraft} />
       </div>
     </section>
   );
@@ -139,6 +138,20 @@ function ValuesStatus({ refresh }: { refresh: Refresh }) {
         ? "updating player values…"
         : "player values could not be updated."}
     </p>
+  );
+}
+
+/** Choices most offers leave alone, kept small under the analyze button. */
+function OfferOptions(props: {
+  setup: TradeSetup;
+  draft: Offer;
+  onDraft: (draft: Offer) => void;
+}) {
+  return (
+    <div className="offer-options">
+      <StartWeek {...props} />
+      <AddTeam {...props} />
+    </div>
   );
 }
 
