@@ -4,6 +4,12 @@
   width: 10rem;
 }
 
+.send-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
 .route-team,
 .team-grade,
 .grade-detail {
@@ -33,7 +39,7 @@
 }
 
 .route-player select,
-.route-team > select {
+.send-player > :first-child {
   min-width: 0;
   width: 100%;
   text-overflow: ellipsis;

@@ -1,3 +1,4 @@
+import type { Report } from "@/lib/league-trades";
 import { signed } from "@/lib/trade-draft";
 
 /** Color follows the displayed tenth, so a change shown as 0.0 stays white. */
@@ -9,6 +10,21 @@ export function Delta({ value }: { value: number | null }) {
     <span className="delta" data-sign={sign}>
       {shown}
     </span>
+  );
+}
+
+/** Without a benchmark the number is a plain total, so it carries no sign or color. */
+export function ReportAmount({
+  value,
+  report,
+}: {
+  value: number | null;
+  report: Report;
+}) {
+  return report.replacement ? (
+    <Delta value={value} />
+  ) : (
+    <span>{value?.toFixed(1) ?? "n/a"}</span>
   );
 }
 

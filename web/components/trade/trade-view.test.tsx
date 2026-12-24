@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import leagueFixture from "@/test/fixtures/league-trades.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { parseTrades, parseTradeSetup } from "@/lib/trade";
@@ -95,6 +96,22 @@ describe("picking", () => {
         analyze,
       )?.[0],
     ).not.toContain("disabled");
+  });
+
+  it("shows each player's value, highest first", () => {
+    const reversed = structuredClone(setupFixture);
+    reversed.teams[0].players.reverse();
+    const priced = parseTradeSetup({
+      ...reversed,
+      league_report: leagueFixture,
+    });
+    const html = render({ setup: priced });
+    const mine = html.slice(html.indexOf('aria-label="players from My Team"'));
+
+    expect(mine.indexOf("Luka")).toBeLessThan(mine.indexOf("Bench"));
+    expect(mine).toContain(delta("+24.7", 1));
+    expect(mine).toContain(delta("−1.3", -1));
+    expect(mine).toContain("<span>n/a</span>");
   });
 
   it("shows each player's photo", () => {

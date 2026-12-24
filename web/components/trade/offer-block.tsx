@@ -7,16 +7,20 @@ import {
   togglePlayer,
 } from "@/lib/trade-draft";
 import { exchangeIssue, type Offer } from "@/lib/multi-offer";
+import type { SavedReport } from "@/lib/league-trades";
+import { needsValues } from "@/lib/roster-sort";
 import { AddTeam, MultiBuilder } from "./multi-builder";
 import type { TradeSetup } from "@/lib/trade";
 import { FaceOff } from "./headshots";
 import { PlayerPicker } from "./player-picker";
+import { useReportRefresh, type Refresh } from "./use-report-refresh";
 
 export function OfferBlock({
   setup,
   draft,
   message,
   submitting,
+  onReport,
   onDraft,
   onAnalyze,
 }: {
@@ -24,14 +28,21 @@ export function OfferBlock({
   draft: Offer;
   message: string | null;
   submitting: boolean;
+  onReport: (report: SavedReport) => void;
   onDraft: (draft: Offer) => void;
   onAnalyze: (draft: Offer) => void;
 }) {
+  const [refresh] = useReportRefresh(
+    () => needsValues(setup, Date.now()),
+    onReport,
+  );
+  const report = setup.league_report?.result;
   if ("sides" in draft) {
     const issue = exchangeIssue(draft.sides);
     return (
       <section className="block">
         <MultiBuilder draft={draft} setup={setup} onDraft={onDraft} />
+        <ValuesStatus refresh={refresh} />
         <div className="offer-submit">
           {message ? <p role="alert">{message}</p> : null}
           <button
@@ -82,14 +93,17 @@ export function OfferBlock({
         />
       </div>
       <AddTeam draft={draft} setup={setup} onDraft={onDraft} />
+      <ValuesStatus refresh={refresh} />
       <div className="pickers">
         <PlayerPicker
           team={roster(first)}
+          report={report}
           chosen={draft.give}
           onToggle={(id) => onDraft(togglePlayer(draft, "give", id))}
         />
         <PlayerPicker
           team={roster(second)}
+          report={report}
           chosen={draft.get}
           onToggle={(id) => onDraft(togglePlayer(draft, "get", id))}
         />
@@ -114,6 +128,17 @@ export function OfferBlock({
         <StartWeek setup={setup} draft={draft} onDraft={onDraft} />
       </div>
     </section>
+  );
+}
+
+function ValuesStatus({ refresh }: { refresh: Refresh }) {
+  if (refresh === "ready") return null;
+  return (
+    <p className="pick-detail" role="status">
+      {refresh === "loading"
+        ? "updating player values…"
+        : "player values could not be updated."}
+    </p>
   );
 }
 

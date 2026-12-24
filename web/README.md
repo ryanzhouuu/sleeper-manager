@@ -14,7 +14,9 @@ Signed numbers are green, red, or white at zero. "How to read this" holds the
 definitions.
 
 **Build an offer** starts with two teams, including yours by default. Pick players from each
-roster, then analyze. The result shows both teams' change in projected weekly points
+roster, then analyze. Each roster sorts by value or name, in either direction, and shows
+each player's value above the best projected free agent. The page asks for new values
+when the saved ones are over 12 hours old or miss a rostered player. The result shows both teams' change in projected weekly points
 through the playoffs, how often the first team's score improves in simulations, and each
 player's value above the best projected free agent in the model's pool. The team
 projection accounts for lineup slots and roster moves, so it can differ from the net
@@ -54,6 +56,7 @@ sessions, CSRF proofs, and row versions remain authoritative.
 
 Deploy the updated Worker before the updated web app. For trades between two other teams,
 deploy `infra/compute` before both: older servers ignore the first team and analyze yours.
+Older compute images also price only traded players, so other values read "n/a".
 
 ## Deploy to Vercel
 

@@ -19,6 +19,7 @@ export interface Report {
   start_week: number;
   trades: Deal[];
   replacement: { name: string; weekly_points: number } | null;
+  /** Every rostered or traded player; reports from older servers hold traded ones only. */
   weekly_points: Record<string, number | null>;
 }
 
@@ -141,7 +142,10 @@ export function parseLeagueTrades(value: unknown): LeagueTrades {
     };
   const trades = list(data.trades, deal);
   const scores = row(data.weekly_points);
-  const ids = new Set(trades.flatMap((d) => Object.keys(d.names)));
+  const ids = new Set([
+    ...Object.keys(scores),
+    ...trades.flatMap((d) => Object.keys(d.names)),
+  ]);
   const weekly_points = Object.fromEntries(
     [...ids].map((id) => [id, scores[id] === null ? null : points(scores[id])]),
   );

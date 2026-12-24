@@ -7,7 +7,7 @@ import {
   type Report,
 } from "@/lib/league-trades";
 import type { TradeSetup } from "@/lib/trade";
-import { Delta } from "./delta";
+import { ReportAmount } from "./delta";
 import { FaceOff, Headshot } from "./headshots";
 import { PlayerValues } from "./player-values";
 import { TeamRanking } from "./team-ranking";
@@ -135,21 +135,6 @@ export function LeagueReport({
   );
 }
 
-/** Without a benchmark the number is a plain total, so it carries no sign or color. */
-function SideAmount({
-  value,
-  report,
-}: {
-  value: number | null;
-  report: Report;
-}) {
-  return report.replacement ? (
-    <Delta value={value} />
-  ) : (
-    <span>{value?.toFixed(1) ?? "n/a"}</span>
-  );
-}
-
 function DealRow({
   deal,
   report,
@@ -182,7 +167,7 @@ function DealRow({
           <span key={side.roster_id}>
             <span className="deal-team">
               <span>{label(side.roster_id)}</span>
-              <SideAmount value={sideValue(side, report)} report={report} />
+              <ReportAmount value={sideValue(side, report)} report={report} />
             </span>
             <span className="pick-detail">
               got{" "}
@@ -222,7 +207,7 @@ function DealDetail({
           <div key={side.roster_id}>
             <h3>{label(side.roster_id)}</h3>
             <p className="big-number">
-              <SideAmount value={sideValue(side, report)} report={report} />
+              <ReportAmount value={sideValue(side, report)} report={report} />
             </p>
             <p className="pick-detail">
               {benchmark === null ? "projected Lock-In total" : "net value"}

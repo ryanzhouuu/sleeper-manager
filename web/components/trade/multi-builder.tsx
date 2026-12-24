@@ -6,8 +6,14 @@ import {
   type MultiDraft,
   type Offer,
 } from "@/lib/multi-offer";
-import type { TradeSetup } from "@/lib/trade";
+import { useState } from "react";
+import { packageValue, type Report } from "@/lib/league-trades";
+import { sortPlayers, type Sort } from "@/lib/roster-sort";
+import type { TradeSetup, TradeTeam } from "@/lib/trade";
+import { signed } from "@/lib/trade-draft";
+import { ReportAmount } from "./delta";
 import { Headshot } from "./headshots";
+import { SortSelect } from "./player-picker";
 
 interface Props {
   draft: Offer;
@@ -53,6 +59,7 @@ export function MultiBuilder({
   setup,
   onDraft,
 }: Props & { draft: MultiDraft }) {
+  const report = setup.league_report?.result;
   const players = new Map(
     setup.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)),
   );
@@ -84,7 +91,17 @@ export function MultiBuilder({
               return (
                 <div className="route-player" key={player}>
                   <Headshot id={player} />
-                  <span className="player-name">{label}</span>
+                  <span className="player-name">
+                    {label}
+                    {report ? (
+                      <span className="pick-detail">
+                        <ReportAmount
+                          value={packageValue([player], report)}
+                          report={report}
+                        />
+                      </span>
+                    ) : null}
+                  </span>
                   <select
                     aria-label={`send ${label} to`}
                     value={recipient?.roster_id ?? ""}
@@ -122,37 +139,13 @@ export function MultiBuilder({
                 </div>
               );
             })}
-            <select
-              aria-label={`add player from ${name}`}
-              value=""
-              disabled={
-                give.length >= 8 ||
-                !roster ||
-                give.length === roster.players.length
-              }
-              onChange={(event) =>
-                onDraft(routePlayer(draft, event.target.value, id, null))
-              }
-            >
-              <option disabled value="">
-                {roster ? "+ send player" : "roster unavailable"}
-              </option>
-              {roster?.players
-                .filter((p) => !give.includes(p.id))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {[
-                      p.name,
-                      p.nba_team,
-                      p.positions.join("/"),
-                      p.reserve ? "reserve" : "",
-                      p.injury_status,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </option>
-                ))}
-            </select>
+            <SendPlayer
+              name={name}
+              roster={roster}
+              report={report}
+              sent={give}
+              onSend={(player) => onDraft(routePlayer(draft, player, id, null))}
+            />
             <p className="pick-detail">
               receives ·{" "}
               {get.map((p) => players.get(p)?.name ?? p).join(", ") || "—"}
@@ -162,4 +155,59 @@ export function MultiBuilder({
       })}
     </>
   );
+}
+
+/** A menu can't hold photos, so each option carries the value as text. */
+function SendPlayer({
+  name,
+  roster,
+  report,
+  sent,
+  onSend,
+}: {
+  name: string;
+  roster: TradeTeam | undefined;
+  report: Report | undefined;
+  sent: string[];
+  onSend: (player: string) => void;
+}) {
+  const [sort, setSort] = useState<Sort>("value_desc");
+  const players = sortPlayers(roster?.players ?? [], sort, report);
+  return (
+    <div className="send-player">
+      <select
+        aria-label={`add player from ${name}`}
+        value=""
+        disabled={sent.length >= 8 || !roster || sent.length === players.length}
+        onChange={(event) => onSend(event.target.value)}
+      >
+        <option disabled value="">
+          {roster ? "+ send player" : "roster unavailable"}
+        </option>
+        {players
+          .filter((p) => !sent.includes(p.id))
+          .map((p) => (
+            <option key={p.id} value={p.id}>
+              {[
+                p.name,
+                report ? valueText(p.id, report) : "",
+                p.nba_team,
+                p.positions.join("/"),
+                p.reserve ? "reserve" : "",
+                p.injury_status,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </option>
+          ))}
+      </select>
+      <SortSelect team={name} value={sort} onChange={setSort} />
+    </div>
+  );
+}
+
+function valueText(player: string, report: Report): string {
+  const value = packageValue([player], report);
+  if (value === null) return "n/a";
+  return report.replacement ? signed(value) : value.toFixed(1);
 }

@@ -94,6 +94,7 @@ export function TradeView({
               draft={draft}
               message={state.message}
               submitting={state.submitting}
+              onReport={handlers.onReport}
               onDraft={handlers.onDraft}
               onAnalyze={handlers.onAnalyze}
             />
