@@ -240,6 +240,45 @@
 }
 
 /* Result */
+.loading-bar {
+  position: relative;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  background: var(--rule);
+}
+
+.loading-bar::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 30%;
+  background: var(--accent);
+  animation: loading-slide 1.5s ease-in-out infinite;
+}
+
+@keyframes loading-slide {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar::before {
+    width: 100%;
+    animation: loading-pulse 2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes loading-pulse {
+  from {
+    opacity: 0.3;
+  }
+}
+
 .simulation-bar {
   display: flex;
   height: 0.5rem;

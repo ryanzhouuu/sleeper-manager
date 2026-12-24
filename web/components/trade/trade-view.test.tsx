@@ -147,11 +147,12 @@ describe("picking", () => {
 });
 
 describe("analyses", () => {
-  it("reports progress and that leaving is safe", () => {
+  it("shows a loading bar while the analysis runs", () => {
     const html = select("run1");
 
     expect(html).toContain('role="status"');
-    expect(html).toContain("you can leave this page");
+    expect(html).toContain('role="progressbar"');
+    expect(html).not.toContain("under a minute");
   });
 
   it("shows the change and range for every period", () => {

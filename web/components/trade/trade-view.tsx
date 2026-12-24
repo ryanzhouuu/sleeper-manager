@@ -203,10 +203,14 @@ function AnalysisBlock({
         </div>
       )}
       {isUnfinished(analysis) ? (
-        <p role="status">
-          analyzing… this usually takes under a minute, and you can leave this
-          page.
-        </p>
+        <div>
+          <p role="status">analyzing…</p>
+          <div
+            className="loading-bar"
+            role="progressbar"
+            aria-label="analyzing trade"
+          />
+        </div>
       ) : result === null ? (
         <Problem
           text={
