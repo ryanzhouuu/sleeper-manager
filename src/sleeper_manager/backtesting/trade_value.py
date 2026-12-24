@@ -67,14 +67,10 @@ def ceiling(history: PlayerHistory, level: float, spread: float) -> float:
     return (len(games) * high + 15 * prior) / (len(games) + 15)
 
 
-def displaced(
+def lineup_for(
     roster: Sequence[str], slots: Sequence[str], positions: Positions, scores: Scores
-) -> dict[str, str | None]:
-    """Find the cheapest starter reachable by a newcomer at each position.
-
-    Moving a starter to any of his other slots frees his original slot. A reachable
-    vacancy has zero cost. Equal projections leave the incumbent in place.
-    """
+) -> tuple[dict[int, str], dict[str, tuple[int, ...]]]:
+    """Return chosen starters and their possible slots for substitution analysis."""
     options = {
         p: tuple(i for i, slot in enumerate(slots) if eligible_for_slot(positions[p], slot))
         for p in roster
@@ -96,6 +92,18 @@ def displaced(
         seat(p, set())
         if len(lineup) == len(slots):
             break
+    return lineup, options
+
+
+def displaced(
+    roster: Sequence[str], slots: Sequence[str], positions: Positions, scores: Scores
+) -> dict[str, str | None]:
+    """Find the cheapest starter reachable by a newcomer at each position.
+
+    Moving a starter to any of his other slots frees his original slot. A reachable
+    vacancy has zero cost. Equal projections leave the incumbent in place.
+    """
+    lineup, options = lineup_for(roster, slots, positions, scores)
     result: dict[str, str | None] = {}
     for pos in ("PG", "SG", "SF", "PF", "C"):
         reach = {i for i, slot in enumerate(slots) if eligible_for_slot((pos,), slot)}

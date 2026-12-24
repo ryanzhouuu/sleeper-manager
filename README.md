@@ -251,6 +251,40 @@ The second command also rescores the local regular-season NBA archives for seaso
 end years 2023–2026. These lack archived league rosters and forecasts. Both commands
 print JSON with paired mean absolute error, signed bias (estimate minus result) and
 percentage error reduction. The models share the existing trade calibration constants.
+
+### Replay standalone trade values offline
+
+With the local calibration files, previous-season stats and archived Sunday injury
+reports under `.local/trades/role-evidence`, run
+
+```bash
+uv run python -m sleeper_manager.backtesting.trade_value_experiment --weeks 9
+uv run --extra historical python -m sleeper_manager.backtesting.trade_value_experiment --weeks 9 \
+  --raw .local/model-validation/raw --cases .local/trades/trade-value-cases.jsonl
+```
+
+Use completed weeks only. The optional historical run also needs the 2022 player
+box file in the evidence folder and the local NBA injury archive. `--cache DIR`
+accepts previously rescored `role-games-YEAR.json` rows from the same scoring policy.
+Keep case files private. The experiment leaves live pricing and team verdicts untouched.
+
+At each cutoff, compare adding a player versus the top projected free agent across
+other rosters. Freeze prices and rosters, refresh starting decisions each Monday,
+then score those decisions under a shared Lock-In rule. The replay uses recorded
+game dates and proxies for returns. Missing required box scores exclude comparisons.
+The optional case file retains weekly lineup points above replacement, a percentile
+composite and the default scaled value (100 per 30 points, without clipping).
+Playoff weeks receive 1.10 times regular weight in the default price.
+
+The league replay uses prior-week rosters. Older seasons use synthetic 12-team
+drafts and approximate positions at weeks 8, 12, 16 and 20 through week 24.
+The rating search uses seasons ending in 2023–25 and checks 2026 separately.
+Weights are ordered by production, availability, ceiling, role retention, position
+and playoff score. Without playoff weeks, the other weights are renormalized.
+Errors and points lost per choice use unscaled lineup points. Pair accuracy
+excludes tied outcomes and gives half credit for tied forecasts. Package trials
+compare one player plus the pickup with two others in a third team's lineup.
+Windows overlap and reuse players, so counts are not independent trades.
 The replay infers a two-week absence after three consecutive recorded misses because
 historical return estimates are unavailable.
 
