@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, TextIO
 
 import httpx
+from pydantic import TypeAdapter
 
 from sleeper_manager.cloudflare.providers import CloudflareESPNProvider, CloudflareSleeperClient
 from sleeper_manager.domain.nba import (
@@ -20,11 +21,15 @@ from sleeper_manager.domain.nba import (
     SourceMetadata,
 )
 from sleeper_manager.domain.nba_season import espn_season_end_year
+from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.integrations.http_fetch import httpx_fetch
 from sleeper_manager.integrations.nba.mapping import NBA_TEAM_NAMES
 from sleeper_manager.integrations.sleeper.game_stats import SCORING_STATS
+from sleeper_manager.trades.models import game_row
+from sleeper_manager.trades.roles import Rotation, roles_enabled, rotations
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
+_ROTATIONS = TypeAdapter(dict[str, Rotation])
 FORMAT = 1
 MAX_CONCURRENT_REQUESTS = 8
 SAVE_REQUEST_TIMEOUT = timedelta(seconds=45)
@@ -46,6 +51,7 @@ class SlowSources:
     forecast: Sequence[Mapping[str, Any]]
     espn_players: Sequence[ProviderPlayer]
     schedules: Mapping[str, Sequence[ScheduledGame]]
+    profiles: Mapping[str, Rotation] | None = None
 
 
 async def fetch_slow_sources(
@@ -114,6 +120,12 @@ def encode(sources: SlowSources) -> dict[str, Any]:
             for team, games in sources.schedules.items()
         },
     }
+    if roles_enabled():
+        # The daily job has no league credentials. Minutes do not require scoring weights.
+        neutral = ScoringPolicy()
+        rows = (game_row(raw, neutral) for raw in sources.stats)
+        profiles = rotations(row for row in rows if row.played_on < sources.taken_on)
+        content["rotations_v1"] = _ROTATIONS.dump_python(profiles, mode="json")
     packed = gzip.compress(json.dumps(content, separators=(",", ":")).encode())
     return {
         "format": FORMAT,
@@ -134,7 +146,13 @@ def decode(document: Mapping[str, Any]) -> SlowSources:
     content = json.loads(gzip.decompress(base64.b64decode(document["data"], validate=True)))
     taken_on = date.fromisoformat(document["taken_on"])
     source = SourceMetadata("espn", "saved", datetime.combine(taken_on, datetime.min.time(), UTC))
+    profiles = None
+    if roles_enabled() and "rotations_v1" in content:
+        profiles = _ROTATIONS.validate_json(json.dumps(content["rotations_v1"]), strict=True)
+        if any(not 0 < p.average <= 100 for p in profiles.values()):
+            raise ValueError("Invalid average minutes")
     return SlowSources(
+        profiles=profiles,
         season=int(document["season"]),
         taken_on=taken_on,
         stats=content["stats"],

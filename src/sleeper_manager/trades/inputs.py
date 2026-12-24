@@ -46,6 +46,7 @@ from sleeper_manager.trades.outlook import (
     player_level,
     player_outlook,
 )
+from sleeper_manager.trades.roles import Rotation, adjust_role, roles_enabled, rotations
 from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable
 from sleeper_manager.trades.team_totals import TradeInputs
 from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week, player_week
@@ -254,7 +255,20 @@ def _projections(
     }
     free_agents = _free_agents(sources, histories, forecasts)
     players = tuple(dict.fromkeys((*rostered, *free_agents)))
-    returns = _return_dates(overrides, sources, players, today)
+    profiles: Mapping[str, Rotation] = {}
+    if roles_enabled():
+        profiles = (
+            sources.slow.profiles
+            if sources.slow.profiles is not None
+            else rotations(row for h in histories.values() for row in h.rows)
+        )
+    needed = dict.fromkeys(players)
+    for player in players:
+        if player in profiles:
+            needed.update(dict.fromkeys(link.player for link in profiles[player].links))
+    teams = {p: normalize_team(catalog.get(p, {}).get("team")) for p in needed}
+    returns = _return_dates(overrides, sources, tuple(needed), today)
+    dates = {p: day for p, (day, _) in returns.items()}
 
     outlooks: dict[LevelSource, dict[str, PlayerOutlook]] = {}
     for source in levels:
@@ -263,7 +277,7 @@ def _projections(
                 player,
                 player_name(player, catalog),
                 tuple(catalog.get(player, {}).get("fantasy_positions") or ()),
-                normalize_team(catalog.get(player, {}).get("team")),
+                teams[player],
                 histories.get(player, PlayerHistory((), 0.0)),
                 forecasts.get(player),
                 source=source,
@@ -274,7 +288,11 @@ def _projections(
             for player in players
         }
         outlooks[source] = {
-            player: outlook for player, outlook in found.items() if outlook is not None
+            player: adjust_role(outlook, histories[player], profiles[player], teams, dates, source)
+            if player in profiles and player in histories
+            else outlook
+            for player, outlook in found.items()
+            if outlook is not None
         }
     return free_agents, outlooks
 

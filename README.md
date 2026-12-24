@@ -199,6 +199,13 @@ player's score and sum each side. Without a projected free agent the benchmark
 is null. These standalone values exclude lineup constraints, automatic moves
 and the adjustments used in the team simulation.
 
+Set `TRADE_ROLE_ADJUSTMENTS=1` in the analysis process to opt into the experimental
+minutes model for both trade tabs. It keeps the same initial 60-player pool. The blended
+and season estimates use recent playing time and up to three current teammates' expected
+return dates. The forecast-only estimate stays independent. The daily snapshot can
+precompute the minutes splits with the same flag. Older saves work without them.
+This is off by default and has no effect on the lineup advisor.
+
 On **League trades**, the analyzer applies today’s player values to this season’s
 completed Sleeper trades. It projects from next week through the playoffs and
 subtracts the value sent from the value received for each team. It skips lineup

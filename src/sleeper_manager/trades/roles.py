@@ -1,5 +1,6 @@
 """Estimate changes in playing time from teammates' reported game appearances."""
 
+import os
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -13,6 +14,11 @@ _RECENT_GAMES = 5
 _RECENT_WEIGHT = 0.5
 _MAX_TEAMMATES = 3
 _PRIOR_GAMES = 6
+
+
+def roles_enabled() -> bool:
+    """Keep the candidate confined to explicitly enabled trade jobs."""
+    return os.environ.get("TRADE_ROLE_ADJUSTMENTS") == "1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +63,8 @@ def rotations(rows: Iterable[GameRow]) -> dict[str, Rotation]:
     games: dict[tuple[str, date], dict[str, float]] = defaultdict(dict)
     latest: dict[str, tuple[date, str]] = {}
     for row in rows:
+        if row.player_id.startswith("TEAM_"):
+            continue
         games[row.team, row.played_on][row.player_id] = row.minutes
         key = row.played_on, row.team
         latest[row.player_id] = max(key, latest.get(row.player_id, key))

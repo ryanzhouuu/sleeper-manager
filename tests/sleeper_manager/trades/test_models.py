@@ -84,3 +84,9 @@ def test_unusable_chosen_team_is_refused(team: object) -> None:
         parse_trade_request({**trade_payload(request()), "my_roster_id": team})
 
     assert refusal.value.code == "invalid_request"
+
+
+@pytest.mark.parametrize("value", [-1, float("nan"), float("inf"), True, "12"])
+def test_unusable_minutes_are_rejected(value: float) -> None:
+    with pytest.raises(ValueError, match="minutes"):
+        game_row(_row({"min": value}), POLICY)
