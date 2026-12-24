@@ -1,11 +1,15 @@
-"""Owner routes that list rosters and queue trade analyses for the compute Worker."""
+"""Public routes that list rosters and queue trade analyses for the compute Worker.
+
+Anyone with the link can use them, so they read no session and answer only for the
+configured league.
+"""
 
 import asyncio
 import json
 from datetime import datetime
 from typing import Any
 
-from sleeper_manager.cloudflare.form_pages import FormPage, page
+from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
 from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
@@ -17,8 +21,22 @@ WARM_SIGNAL = "warm"
 TRADE_READS = frozenset({"/manage/trade-setup", "/manage/trades", "/manage/league-trades"})
 
 
-async def read_trades(path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
-    """Answer a signed-in read; the caller has already checked the session."""
+async def trades(request: Any, path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
+    """Answer one trade route; writes must still come from the app's own origin."""
+    if request.method != ("POST" if path == TRADE_POST else "GET"):
+        return page("Method not allowed", "", status=405)
+    if path in TRADE_READS:
+        return await _read(path, env, fetcher, now=now)
+    if not same_origin(request):
+        return _rejected("Open the trade page again.", status=403)
+    try:
+        values = await form_values(request)
+    except (ValueError, UnicodeError):
+        return _rejected("Reload the page and try again.")
+    return await _submit(values, env, fetcher, now=now)
+
+
+async def _read(path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
     if path == "/manage/trades":
         return await _analyses(env, now)
     try:
@@ -37,10 +55,8 @@ async def read_trades(path: str, env: Any, fetcher: Any, *, now: datetime) -> Fo
     return page("Trade setup", "", data=setup)
 
 
-async def submit_trade(
-    values: dict[str, str], env: Any, fetcher: Any, *, now: datetime
-) -> FormPage:
-    """Save and queue one request; the caller has already checked the session and CSRF."""
+async def _submit(values: dict[str, str], env: Any, fetcher: Any, *, now: datetime) -> FormPage:
+    """Save and queue one request, reusing a recent identical one."""
     try:
         request = parse_trade_request(
             {
@@ -182,9 +198,10 @@ def _return_dates(values: dict[str, str]) -> dict[str, str]:
     return {player: day for player, _, day in pairs}
 
 
-def _rejected(text: str) -> FormPage:
+def _rejected(text: str, *, status: int = 400) -> FormPage:
     title = "Trade not analyzed"
-    return page(title, "", status=400, data={"status": "message", "title": title, "message": text})
+    data: dict[str, object] = {"status": "message", "title": title, "message": text}
+    return page(title, "", status=status, data=data)
 
 
 def _unavailable() -> FormPage:
@@ -195,4 +212,4 @@ def _unavailable() -> FormPage:
     )
 
 
-__all__ = ("TRADE_POST", "TRADE_READS", "read_trades", "submit_trade")
+__all__ = ("TRADE_POST", "TRADE_READS", "trades")

@@ -1,4 +1,4 @@
-"""Only the signed-in owner can read rosters or start an analysis."""
+"""Anyone can read rosters or start an analysis, but only for the configured league."""
 
 import asyncio
 import json
@@ -9,10 +9,9 @@ from types import SimpleNamespace
 import pytest
 
 from sleeper_manager.cloudflare.form_pages import FormPage
-from sleeper_manager.cloudflare.manager_auth import csrf_proof, issue_session
 from sleeper_manager.cloudflare.manager_routes import manage
 from tests.sleeper_manager.cloudflare.form_request_support import request as form_request
-from tests.sleeper_manager.cloudflare.test_manager_controls import SECRET, owner_request
+from tests.sleeper_manager.cloudflare.test_manager_controls import SECRET
 from tests.sleeper_manager.persistence.test_d1 import FakeD1
 from tests.sleeper_manager.persistence.test_manager_store import NOW as SESSION_TIME
 from tests.sleeper_manager.trades.fake_sources import FakeSources
@@ -54,36 +53,44 @@ def env() -> SimpleNamespace:
     )
 
 
+def _call(
+    env: SimpleNamespace,
+    path: str,
+    sources: FakeSources | None = None,
+    *,
+    method: str = "GET",
+    origin: str = "https://worker.test",
+    values: dict[str, str] | None = None,
+) -> FormPage:
+    call = form_request(method, origin, values)
+    call.url = "https://worker.test" + path
+    return asyncio.run(manage(call, env, sources or FakeSources(), now=SESSION_TIME))
+
+
 def _get(env: SimpleNamespace, path: str, sources: FakeSources | None = None) -> FormPage:
-    return asyncio.run(manage(owner_request(path), env, sources or FakeSources(), now=SESSION_TIME))
+    return _call(env, path, sources)
 
 
 def _post(
     env: SimpleNamespace, sources: FakeSources | None = None, **changes: str | None
 ) -> FormPage:
-    session = issue_session(SECRET, SESSION_TIME)
-    values = {"csrf": csrf_proof(SECRET, session), **FORM, **changes}
-    trade = owner_request(
-        "/manage/trade",
-        method="POST",
-        values={name: value for name, value in values.items() if value is not None},
-        session=session,
-    )
-    return asyncio.run(manage(trade, env, sources or FakeSources(), now=SESSION_TIME))
+    values = {name: value for name, value in {**FORM, **changes}.items() if value is not None}
+    return _call(env, "/manage/trade", sources, method="POST", values=values)
 
 
-@pytest.mark.parametrize("path", ("/manage/trade-setup", "/manage/trades", "/manage/league-trades"))
-def test_signed_out_reads_get_the_login_document(env: SimpleNamespace, path: str) -> None:
-    signed_out = form_request()
-    signed_out.url = "https://worker.test" + path
-    sources = FakeSources()
+def test_trades_work_before_an_owner_key_is_configured(env: SimpleNamespace) -> None:
+    env.MANAGER_ACCESS_KEY = ""
 
-    response = asyncio.run(manage(signed_out, env, sources, now=SESSION_TIME))
+    assert _get(env, "/manage/trade-setup").status == 200
+    assert _post(env).status == 200
 
-    assert response.status == 403
-    assert response.data == {"status": "login", "rejected": False}
-    assert "Dončić" not in response.body
-    assert sources.urls == []
+
+def test_opening_trades_leaves_owner_controls_locked(env: SimpleNamespace) -> None:
+    session = _get(env, "/manage").data
+    override = _call(env, "/manage/override", method="POST", values={"action": "lockable"})
+
+    assert (session["signed_in"], session["csrf"]) == (False, None)
+    assert override.status == 403
 
 
 def test_setup_lists_every_team_with_the_owner_marked(env: SimpleNamespace) -> None:
@@ -214,8 +221,10 @@ def test_unusable_trade_is_rejected_without_a_row(
     assert _get(env, "/manage/trades").data["analyses"] == []
 
 
-def test_post_needs_the_csrf_proof(env: SimpleNamespace) -> None:
-    assert _post(env, csrf="wrong").status == 403
+def test_post_must_come_from_the_app(env: SimpleNamespace) -> None:
+    response = _call(env, "/manage/trade", method="POST", origin="https://evil.test", values=FORM)
+
+    assert response.status == 403
     assert env.TRADE_QUEUE.bodies == []
 
 
@@ -224,12 +233,7 @@ def test_post_needs_the_csrf_proof(env: SimpleNamespace) -> None:
     (("/manage/trade", "GET"), ("/manage/trades", "POST"), ("/manage/trade-setup", "POST")),
 )
 def test_other_methods_are_not_allowed(env: SimpleNamespace, path: str, method: str) -> None:
-    session = issue_session(SECRET, SESSION_TIME)
-    call = owner_request(
-        path, method=method, values={"csrf": csrf_proof(SECRET, session)}, session=session
-    )
-
-    assert asyncio.run(manage(call, env, FakeSources(), now=SESSION_TIME)).status == 405
+    assert _call(env, path, method=method).status == 405
 
 
 def test_league_prices_share_the_queue_but_never_replace_offers(env: SimpleNamespace) -> None:

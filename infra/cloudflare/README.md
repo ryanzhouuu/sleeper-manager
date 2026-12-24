@@ -98,17 +98,18 @@ owner. Responses use `Referrer-Policy: same-origin` and accept
 ## Trade analyses
 
 `GET /manage/trade-setup` returns every roster for the player picker, and `GET /manage/trades`
-the newest ten offer analyses. To price completed deals, send `mode=league_values`
-with the CSRF proof to `POST /manage/trade`. Poll `GET /manage/league-trades`
+the newest ten offer analyses. To price completed deals and every
+rostered player, send `mode=league_values` to `POST /manage/trade`. Poll `GET /manage/league-trades`
 for that report. It includes completed deals from week zero through this week,
 newest first, with today’s player projections. Repeated requests reuse a job
 for ten minutes. Completed reports include `saved_at` and `fresh_until` timestamps.
 When available, setup includes the last successful report for the configured league
 and owner as `league_report`, even if a newer request is pending or failed.
-All three reads answer 403 with the login document without a session.
+These routes are public: they need no session or CSRF proof, and the POST only requires
+the same origin. Anyone who can reach the app can read rosters and queue analyses.
 `POST /manage/trade` takes `their_roster_id`, `start_week`, `returns` (`id:YYYY-MM-DD`,
 comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, and
-`their_drops`; it needs the session and CSRF proof. An optional `my_roster_id` compares the
+`their_drops`. An optional `my_roster_id` compares the
 offer from another team's side; without it, the owner's roster is used. Deploy
 `infra/compute` before this Worker, since an older container ignores the field. League and user ids come from the
 environment and are never returned.

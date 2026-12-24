@@ -1,4 +1,4 @@
-"""Owner session routes, tipoff answers, and the entry to trade analyses.
+"""Owner session routes, tipoff answers, and the public entry to trade analyses.
 
 Locks and passes are read from Sleeper, so there is no decision editor.
 """
@@ -20,12 +20,7 @@ from sleeper_manager.cloudflare.manager_auth import (
 )
 from sleeper_manager.cloudflare.manager_context import load_manager_context
 from sleeper_manager.cloudflare.planning_signal import publish_planning_wake
-from sleeper_manager.cloudflare.trade_routes import (
-    TRADE_POST,
-    TRADE_READS,
-    read_trades,
-    submit_trade,
-)
+from sleeper_manager.cloudflare.trade_routes import TRADE_POST, TRADE_READS, trades
 from sleeper_manager.persistence.lock_in_opportunities import LockInOpportunityKey
 from sleeper_manager.persistence.manager_store import D1ManagerStore
 from sleeper_manager.workflows.manager_decisions import ManagerAction, ManagerEdit
@@ -67,9 +62,14 @@ def login_page(*, rejected: bool = False) -> FormPage:
 
 
 async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
-    """GET reports the session; every POST except login needs the session and its CSRF proof."""
+    """GET reports the session; every POST except login needs the session and its CSRF proof.
+
+    Trade routes are public and skip both checks.
+    """
     path = urlparse(str(request.url)).path
-    if path not in _PATHS and path not in TRADE_READS and path != TRADE_POST:
+    if path in TRADE_READS or path == TRADE_POST:
+        return await trades(request, path, env, fetcher, now=now)
+    if path not in _PATHS:
         return page("Not found", "", status=404)
     if request.method not in {"GET", "POST"}:
         return page("Method not allowed", "", status=405)
@@ -78,10 +78,6 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
         return _message("Owner controls unavailable", 503, "Owner access has not been configured.")
     session = read_session(str(request.headers.get("cookie") or ""), secret, now)
     if request.method == "GET":
-        if path in TRADE_READS:
-            if session is None:
-                return replace(login_page(), status=403)
-            return await read_trades(path, env, fetcher, now=now)
         if path != "/manage":
             return page("Method not allowed", "", status=405)
         return page(
@@ -93,8 +89,6 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
                 "csrf": None if session is None else csrf_proof(secret, session),
             },
         )
-    if path in TRADE_READS:
-        return page("Method not allowed", "", status=405)
     if not same_origin(request):
         return _message("Request rejected", 403, "Open the dashboard again.")
     try:
@@ -109,8 +103,6 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
         return _message("Session changed", 403, "Sign in again and retry.")
     if path == "/manage/logout":
         return _redirect(_DASHBOARD, session_cookie("", expired=True))
-    if path == TRADE_POST:
-        return await submit_trade(values, env, fetcher, now=now)
     store = D1ManagerStore(env.sleeper_manager_state)
     if path == "/manage/replan":
         try:
