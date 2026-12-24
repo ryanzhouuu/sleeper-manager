@@ -6,8 +6,8 @@ Worker has. It has no public route. The Python Worker saves a request in the
 the row, runs `python -m sleeper_manager.trades.job` in a container with the request on
 standard input, and saves the JSON it prints.
 
-A request with `mode: "league_values"` prices all players in this season’s completed
-league trades in one job. It uses the same player projections as the offer builder
+A request with `mode: "league_values"` prices every rostered player, and all players in
+this season’s completed league trades, in one job. It uses the same player projections as the offer builder
 and skips the roster simulations. Deploy the updated image before the dashboard Worker.
 
 The container has outbound internet for Sleeper and ESPN, and no database access or

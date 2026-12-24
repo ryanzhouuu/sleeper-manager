@@ -226,10 +226,22 @@ def test_history_matches_current_offer_prices_and_marks_unavailable_players() ->
     ]
     _, prices = _run(sources, LEAGUE)
     _, offer = _run(sources, {**REQUEST, "returns": {}})
-    assert prices["weekly_points"] == {**offer["player_values"]["weekly_points"], "y": None}
+    traded = {**offer["player_values"]["weekly_points"], "y": None}
+    assert {p: prices["weekly_points"][p] for p in traded} == traded
     assert (
         prices["replacement"]["weekly_points"]
         == offer["player_values"]["replacement"]["weekly_points"]
     )
     assert prices["start_week"] == 11
     assert prices["data_from"] == "2026-12-22"
+
+
+def test_prices_cover_every_rostered_player_without_any_trades() -> None:
+    sources = FakeSources()
+
+    _, prices = _run(sources, LEAGUE)
+
+    rostered = {player for roster in sources.rosters for player in roster["players"]}
+    assert prices["trades"] == []
+    assert prices["weekly_points"].keys() == rostered
+    assert prices["weekly_points"]["a"] > prices["replacement"]["weekly_points"]

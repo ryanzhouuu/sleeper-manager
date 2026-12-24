@@ -85,7 +85,7 @@ class _Sources:
 async def league_values(
     request: LeagueValues, fetch: Callable[..., Awaitable[Any]], *, now: datetime, saved: object
 ) -> dict[str, object]:
-    """Price each traded player once, regardless of who owns them today."""
+    """Price every rostered player, and each traded one regardless of who owns them today."""
     with _source_errors():
         sources = await _fetch_sources(request, fetch, now, saved)
         if owned_roster_id(sources.rosters, request.user_id) is None:
@@ -93,7 +93,8 @@ async def league_values(
         deals = await transactions(
             CloudflareSleeperClient(fetch), request.league_id, first=0, last=sources.week
         )
-        players = sorted({p for deal in deals for p in deal.adds})
+        rostered = {p for roster in sources.rosters for p in roster["players"] or ()}
+        players = sorted(rostered.union(*(deal.adds for deal in deals)))
         free_agents, projections = _projections(sources, now, players, {}, (LevelSource.BLEND,))
         playoff = int(sources.league["settings"]["playoff_week_start"])
         weeks = tuple(range(sources.week + 1, playoff + PLAYOFF_WEEKS))
