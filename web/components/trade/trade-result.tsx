@@ -12,7 +12,7 @@ import type {
   TradeSetup,
 } from "@/lib/trade";
 import { Delta } from "./delta";
-import { did, resultSides, type Sides } from "./sides";
+import { did, resultSides } from "./sides";
 import { OfferValues, TradeSummary } from "./trade-summary";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
@@ -32,7 +32,7 @@ const SOURCE_LABELS: Record<ReturnAssumption["source"], string> = {
   assumed: "estimated, no date reported",
 };
 
-function shortDate(day: string): string {
+export function shortDate(day: string): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
     month: "short",
@@ -85,19 +85,37 @@ export function ResultBlock({
       <Assumptions result={result} />
       <AssumptionsForm
         key={result.computed_at}
-        result={result}
-        request={request}
-        sides={sides}
-        mine={roster(firstTeam(request, setup))}
-        theirs={roster(request.their_roster_id)}
+        assumptions={result.assumptions}
+        exchanged={[...result.give, ...result.get]}
+        drops={[
+          [
+            "my_drops",
+            did(sides.first, "drop"),
+            mine.dropped,
+            roster(firstTeam(request, setup)),
+          ],
+          [
+            "their_drops",
+            did(sides.second, "drop"),
+            theirs.dropped,
+            roster(request.their_roster_id),
+          ],
+        ]}
         submitting={submitting}
-        onAnalyze={onAnalyze}
+        onAnalyze={(returns, chosen) =>
+          onAnalyze({
+            ...request,
+            returns,
+            my_drops: chosen("my_drops"),
+            their_drops: chosen("their_drops"),
+          })
+        }
       />
     </>
   );
 }
 
-function Periods({ result }: { result: TradeResult }) {
+export function Periods({ result }: { result: Pick<TradeResult, "periods"> }) {
   return (
     <table className="periods">
       <caption className="label">weekly change by period</caption>
@@ -187,42 +205,37 @@ function Assumptions({ result }: { result: TradeResult }) {
 }
 
 /** Dates and drops the manager can correct; running again keeps the same players. */
-function AssumptionsForm({
-  result,
-  request,
-  sides,
-  mine,
-  theirs,
+export function AssumptionsForm({
+  assumptions,
+  exchanged,
+  drops,
   submitting,
   onAnalyze,
 }: {
-  result: TradeResult;
-  request: TradeDraft;
-  sides: Sides;
-  mine: TradePlayer[];
-  theirs: TradePlayer[];
+  assumptions: ReturnAssumption[];
+  exchanged: NamedPlayer[];
+  drops: [
+    field: string,
+    label: string,
+    dropped: NamedPlayer[],
+    roster: TradePlayer[],
+  ][];
   submitting: boolean;
-  onAnalyze: (draft: TradeDraft) => void;
+  onAnalyze: (
+    returns: TradeDraft["returns"],
+    chosen: (field: string) => string[],
+  ) => void;
 }) {
-  const dated = new Map(
-    result.assumptions.map((player) => [player.id, player]),
+  const dated = new Map(assumptions.map((player) => [player.id, player]));
+  const onTeams = new Set(
+    drops.flatMap(([, , , roster]) => roster.map(({ id }) => id)),
   );
-  const onTeams = new Set([...mine, ...theirs].map(({ id }) => id));
   const players = new Map(
-    [...result.give, ...result.get, ...result.assumptions]
+    [...exchanged, ...assumptions]
       .filter(({ id }) => onTeams.has(id))
       .map(({ id, name }) => [id, name]),
   );
-  const drops = [
-    ["my_drops", did(sides.first, "drop"), result.changes.mine.dropped, mine],
-    [
-      "their_drops",
-      did(sides.second, "drop"),
-      result.changes.theirs.dropped,
-      theirs,
-    ],
-  ] as const;
-  const traded = new Set([...request.give, ...request.get]);
+  const traded = new Set(exchanged.map((p) => p.id));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -238,12 +251,7 @@ function AssumptionsForm({
     const chosen = (field: string) => [
       ...new Set(form.getAll(field).filter((id) => typeof id === "string")),
     ];
-    onAnalyze({
-      ...request,
-      returns,
-      my_drops: chosen("my_drops"),
-      their_drops: chosen("their_drops"),
-    });
+    onAnalyze(returns, chosen);
   }
 
   return (

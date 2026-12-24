@@ -7,7 +7,7 @@ import { did, teamName, type Sides } from "./sides";
 type Counts = NonNullable<TradeResult["simulations"]>;
 
 /** Ties keep their own segment, so the bar always accounts for every simulation. */
-function SimulationSplit({ total, improved, unchanged }: Counts) {
+export function SimulationSplit({ total, improved, unchanged }: Counts) {
   const worse = total - improved - unchanged;
   const percent = (count: number) =>
     `${Math.round((1000 * count) / total) / 10}%`;
@@ -79,8 +79,8 @@ export function OfferValues({
   result,
   sides,
 }: {
-  result: TradeResult;
-  sides: Sides;
+  result: Pick<TradeResult, "give" | "get" | "player_values">;
+  sides: Pick<Sides, "first">;
 }) {
   const values = result.player_values;
   if (!values)

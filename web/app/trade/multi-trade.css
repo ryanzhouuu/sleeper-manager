@@ -1,0 +1,70 @@
+.trade-page .add-team {
+  align-self: flex-start;
+  color: var(--accent);
+  width: 10rem;
+}
+
+.route-team,
+.team-grade,
+.grade-detail {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.route-team,
+.team-grade {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.route-team h3,
+.team-grade h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.route-player {
+  display: grid;
+  align-items: center;
+  gap: 0.5rem;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.route-player select,
+.route-team > select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.grade-change {
+  font-size: 1.6rem;
+  font-weight: 500;
+}
+
+.team-grade .section-head > p {
+  white-space: nowrap;
+}
+
+.grade-detail {
+  padding-top: 0.75rem;
+}
+
+@media (max-width: 34rem) {
+  .route-player {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .route-player select {
+    grid-row: 2;
+    grid-column: 1/4;
+  }
+}
+
+.route-team > .section-head,
+.team-grade > .section-head {
+  border: 0;
+  padding: 0;
+  align-items: center;
+}
