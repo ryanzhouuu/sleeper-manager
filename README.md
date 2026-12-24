@@ -204,7 +204,8 @@ For trade value, `player_values` supplies each traded player's average weekly
 Lock-In projection and the best projected free agent before either team makes
 pickups. The pool considers up to 60 unrostered players by blended per-game
 score, then ranks them by remaining weekly projections including the schedule
-and expected return dates. Subtract the same free agent's score from each
+and expected return dates. Free agents who are ruled out and haven't played this season
+are excluded, since a listed return date doesn't mean they are coming back. Subtract the same free agent's score from each
 player's score and sum each side. Without a projected free agent the benchmark
 is null. These standalone values exclude lineup constraints, automatic moves
 and the adjustments used in the team simulation.

@@ -48,6 +48,22 @@ def test_free_agents_are_the_best_unrostered_players() -> None:
     assert _load(FakeSources()).free_agents == ("f1", "f2")
 
 
+@pytest.mark.parametrize(
+    ("injury", "played", "available"),
+    (("Out", False, False), ("IR", False, False), ("Out", True, True), ("DTD", False, True)),
+)
+def test_free_agents_ruled_out_all_season_are_left_out(
+    injury: str, played: bool, available: bool
+) -> None:
+    sources = FakeSources()
+    sources.catalog["f1"]["injury_status"] = injury
+    sources.injuries = [espn_injury("e-f1", "Out", "2027-01-02")]
+    if played:
+        sources.stats[9].append(sources.game("f1", 9, "2026-12-15", 15.0))
+
+    assert ("f1" in _load(sources).free_agents) is available
+
+
 def test_espn_return_date_is_used() -> None:
     sources = FakeSources()
     sources.injuries = [espn_injury("e-x", "Out", "2027-01-09")]

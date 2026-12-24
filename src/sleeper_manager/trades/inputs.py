@@ -56,6 +56,7 @@ from sleeper_manager.trades.weeks import FANTASY_ZONE, games_by_week, player_wee
 FREE_AGENT_COUNT = 60
 ASSUMED_ABSENCE = timedelta(days=14)
 PLAYOFF_WEEKS = 3
+_DAY_TO_DAY = frozenset({"DTD", "GTD"})
 _BENCH_SLOTS = frozenset({"BN", "IR"})
 _RESERVE_SETTINGS = {
     "Out": "reserve_allow_out",
@@ -345,6 +346,10 @@ def _nba_players(catalog: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
 def _free_agents(
     sources: _Sources, histories: Mapping[str, PlayerHistory], forecasts: Mapping[str, float]
 ) -> tuple[str, ...]:
+    """The best unrostered players, without those ruled out since before the season.
+
+    ESPN lists a return date even for a player who has stepped away from basketball.
+    """
     taken = {player for roster in sources.rosters for player in roster["players"] or ()}
     levels = {}
     for player in _nba_players(sources.catalog):
@@ -352,6 +357,9 @@ def _free_agents(
             continue
         history = histories.get(player, PlayerHistory((), 0.0))
         scores = [row.points for row in history.rows if row.points is not None]
+        injury = sources.catalog[player].get("injury_status")
+        if not scores and injury and injury not in _DAY_TO_DAY:
+            continue
         level = player_level(
             forecasts.get(player), scores, history.extras, LevelSource.BLEND, DEFAULT_SETTINGS
         )
