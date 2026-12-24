@@ -1,5 +1,6 @@
 /** Saved team simulations and standalone player prices have different baselines. */
-import type { NamedPlayer, TradeResult } from "@/lib/trade";
+import { packageValue } from "@/lib/league-trades";
+import type { TradeResult } from "@/lib/trade";
 import { Delta, DeltaText } from "./delta";
 import { PlayerValues } from "./player-values";
 import { did, teamName, type Sides } from "./sides";
@@ -89,31 +90,33 @@ export function OfferValues({
         This offer was saved before player values were available.
       </p>
     );
-  const { replacement, weekly_points } = values;
-  const benchmark = replacement?.weekly_points ?? null;
-  const total = (players: NamedPlayer[]) =>
-    players.reduce(
-      (sum, { id }) => sum + weekly_points[id] - (benchmark ?? 0),
-      0,
-    );
-  const net = total(result.get) - total(result.give);
+  const sent = packageValue(
+    result.give.map((p) => p.id),
+    values,
+  );
+  const received = packageValue(
+    result.get.map((p) => p.id),
+    values,
+  );
+  const net = sent === null || received === null ? null : received - sent;
   return (
     <>
+      {values.replacement && !values.trade_values && (
+        <p className="pick-detail">
+          Saved with the previous values in weekly points above replacement.
+        </p>
+      )}
       <PlayerValues
         label={did(sides.first, "send")}
         players={result.give}
-        scores={weekly_points}
-        benchmark={benchmark}
-        total={total(result.give)}
+        prices={values}
       />
       <PlayerValues
         label={did(sides.first, "get")}
         players={result.get}
-        scores={weekly_points}
-        benchmark={benchmark}
-        total={total(result.get)}
+        prices={values}
       />
-      {benchmark === null ? (
+      {values.replacement === null ? (
         <p className="pick-detail">
           No projected free agent was available, so only projected scores are
           shown.

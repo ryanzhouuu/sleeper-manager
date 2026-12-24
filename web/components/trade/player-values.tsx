@@ -1,3 +1,4 @@
+import { packageValue, type PlayerPrices } from "@/lib/league-trades";
 import type { NamedPlayer } from "@/lib/trade";
 import { Delta } from "./delta";
 import { Headshot } from "./headshots";
@@ -6,21 +7,21 @@ import { Headshot } from "./headshots";
 export function PlayerValues({
   label,
   players,
-  scores,
-  benchmark,
-  total,
+  prices,
 }: {
   label: string;
   players: NamedPlayer[];
-  scores: Record<string, number | null>;
-  benchmark: number | null;
-  total: number | null;
+  prices: PlayerPrices;
 }) {
+  const total = packageValue(
+    players.map((p) => p.id),
+    prices,
+  );
   return (
     <div>
       <div className="section-head">
         <h3 className="label">{label}</h3>
-        {benchmark === null ? (
+        {prices.replacement === null ? (
           <span>{total?.toFixed(1) ?? "n/a"}</span>
         ) : (
           <Delta value={total} />
@@ -28,7 +29,7 @@ export function PlayerValues({
       </div>
       <ul>
         {players.map(({ id, name }) => {
-          const score = scores[id];
+          const score = prices.weekly_points[id];
           return (
             <li key={id} className="player-value">
               <Headshot id={id} />
@@ -40,8 +41,8 @@ export function PlayerValues({
                     : `${score.toFixed(1)} projected`}
                 </span>
               </span>
-              {benchmark === null ? null : (
-                <Delta value={score === null ? null : score - benchmark} />
+              {prices.replacement === null ? null : (
+                <Delta value={packageValue([id], prices)} />
               )}
             </li>
           );

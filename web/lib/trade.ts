@@ -1,6 +1,6 @@
 /** Trade documents from the Worker, checked strictly so a bad one never renders as advice. */
 import { exchangeIssue, type Offer, type MultiResult } from "./multi-offer";
-import { savedReport, type SavedReport } from "./league-trades";
+import { savedReport, tradeValues, type SavedReport } from "./league-trades";
 
 export const PERIOD_KEYS = ["next_two", "regular", "playoffs", "all"] as const;
 export const ESTIMATE_KEYS = ["blend", "forecast", "season"] as const;
@@ -114,6 +114,7 @@ export interface TradeResult {
   player_values?: {
     replacement: (NamedPlayer & { weekly_points: number }) | null;
     weekly_points: Record<string, number>;
+    trade_values?: Record<string, number | null>;
   };
   their_change: Change;
   warnings: string[];
@@ -252,6 +253,14 @@ function playerValues(value: unknown, players: NamedPlayer[]) {
   const values = row(value);
   const scores = row(values.weekly_points);
   return {
+    ...(values.trade_values === undefined
+      ? {}
+      : {
+          trade_values: tradeValues(
+            values.trade_values,
+            players.map((p) => p.id),
+          ),
+        }),
     replacement: nullable(values.replacement, (player) => ({
       ...named(player),
       weekly_points: number(row(player).weekly_points),

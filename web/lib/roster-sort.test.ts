@@ -21,7 +21,8 @@ const roster = [
 ];
 const report: Report = {
   ...(parseLeagueTrades(leagueFixture).result as Report),
-  weekly_points: { none: null, low: 10, high: 40 },
+  weekly_points: { none: null, low: 40, high: 10 },
+  trade_values: { none: null, low: 0, high: 45 },
 };
 const order = (sort: Sort, prices: Report | undefined = report) =>
   sortPlayers(roster, sort, prices).map(({ id }) => id);
@@ -49,6 +50,10 @@ it("asks for new values when they are missing, old, or lack a rostered player", 
         ...leagueFixture,
         result: {
           ...leagueFixture.result,
+          trade_values: {
+            ...leagueFixture.result.trade_values,
+            ...weekly_points,
+          },
           weekly_points: {
             ...leagueFixture.result.weekly_points,
             ...weekly_points,

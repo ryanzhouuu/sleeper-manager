@@ -42,15 +42,19 @@ export function ExplainDialog({
             </dd>
             <dt>value</dt>
             <dd>
-              That score minus the best projected free agent’s
+              How much a player improves other teams’ starting lineups compared
+              with the best available free agent
               {replacement
                 ? `. Right now that is ${replacement.name} (${replacement.weekly_points.toFixed(1)}).`
-                : "."}
+                : "."}{" "}
+              A gain of 30 points per week is worth 100, with no cap. Playoff
+              weeks count 10% more. Extra games give a player more chances to
+              lock in a high score.
             </dd>
             <dt>net value</dt>
             <dd>
-              Value received minus value sent. It assumes everyone starts and
-              ignores past scores.
+              Value received minus value sent. Each player is priced separately,
+              so two players can compete for the same starting spot.
             </dd>
             <dt>pts/week</dt>
             <dd>
@@ -84,7 +88,7 @@ export function ExplainDialog({
             </dd>
             <dt>n/a</dt>
             <dd>
-              A player has no projection, so totals that include them are
+              A player has no estimate, so totals that include them are
               unavailable.
             </dd>
           </dl>

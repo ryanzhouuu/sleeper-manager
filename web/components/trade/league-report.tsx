@@ -1,11 +1,6 @@
 /** Search completed trades on the left; price the chosen one on the right. */
 import { useState, type ReactNode } from "react";
-import {
-  packageValue,
-  sideValue,
-  type Deal,
-  type Report,
-} from "@/lib/league-trades";
+import { sideValue, type Deal, type Report } from "@/lib/league-trades";
 import type { TradeSetup } from "@/lib/trade";
 import { ReportAmount } from "./delta";
 import { FaceOff, Headshot } from "./headshots";
@@ -225,9 +220,7 @@ function DealDetail({
               key={`${side.roster_id}:${key}`}
               label={`${label(side.roster_id)} ${key === "get" ? "received" : "sent"}`}
               players={players(side[key])}
-              scores={report.weekly_points}
-              benchmark={benchmark}
-              total={packageValue(side[key], report)}
+              prices={report}
             />
           ),
         ),

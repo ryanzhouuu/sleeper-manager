@@ -14,7 +14,7 @@ import {
 const report = parseLeagueTrades(fixture).result as Report;
 
 it("counts signed values once per player and refuses partial totals", () => {
-  expect(packageValue(["a", "b"], report)).toBe(23.4);
+  expect(packageValue(["a", "b"], report)).toBe(63.4);
   expect(packageValue(["a", "z"], report)).toBeNull();
   expect(packageValue([], report)).toBe(0);
 });
@@ -78,4 +78,23 @@ it("relays only a validated report alongside the roster setup", () => {
     expect(data.league_report).toBeUndefined();
     expect(data.teams).toEqual(parsed.teams);
   }
+});
+
+it("requires scaled values for new reports and never substitutes scores for unpriced players", () => {
+  for (const trade_values of [
+    undefined,
+    {},
+    { ...report.trade_values, x: "60" },
+  ]) {
+    const league_report = { ...fixture, result: { ...report, trade_values } };
+    expect(
+      parseTradeSetup({ ...setup, league_report }).league_report,
+    ).toBeUndefined();
+  }
+  const data = {
+    ...report,
+    trade_values: { ...report.trade_values, a: 0, b: null },
+  };
+  expect(packageValue(["a"], data)).toBe(0);
+  expect(packageValue(["a", "b"], data)).toBeNull();
 });

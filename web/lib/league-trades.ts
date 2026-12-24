@@ -13,14 +13,19 @@ export interface Deal {
   other_assets: boolean;
 }
 
-export interface Report {
+export interface PlayerPrices {
+  weekly_points: Record<string, number | null>;
+  replacement: { name: string; weekly_points: number } | null;
+  /** Only offers saved before scaled pricing can omit this field. */
+  trade_values?: Record<string, number | null>;
+}
+
+export interface Report extends PlayerPrices {
   schema: 1;
   data_from: string;
   start_week: number;
   trades: Deal[];
-  replacement: { name: string; weekly_points: number } | null;
-  /** Every rostered or traded player; reports from older servers hold traded ones only. */
-  weekly_points: Record<string, number | null>;
+  trade_values: Record<string, number | null>;
 }
 
 export interface SavedReport {
@@ -71,6 +76,14 @@ function points(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new Error("Invalid score");
   return value;
+}
+
+/** Reject partial price maps so a package never mixes two scales. */
+export function tradeValues(value: unknown, ids: Iterable<string>) {
+  const data = row(value);
+  return Object.fromEntries(
+    Array.from(ids, (id) => [id, data[id] === null ? null : points(data[id])]),
+  );
 }
 
 function integer(value: unknown, minimum: number): number {
@@ -165,18 +178,29 @@ export function parseLeagueTrades(value: unknown): LeagueTrades {
         weekly_points: points(best.weekly_points),
       },
       weekly_points,
+      trade_values: tradeValues(data.trade_values, ids),
     },
   };
 }
 
 /** A missing estimate makes the whole package unknown. Compare displayed tenths. */
-export function packageValue(ids: string[], report: Report): number | null {
+export function packageValue(
+  ids: string[],
+  report: PlayerPrices,
+): number | null {
   let tenths = 0;
-  const benchmark = Math.round((report.replacement?.weekly_points ?? 0) * 10);
   for (const id of ids) {
-    const score = report.weekly_points[id];
-    if (score == null) return null;
-    tenths += Math.round(score * 10) - benchmark;
+    if (report.replacement && report.trade_values) {
+      const value = report.trade_values[id];
+      if (value == null) return null;
+      tenths += Math.round(value * 10);
+    } else {
+      const score = report.weekly_points[id];
+      if (score == null) return null;
+      tenths +=
+        Math.round(score * 10) -
+        Math.round((report.replacement?.weekly_points ?? 0) * 10);
+    }
   }
   return tenths / 10;
 }

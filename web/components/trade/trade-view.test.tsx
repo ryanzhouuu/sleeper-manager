@@ -110,7 +110,7 @@ describe("picking", () => {
     const mine = html.slice(html.indexOf('aria-label="players from My Team"'));
 
     expect(mine.indexOf("Luka")).toBeLessThan(mine.indexOf("Bench"));
-    expect(mine).toContain(delta("+24.7", 1));
+    expect(mine).toContain(delta("+64.7", 1));
     expect(mine).toContain(delta("−1.3", -1));
     expect(mine).toContain("<span>n/a</span>");
   });
@@ -245,8 +245,25 @@ describe("analyses", () => {
     expect(html).toContain("worse in 74.5%");
     expect(html).toContain("Available Guard");
     expect(html).toContain("43.5 projected");
+    expect(html).toContain("previous values");
     for (const value of ["+24.5", "−2.5", "+22.0", "+18.0", "−4.0", "−6.9"])
       expect(html).toContain(value);
+  });
+
+  it("sums scaled player values while keeping the projection and simulation distinct", () => {
+    const trades = structuredClone(tradesFixture);
+    const result = trades.analyses[1].result!;
+    Object.assign(result, {
+      player_values: {
+        replacement: { id: "f", name: "Guard", weekly_points: 25.5 },
+        weekly_points: { a: 50, x: 43.5 },
+        trade_values: { a: 105.2, x: 73.9 },
+      },
+    });
+    const html = render({ ...parseTrades(trades), selectedId: "done1" });
+    for (const value of ["+105.2", "+73.9", "−31.3", "43.5 projected", "−6.9"])
+      expect(html).toContain(value);
+    expect(html).not.toContain("previous values");
   });
 
   it("shows a flat projection and avoids pricing against a fictitious replacement", () => {
