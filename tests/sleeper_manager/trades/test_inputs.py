@@ -151,8 +151,23 @@ def test_start_week_must_be_a_later_regular_season_week(week: int) -> None:
     assert refusal.value.code == "invalid_request"
 
 
+def test_any_team_can_be_compared_from_its_own_side() -> None:
+    trade = request(my_roster_id=3, their_roster_id=6, give=("x",), get=("a",))
+
+    inputs = _load(FakeSources(), trade)
+
+    assert (inputs.mine.name, inputs.theirs.name) == ("them", "My Team")
+
+
 @pytest.mark.parametrize(
-    "changes", ({"their_roster_id": 6}, {"their_roster_id": 99}, {"user_id": "Z"})
+    "changes",
+    (
+        {"their_roster_id": 6},
+        {"their_roster_id": 99},
+        {"my_roster_id": 99},
+        {"my_roster_id": 3},
+        {"user_id": "Z"},
+    ),
 )
 def test_unknown_team_is_refused(changes: dict[str, object]) -> None:
     with pytest.raises(TradeRefusal) as refusal:

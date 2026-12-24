@@ -150,6 +150,14 @@ def test_post_queues_the_analysis_and_returns_the_list(env: SimpleNamespace) -> 
     assert '"L"' not in json.dumps(response.data)
 
 
+def test_post_can_name_another_first_team(env: SimpleNamespace) -> None:
+    swapped = {"my_roster_id": "3", "their_roster_id": "6", "give": "x", "get": "a"}
+
+    (analysis,) = _post(env, **swapped).data["analyses"]  # type: ignore[misc]
+
+    assert analysis["request"]["my_roster_id"] == 3
+
+
 def test_repeat_post_does_not_queue_twice(env: SimpleNamespace) -> None:
     first, second = _post(env), _post(env)
 
@@ -188,6 +196,9 @@ def test_failed_enqueue_marks_the_analysis_failed(
         {"start_week": "22"},
         {"start_week": "soon"},
         {"their_roster_id": None},
+        {"my_roster_id": "3"},
+        {"my_roster_id": "0"},
+        {"my_roster_id": "soon"},
         {"returns": "x"},
         {"returns": "x:2027-13-01"},
     ),

@@ -47,6 +47,14 @@ def test_better_player_helps_and_worse_player_hurts() -> None:
     assert helps["their_change"]["change"] == pytest.approx(-10, abs=0.7)
 
 
+def test_verdict_names_a_team_that_is_not_the_owners() -> None:
+    league = inputs({"a": 30.0, "x": 40.0})
+
+    assert _compare(league)["verdict"]["text"].startswith("Your team projects")
+    chosen = _compare(league, trade=request(my_roster_id=6))
+    assert chosen["verdict"]["text"].startswith("Mine projects")
+
+
 def test_reversed_trade_reverses_the_change() -> None:
     forward = _compare(inputs({"a": 30.0, "x": 40.0}))
     backward = _compare(

@@ -108,7 +108,9 @@ and owner as `league_report`, even if a newer request is pending or failed.
 All three reads answer 403 with the login document without a session.
 `POST /manage/trade` takes `their_roster_id`, `start_week`, `returns` (`id:YYYY-MM-DD`,
 comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, and
-`their_drops`; it needs the session and CSRF proof. League and user ids come from the
+`their_drops`; it needs the session and CSRF proof. An optional `my_roster_id` compares the
+offer from another team's side; without it, the owner's roster is used. Deploy
+`infra/compute` before this Worker, since an older container ignores the field. League and user ids come from the
 environment and are never returned.
 
 The Worker saves the request in `trade_analyses` and sends its id to the `trade-analysis`

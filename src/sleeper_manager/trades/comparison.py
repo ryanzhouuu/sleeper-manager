@@ -116,6 +116,7 @@ def compare(
     theirs = _summarize(their_now, their_after, inputs.weeks, inputs.weeks)
     overall = ranges[LevelSource.BLEND]["all"]
     verdict = _verdict(ranges)
+    team = "Your team" if request.my_roster_id is None else inputs.mine.name
     flips = (
         nearest_flips(
             request,
@@ -156,7 +157,7 @@ def compare(
             }
             for key, found in ranges[LevelSource.BLEND].items()
         ],
-        "verdict": {"code": verdict.value, "text": _verdict_text(verdict, ranges)},
+        "verdict": {"code": verdict.value, "text": _verdict_text(verdict, ranges, team)},
         "estimates": [
             {"key": source.value, "change": round(found["all"].change, 1)}
             for source, found in ranges.items()
@@ -240,7 +241,9 @@ def _verdict(ranges: Mapping[LevelSource, Mapping[str, _Range]]) -> VerdictCode:
     return VerdictCode.HELPS if total.change > 0 else VerdictCode.HURTS
 
 
-def _verdict_text(code: VerdictCode, ranges: Mapping[LevelSource, Mapping[str, _Range]]) -> str:
+def _verdict_text(
+    code: VerdictCode, ranges: Mapping[LevelSource, Mapping[str, _Range]], team: str
+) -> str:
     blend = ranges[LevelSource.BLEND]
     change = round(blend["all"].change, 1)
     if code is VerdictCode.DEPENDS:
@@ -255,14 +258,14 @@ def _verdict_text(code: VerdictCode, ranges: Mapping[LevelSource, Mapping[str, _
             ("regular season", "playoffs") if regular > 0 else ("playoffs", "regular season")
         )
         return (
-            f"Helps in the {better}, costs you in the {worse}: regular season {regular:+.1f}, "
+            f"Helps in the {better}, hurts in the {worse}: regular season {regular:+.1f}, "
             f"playoffs {playoffs:+.1f} points a week."
         )
     if not change:
-        return "Your projected weekly average shows no change to the nearest tenth."
+        return f"{team} shows no change in projected weekly points to the nearest tenth."
     direction = "more" if change > 0 else "fewer"
     unit = "point" if abs(change) == 1 else "points"
-    text = f"Your team projects to score {abs(change):.1f} {direction} {unit} per week."
+    text = f"{team} projects to score {abs(change):.1f} {direction} {unit} per week."
     if code is VerdictCode.CLOSE:
         return f"{text} The result could go either way."
     return text

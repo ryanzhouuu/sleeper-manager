@@ -184,10 +184,11 @@ def _normalize(request: TradeRequest, sources: _Sources, now: datetime) -> Trade
             f"The trade must start between week {sources.week + 1} and week {playoff_start - 1}.",
         )
     teams = team_rosters(sources.rosters, sources.users)
-    mine = teams.get(owned_roster_id(sources.rosters, request.user_id) or 0)
+    my_roster_id = request.my_roster_id or owned_roster_id(sources.rosters, request.user_id)
+    mine = teams.get(my_roster_id or 0)
     theirs = teams.get(request.their_roster_id)
     if mine is None or theirs is None or mine == theirs:
-        raise TradeRefusal("invalid_request", "Pick another team in this league.")
+        raise TradeRefusal("invalid_request", "Pick two different teams in this league.")
     names = {
         player: player_name(player, catalog)
         for player in {

@@ -61,7 +61,10 @@ class LeagueValues:
 
 @dataclass(frozen=True, slots=True)
 class TradeRequest:
-    """One offer to analyze; ``returns`` overrides expected return dates."""
+    """One offer to analyze; ``returns`` overrides expected return dates.
+
+    ``my_roster_id`` is the team the result is about; None means the owner's own.
+    """
 
     league_id: str
     user_id: str
@@ -72,6 +75,7 @@ class TradeRequest:
     their_drops: tuple[str, ...]
     returns: Mapping[str, date]
     start_week: int
+    my_roster_id: int | None = None
 
 
 class TradeRefusal(Exception):
@@ -107,6 +111,11 @@ def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
         or not isinstance(start_week, int)
     ):
         raise _invalid("The request is missing a team, start week, or return dates.")
+    my_roster_id = payload.get("my_roster_id")
+    if my_roster_id is not None and not isinstance(my_roster_id, int):
+        raise _invalid("The first team is not valid.")
+    if my_roster_id == their_roster_id:
+        raise _invalid("Pick two different teams.")
     try:
         dates = {str(player): date.fromisoformat(day) for player, day in returns.items()}
     except (TypeError, ValueError) as error:
@@ -121,6 +130,7 @@ def parse_trade_request(payload: object) -> TradeRequest | LeagueValues:
         their_drops=their_drops,
         returns=dates,
         start_week=start_week,
+        my_roster_id=my_roster_id,
     )
 
 
@@ -133,10 +143,12 @@ def trade_payload(request: TradeRequest | LeagueValues) -> dict[str, object]:
             "league_id": request.league_id,
             "user_id": request.user_id,
         }
+    chosen = {} if request.my_roster_id is None else {"my_roster_id": request.my_roster_id}
     return {
         "schema": 1,
         "league_id": request.league_id,
         "user_id": request.user_id,
+        **chosen,
         "their_roster_id": request.their_roster_id,
         "give": list(request.give),
         "get": list(request.get),

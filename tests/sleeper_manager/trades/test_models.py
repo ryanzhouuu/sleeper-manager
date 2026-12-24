@@ -5,7 +5,13 @@ from datetime import date
 import pytest
 
 from sleeper_manager.domain.scoring import BoxScoreLine, ScoringPolicy, calculate_fantasy_points
-from sleeper_manager.trades.models import game_row
+from sleeper_manager.trades.models import (
+    TradeRefusal,
+    game_row,
+    parse_trade_request,
+    trade_payload,
+)
+from tests.sleeper_manager.trades.support import request
 
 POLICY = ScoringPolicy(
     points=0.5,
@@ -60,3 +66,21 @@ def test_game_row_without_minutes_is_a_missed_game(stats: dict[str, float]) -> N
 def test_malformed_game_row_is_rejected(change: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="Sleeper game row"):
         game_row(_row({}, **change), POLICY)
+
+
+@pytest.mark.parametrize("team", (None, 4))
+def test_request_round_trips_with_or_without_a_chosen_team(team: int | None) -> None:
+    trade = request(my_roster_id=team)
+
+    payload = trade_payload(trade)
+
+    assert ("my_roster_id" in payload) == (team is not None)
+    assert parse_trade_request(payload) == trade
+
+
+@pytest.mark.parametrize("team", (3, "4"))
+def test_unusable_chosen_team_is_refused(team: object) -> None:
+    with pytest.raises(TradeRefusal) as refusal:
+        parse_trade_request({**trade_payload(request()), "my_roster_id": team})
+
+    assert refusal.value.code == "invalid_request"

@@ -47,6 +47,7 @@ async def submit_trade(
                 "mode": values.get("mode"),
                 "league_id": str(env.SLEEPER_LEAGUE_ID),
                 "user_id": str(env.SLEEPER_USER_ID),
+                "my_roster_id": _chosen_team(values),
                 "their_roster_id": _integer(values, "their_roster_id"),
                 **{
                     side: _listed(values, side)
@@ -162,6 +163,11 @@ def _listed(values: dict[str, str], field: str) -> list[str]:
 def _integer(values: dict[str, str], field: str) -> int | None:
     text = values.get(field, "")
     return int(text) if text.isdecimal() else None
+
+
+def _chosen_team(values: dict[str, str]) -> int | str | None:
+    """Keep malformed text, so parsing rejects it instead of analyzing the owner's team."""
+    return _integer(values, "my_roster_id") or values.get("my_roster_id") or None
 
 
 def _return_dates(values: dict[str, str]) -> dict[str, str]:
