@@ -275,7 +275,7 @@ With the local calibration files, previous-season stats and archived Sunday inju
 reports under `.local/trades/role-evidence`, run
 
 ```bash
-uv run python -m sleeper_manager.backtesting.trade_value_experiment --weeks 9
+uv run python -m sleeper_manager.backtesting.trade_value_experiment --weeks 9 --check-from 6
 uv run --extra historical python -m sleeper_manager.backtesting.trade_value_experiment --weeks 9 \
   --raw .local/model-validation/raw --cases .local/trades/trade-value-cases.jsonl
 ```
@@ -298,6 +298,15 @@ players whose last known team played Sunday. At 4 a.m. the replay assumes
 overnight processing has finished. Use `--drop-days 2` to test two days
 instead of the saved setting. Holds use elapsed 24-hour days, including the
 processing hour. Each case file records the selected benchmark ID.
+
+For a separate league fit, `--check-from 6` trains on weeks 2–5 and checks
+weeks 6 onward. Allow at least four weeks on each side. Windows crossing
+the split are excluded from this fit. Each horizon receives half the weight.
+The search keeps the playoff share fixed at 8% and compares rating weights
+by points earned across player pairs. It also fits the lineup share in a
+blend with the current formula by mean absolute point error. In `league_fit`,
+`marginal` reports this fitted blend and `tuned` the fitted rating.
+The full-window summaries and saved prices retain the defaults.
 
 Older seasons use synthetic 12-team
 drafts and approximate positions at weeks 8, 12, 16 and 20 through week 24.

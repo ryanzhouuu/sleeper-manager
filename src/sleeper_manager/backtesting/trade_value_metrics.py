@@ -33,7 +33,9 @@ def rank_utility(actual: Sequence[float], predictions: Sequence[float]) -> float
     return total / (lower * (lower - 1) / 2)
 
 
-def tune(windows: Sequence[Window]) -> tuple[int, ...]:
+def tune(
+    windows: Sequence[Window], candidates: Sequence[tuple[int, ...]] | None = None
+) -> tuple[int, ...]:
     """Give each forecast date equal weight, regardless of missing results."""
 
     def utility(weights: tuple[int, ...]) -> float:
@@ -44,7 +46,7 @@ def tune(windows: Sequence[Window]) -> tuple[int, ...]:
             for w in windows
         )
 
-    return max(grid(), key=utility)
+    return max(grid() if candidates is None else candidates, key=utility)
 
 
 def accuracy(pairs: Iterable[tuple[float, float]]) -> float:

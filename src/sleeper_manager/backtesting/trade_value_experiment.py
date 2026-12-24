@@ -16,6 +16,7 @@ from sleeper_manager.backtesting.trade_role_history import archived_season, hist
 from sleeper_manager.backtesting.trade_value_data import draft, prior_positions, weeks
 from sleeper_manager.backtesting.trade_value_metrics import summarize, tune
 from sleeper_manager.backtesting.trade_value_replay import Window, replay
+from sleeper_manager.backtesting.trade_value_tuning import Sample, league_fit
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.trades.models import GameRow
 from sleeper_manager.trades.roles import rotations
@@ -105,11 +106,15 @@ def main() -> None:
     parser.add_argument("--cases", type=Path, help="Save player prices and paired outcomes locally")
     parser.add_argument("--hour", type=int, choices=[0, 4], default=4, help="Monday Eastern cutoff")
     parser.add_argument("--drop-days", type=int, help="Override the saved post-drop period")
+    parser.add_argument("--check-from", type=int, help="First week reserved for league validation")
     args = parser.parse_args()
     if args.weeks < 2:
         parser.error("At least two completed weeks required")
     groups: dict[str, list[Window]] = defaultdict(list)
     records = []
+    samples: list[Sample] = []
+    if args.check_from is not None and not 6 <= args.check_from <= args.weeks - 3:
+        parser.error("Need four completed weeks on each side of the split")
     for season, start, horizon, window in experiment(
         args.folder,
         args.evidence,
@@ -122,6 +127,7 @@ def main() -> None:
     ):
         if season == "league":
             group = f"league_{horizon}w"
+            samples.append((start, horizon, window))
         else:
             group = "holdout" if season == "2026" else "train"
         groups[group].append(window)
@@ -145,6 +151,8 @@ def main() -> None:
             )
     weights = tune(groups["train"]) if "train" in groups else None
     results = {group: summarize(windows, weights) for group, windows in groups.items()}
+    if args.check_from is not None:
+        results["league_fit"] = league_fit(samples, args.check_from)
     if args.cases:
         args.cases.write_text("\n".join(records) + "\n")
     print(json.dumps({"weights": weights, **results}, indent=2, allow_nan=False))
