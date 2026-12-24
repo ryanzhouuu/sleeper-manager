@@ -11,6 +11,7 @@ from statistics import fmean
 
 from sleeper_manager.backtesting.experiments.data import scoring_policy_from_league_fixture
 from sleeper_manager.backtesting.trade_injuries import Evidence
+from sleeper_manager.backtesting.trade_ownership import Market, markets
 from sleeper_manager.backtesting.trade_role_history import (
     archived_season,
     historical_games,
@@ -103,6 +104,7 @@ def replay(
     archive: SeasonHistory | None = None,
     *,
     horizon: int = 1,
+    ownership: Mapping[int, Market] | None = None,
     evidence: Evidence | None = None,
 ) -> Iterator[tuple[str, Case]]:
     """Freeze predictions at each Monday. Future rows supply schedule dates and labels only."""
@@ -129,13 +131,17 @@ def replay(
         records = {p: PlayerHistory(tuple(found), 0.0) for p, found in prior.items()}
         forecasts: Mapping[str, float] = {}
         owned = set()
+        blocked: frozenset[str] = frozenset()
         if archive:
             records = archive.before(week)
             forecasts = archive.forecasts.get(week, {})
-            owned = {p for team in archive.rosters[week - 1].values() for p in team}
+            if ownership is None:
+                raise ValueError("League replay needs historical ownership")
+            owned = {p for team in ownership[week].teams for p in team}
+            blocked = ownership[week].blocked
         candidates = list(_forecast(records, forecasts, monday, evidence))
         free = sorted(
-            (item for item in candidates if item[0] not in owned),
+            (item for item in candidates if item[0] not in owned and item[0] not in blocked),
             key=lambda item: (-item[1].level, item[0]),
         )
         pool = {p for p, *_ in free[:FREE_AGENT_COUNT]} if archive else set()
@@ -206,7 +212,7 @@ def summarize(cases: Sequence[Case]) -> dict[str, float]:
 
 
 def report(results: Iterable[tuple[str, Case]]) -> dict[str, dict[str, float]]:
-    """Separate ownership at the previous week's close from the NBA-only stress test."""
+    """Separate ownership at the Monday cutoff from the NBA-only stress test."""
     groups: dict[str, list[Case]] = defaultdict(list)
     for metric, case in results:
         groups[metric].append(case)
@@ -241,7 +247,8 @@ def league_report(
     """Join realized starter scores only after generating all predictions."""
     archive = archived_season(folder, range(1, weeks + 1))
     rows = [r for r, _ in archive.games]
-    results = list(replay(rows, archive, evidence=evidence))
+    ownership = markets(folder, archive)
+    results = list(replay(rows, archive, evidence=evidence, ownership=ownership))
     counted = starter_scores(folder, range(2, weeks + 1))
     starters = [
         replace(case, actual=counted[case.week, case.player])
@@ -253,7 +260,9 @@ def league_report(
         weekly["actual_starters"] = {**summarize(starters), "available": len(counted)}
     return {
         "league_1w": weekly,
-        "league_4w": report(replay(rows, archive, horizon=4, evidence=evidence)),
+        "league_4w": report(
+            replay(rows, archive, horizon=4, evidence=evidence, ownership=ownership)
+        ),
     }
 
 

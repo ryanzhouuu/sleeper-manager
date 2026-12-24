@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from sleeper_manager.backtesting.trade_ownership import markets
 from sleeper_manager.backtesting.trade_role_history import archived_season, starter_scores
 from sleeper_manager.backtesting.trade_roles import Case, league_report, replay, report
 from sleeper_manager.trades.models import GameRow
@@ -23,7 +24,28 @@ def _league(folder: Path) -> None:
     def save(name: str, data: object) -> None:
         (folder / f"{name}.json").write_text(json.dumps(data))
 
-    save("league", {"scoring_settings": {"pts": 1}, "roster_positions": ["C"]})
+    league = {
+        "league_id": "1",
+        "season": "2026",
+        "scoring_settings": {"pts": 1},
+        "roster_positions": ["C"],
+        "settings": {
+            "leg": 2,
+            "last_scored_leg": 2,
+            "waiver_clear_days": 1,
+            "waiver_after_game_start": 1,
+            "waiver_day_of_week": 0,
+            "daily_waivers": 0,
+            "disable_adds": 0,
+            "num_teams": 1,
+        },
+    }
+    save("league", league)
+    (folder / "ownership").mkdir()
+    save("ownership/league", league)
+    save("ownership/rosters", [{"roster_id": 1, "league_id": "1", "players": [], "reserve": ["a"]}])
+    for leg in range(3):
+        save(f"ownership/transactions-{leg}", [])
     save("players", {p: {"fantasy_positions": ["C"]} for p in ("a", "b")})
     for week, starter in enumerate(("a", "b"), 1):
         rows = [
@@ -42,7 +64,7 @@ def _league(folder: Path) -> None:
             [
                 {
                     "roster_id": 1,
-                    "players": [starter],
+                    "players": ["b"],
                     "points": 0,
                     "starters": [starter, "0"],
                     "starters_points": [0, 0],
@@ -119,3 +141,12 @@ def test_report_measures_paired_error_and_separates_changes_to_the_pick() -> Non
     assert summary["lock"]["gain_pct"] == 50
     assert summary["top_free_agent"]["changed"] == 1
     assert summary["top_free_agent"]["roles_mae"] == 1
+
+
+def test_sunday_game_lock_uses_prior_team_until_overnight_processing(tmp_path: Path) -> None:
+    _league(tmp_path)
+    history = archived_season(tmp_path, [1, 2])
+    sunday = _game("b", 1, 6, None)
+    history = replace(history, games=(*history.games, (sunday, {})))
+    assert markets(tmp_path, history, hour=0)[2].blocked == {"b"}
+    assert markets(tmp_path, history)[2].blocked == frozenset()

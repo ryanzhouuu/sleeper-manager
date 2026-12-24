@@ -81,3 +81,11 @@ def test_week_alignment_and_duplicate_validation() -> None:
         list(weeks([row, row], Evidence(), 2))
     with pytest.raises(ValueError, match="missing"):
         list(weeks([row], Evidence(), 2))
+
+
+def test_uncleared_player_is_neither_owned_nor_available() -> None:
+    inputs = _weeks(90)
+    window = replay(inputs, TEAMS, ("PG",), POSITIONS, 3, blocked=frozenset({"e"}))
+    assert window.benchmark == "f"
+    assert window.candidates == 4
+    assert _run(90).benchmark == "e"

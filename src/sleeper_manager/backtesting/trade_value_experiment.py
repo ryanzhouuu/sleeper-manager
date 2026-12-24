@@ -3,7 +3,7 @@
 import argparse
 import json
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -11,6 +11,7 @@ from pathlib import Path
 from sleeper_manager.backtesting.replay.status_history_inputs import load_status_history_inputs
 from sleeper_manager.backtesting.trade_evidence import initial_rotations, league_evidence
 from sleeper_manager.backtesting.trade_injuries import Evidence, read_reports, sunday_reports
+from sleeper_manager.backtesting.trade_ownership import markets
 from sleeper_manager.backtesting.trade_role_history import archived_season, historical_games
 from sleeper_manager.backtesting.trade_value_data import draft, prior_positions, weeks
 from sleeper_manager.backtesting.trade_value_metrics import summarize, tune
@@ -29,9 +30,17 @@ def _records(folder: Path, year: int, policy: ScoringPolicy, cache: Path | None)
 
 
 def experiment(
-    folder: Path, evidence: Path, last: int, raw: Path | None, injuries: Path, cache: Path | None
+    folder: Path,
+    evidence: Path,
+    last: int,
+    raw: Path | None,
+    injuries: Path,
+    cache: Path | None,
+    *,
+    hour: int = 4,
+    drop_days: int | None = None,
 ) -> Iterator[tuple[str, int, int, Window]]:
-    """Use prior-week league rosters and separately test synthetic older seasons."""
+    """Use reconstructed Monday rosters and separately test synthetic older seasons."""
     history = archived_season(folder, range(1, last + 1))
     settings = json.loads((folder / "league.json").read_text())["settings"]
     playoff = int(settings["playoff_week_start"])
@@ -40,16 +49,24 @@ def experiment(
     data = list(
         weeks([r for r, _ in history.games], league_evidence(folder, evidence), last, history)
     )
+    ownership = markets(folder, history, hour=hour, drop_days=drop_days)
     for horizon in (1, 4):
         for i, w in enumerate(data):
             if i + horizon > len(data):
                 break
-            teams: Sequence[Sequence[str]] = list(history.rosters[w.number - 1].values())
+            market = ownership[w.number]
             yield (
                 "league",
                 w.number,
                 horizon,
-                replay(data[i : i + horizon], teams, history.slots, history.positions, playoff),
+                replay(
+                    data[i : i + horizon],
+                    market.teams,
+                    history.slots,
+                    history.positions,
+                    playoff,
+                    blocked=market.blocked,
+                ),
             )
     if not raw:
         return
@@ -86,13 +103,22 @@ def main() -> None:
     parser.add_argument("--injuries", type=Path, default=Path(".local/model-validation/injuries"))
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--cases", type=Path, help="Save player prices and paired outcomes locally")
+    parser.add_argument("--hour", type=int, choices=[0, 4], default=4, help="Monday Eastern cutoff")
+    parser.add_argument("--drop-days", type=int, help="Override the saved post-drop period")
     args = parser.parse_args()
     if args.weeks < 2:
         parser.error("At least two completed weeks required")
     groups: dict[str, list[Window]] = defaultdict(list)
     records = []
     for season, start, horizon, window in experiment(
-        args.folder, args.evidence, args.weeks, args.raw, args.injuries, args.cache
+        args.folder,
+        args.evidence,
+        args.weeks,
+        args.raw,
+        args.injuries,
+        args.cache,
+        hour=args.hour,
+        drop_days=args.drop_days,
     ):
         if season == "league":
             group = f"league_{horizon}w"
@@ -106,6 +132,7 @@ def main() -> None:
                         "season": season,
                         "start": start,
                         "horizon": horizon,
+                        "benchmark": window.benchmark,
                         "eligible": window.candidates,
                         "packages": window.packages,
                         "cases": [

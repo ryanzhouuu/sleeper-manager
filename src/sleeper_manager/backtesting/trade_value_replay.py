@@ -34,6 +34,7 @@ class Case:
 
 @dataclass(frozen=True)
 class Window:
+    benchmark: str
     candidates: int
     cases: list[Case]
     packages: list[tuple[float, float, float]]
@@ -130,6 +131,8 @@ def replay(
     slots: Sequence[str],
     positions: Positions,
     playoff: int,
+    *,
+    blocked: frozenset[str] = frozenset(),
 ) -> Window:
     """Use one free agent chosen at the cutoff, even if he underperforms later."""
     if not weeks or len(teams) < 2:
@@ -138,7 +141,9 @@ def replay(
     owned = {p for team in teams for p in team}
     eligible = {p for p in players if positions.get(p)}
     candidates = sorted(owned & eligible)
-    pool = sorted(eligible - owned, key=lambda p: (-players[p].base.level, p))[:FREE_AGENT_COUNT]
+    pool = sorted(eligible - owned - blocked, key=lambda p: (-players[p].base.level, p))[
+        :FREE_AGENT_COUNT
+    ]
     if not pool or not candidates:
         raise ValueError("Need priced players and a free agent")
     universe = candidates + pool
@@ -212,6 +217,7 @@ def replay(
         price = Price(estimates[p]["marginal"], rating(factors, weights))
         cases.append(Case(p, actual, estimates[p], factors, price))
     return Window(
+        benchmark,
         len(candidates),
         cases,
         packages(weeks, valid_teams, slots, positions, means, benchmark, estimates),

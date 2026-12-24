@@ -242,6 +242,23 @@ offline. Use only completed weeks. The input folder defaults to the saved
 `forecast-N.json` contains `persisted_at` and `players` keyed by Sleeper ID with per-game
 stat lines. Forecasts must predate Monday in US Eastern time.
 
+Capture ownership once per calibration folder before replaying either trade model.
+The following read-only network command saves player membership and completed
+transactions in the ignored `ownership/` subfolder. It refuses to overwrite an
+existing archive. Keep these inputs private.
+
+```bash
+uv run python -m sleeper_manager.backtesting.trade_archive
+```
+
+Replays undo completed transactions after Monday at 4 a.m. Eastern, including
+later trades and moves involving reserves. They require all transaction legs
+through the roster snapshot. The pickup pool excludes active post-drop holds
+under the saved rules. A free-agent pickup dropped within 24 hours bypasses
+the hold. A waiver pickup does not. See [Sleeper's waiver rules](https://support.sleeper.com/en/articles/3978868-waivers-for-regular-season-playoffs).
+Custom daily waiver schedules are unsupported. Reconstructed availability is
+an estimate. The archive lacks historical settings changes and exact unlock times.
+
 ```bash
 uv run python -m sleeper_manager.backtesting.trade_roles --weeks 9
 uv run --extra historical python -m sleeper_manager.backtesting.trade_roles --weeks 9 --raw .local/model-validation/raw
@@ -276,7 +293,13 @@ The optional case file retains weekly lineup points above replacement, a percent
 composite and the default scaled value (100 per 30 points, without clipping).
 Playoff weeks receive 1.10 times regular weight in the default price.
 
-The league replay uses prior-week rosters. Older seasons use synthetic 12-team
+Use `--hour 0` for midnight Eastern, before overnight processing. This excludes
+players whose last known team played Sunday. At 4 a.m. the replay assumes
+overnight processing has finished. Use `--drop-days 2` to test two days
+instead of the saved setting. Holds use elapsed 24-hour days, including the
+processing hour. Each case file records the selected benchmark ID.
+
+Older seasons use synthetic 12-team
 drafts and approximate positions at weeks 8, 12, 16 and 20 through week 24.
 The rating search uses seasons ending in 2023–25 and checks 2026 separately.
 Weights are ordered by production, availability, ceiling, role retention, position
@@ -293,8 +316,7 @@ historical return estimates are unavailable.
   a game meets the baseline's expected value of waiting. Four-week results average
   weekly scores with projections frozen at the first Monday. Windows overlap.
 - `actual_starters` uses the recorded Sleeper starter scores, joined after prediction.
-- `free_agent_pool` and `top_free_agent` approximate availability from the previous
-  week's roster lists. A missing result for the top choice excludes that comparison.
+- `free_agent_pool` and `top_free_agent` use the reconstructed Monday pickup pool. A missing result for the top choice excludes that comparison.
 
 Players must have prior game records, at least 10 projected points per appearance,
 and a complete set of results on their previous NBA team's realized schedule for the
