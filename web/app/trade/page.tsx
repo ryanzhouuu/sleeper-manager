@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { TradeApp } from "@/components/trade/trade-app";
 import "./trade.css";
+import "./multi-trade.css";
 
 export const metadata: Metadata = { title: "Trade · Lock In" };
 

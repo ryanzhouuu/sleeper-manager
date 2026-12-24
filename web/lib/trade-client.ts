@@ -1,11 +1,11 @@
 /** Browser requests for trade analyses stay on the app origin. */
+import type { Offer } from "./multi-offer";
 import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
 import { parseControlDocument } from "./control-document";
 import {
   isUnfinished,
   parseTrades,
   parseTradeSetup,
-  type TradeDraft,
   type Trades,
   type TradeSetup,
 } from "./trade";
@@ -95,7 +95,7 @@ export async function leagueTrades(
   }
 }
 
-export async function submitTrade(draft: TradeDraft): Promise<Loaded<Trades>> {
+export async function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
   try {
     const session = parseControlDocument(await request("/manage/api"));
     if (session.status !== "session") return UNREACHABLE;
@@ -104,14 +104,18 @@ export async function submitTrade(draft: TradeDraft): Promise<Loaded<Trades>> {
       "/manage/api/trade",
       new URLSearchParams({
         csrf: session.csrf,
-        ...(draft.my_roster_id === undefined
-          ? {}
-          : { my_roster_id: String(draft.my_roster_id) }),
-        their_roster_id: String(draft.their_roster_id),
-        give: draft.give.join(),
-        get: draft.get.join(),
-        my_drops: draft.my_drops.join(),
-        their_drops: draft.their_drops.join(),
+        ...("sides" in draft
+          ? { mode: draft.mode, sides: JSON.stringify(draft.sides) }
+          : {
+              ...(draft.my_roster_id === undefined
+                ? {}
+                : { my_roster_id: String(draft.my_roster_id) }),
+              their_roster_id: String(draft.their_roster_id),
+              give: draft.give.join(),
+              get: draft.get.join(),
+              my_drops: draft.my_drops.join(),
+              their_drops: draft.their_drops.join(),
+            }),
         returns: Object.entries(draft.returns)
           .map(([player, date]) => `${player}:${date}`)
           .join(),

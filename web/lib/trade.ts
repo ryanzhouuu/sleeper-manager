@@ -1,4 +1,5 @@
 /** Trade documents from the Worker, checked strictly so a bad one never renders as advice. */
+import { exchangeIssue, type Offer, type MultiResult } from "./multi-offer";
 import { savedReport, type SavedReport } from "./league-trades";
 
 export const PERIOD_KEYS = ["next_two", "regular", "playoffs", "all"] as const;
@@ -128,8 +129,8 @@ export interface Analysis {
   id: string;
   state: (typeof STATES)[number];
   created_at: string;
-  request: TradeDraft;
-  result: TradeResult | TradeRefusal | null;
+  request: Offer;
+  result: TradeResult | MultiResult | TradeRefusal | null;
   error: string | null;
 }
 
@@ -258,36 +259,12 @@ function playerValues(value: unknown, players: NamedPlayer[]) {
   };
 }
 
-function parseResult(value: unknown): TradeResult | TradeRefusal {
-  const found = row(value);
-  const schema = schemaOne(found.schema);
-  if (found.error !== undefined) {
-    const error = row(found.error);
-    return {
-      schema,
-      error: {
-        code: oneOf(error.code, REFUSAL_CODES),
-        text: text(error.text),
-        players: list(error.players, text),
-      },
-    };
-  }
+function grade(found: Row) {
   const verdict = row(found.verdict);
-  const changes = row(found.changes);
-  const give = list(found.give, named);
-  const get = list(found.get, named);
   return {
-    schema,
-    computed_at: text(found.computed_at),
-    data_from: nullable(found.data_from ?? null, text),
-    start_week: number(found.start_week),
-    me: side(found.me),
-    them: side(found.them),
-    give,
-    get,
+    give: list(found.give, named),
+    get: list(found.get, named),
     simulations: simulations(found.simulations),
-    player_values: playerValues(found.player_values, [...give, ...get]),
-    changes: { mine: moves(changes.mine), theirs: moves(changes.theirs) },
     periods: complete(
       list(found.periods, (item) => {
         const period = row(item);
@@ -314,6 +291,88 @@ function parseResult(value: unknown): TradeResult | TradeRefusal {
       }),
       ESTIMATE_KEYS,
     ),
+  };
+}
+
+function parseResult(
+  value: unknown,
+  request: Offer,
+): NonNullable<Analysis["result"]> {
+  const found = row(value);
+  const schema = schemaOne(found.schema);
+  if (found.error !== undefined) {
+    const error = row(found.error);
+    return {
+      schema,
+      error: {
+        code: oneOf(error.code, REFUSAL_CODES),
+        text: text(error.text),
+        players: list(error.players, text),
+      },
+    };
+  }
+  const common = {
+    schema,
+    computed_at: text(found.computed_at),
+    data_from: nullable(found.data_from ?? null, text),
+    start_week: number(found.start_week),
+    warnings: list(found.warnings, text),
+    assumptions: list(found.assumptions, (item) => {
+      const assumption = row(item);
+      return {
+        ...named(assumption),
+        returns_on: day(assumption.returns_on),
+        source: oneOf(assumption.source, RETURN_SOURCES),
+      };
+    }),
+  };
+  if ("sides" in request) {
+    const grades = list(found.grades, (item) => {
+      const entry = row(item);
+      const result = grade(entry);
+      if (!result.simulations) throw new Error("Missing simulations");
+      return {
+        ...side(entry),
+        ...result,
+        simulations: result.simulations,
+        changes: moves(entry.changes),
+      };
+    });
+    if (
+      common.start_week !== request.start_week ||
+      grades.length !== request.sides.length ||
+      grades.some((g, i) => {
+        const expected = request.sides[i];
+        return (
+          g.roster_id !== expected.roster_id ||
+          (["give", "get"] as const).some(
+            (key) =>
+              g[key].length !== expected[key].length ||
+              g[key].some((p, j) => p.id !== expected[key][j]),
+          )
+        );
+      })
+    )
+      throw new Error("Grades do not match the offer");
+    const values = playerValues(
+      found.player_values,
+      grades.flatMap((g) => g.give),
+    );
+    if (!values) throw new Error("Missing multi-team values");
+    return { ...common, grades, player_values: values };
+  }
+  const changes = row(found.changes);
+  const result = grade(found);
+  return {
+    ...common,
+    ...result,
+    me: side(found.me),
+    them: side(found.them),
+    player_values: playerValues(found.player_values, [
+      ...result.give,
+      ...result.get,
+    ]),
+    changes: { mine: moves(changes.mine), theirs: moves(changes.theirs) },
     flips: list(found.flips, (item) => {
       const flip = row(item);
       return {
@@ -323,22 +382,34 @@ function parseResult(value: unknown): TradeResult | TradeRefusal {
         text: text(flip.text),
       };
     }),
-    assumptions: list(found.assumptions, (item) => {
-      const assumption = row(item);
-      return {
-        ...named(assumption),
-        returns_on: day(assumption.returns_on),
-        source: oneOf(assumption.source, RETURN_SOURCES),
-      };
-    }),
     their_change: change(found.their_change),
-    warnings: list(found.warnings, text),
   };
 }
 
-function parseDraft(value: unknown): TradeDraft {
+function parseDraft(value: unknown): Offer {
   const request = row(value);
+  const common = {
+    returns: Object.fromEntries(
+      Object.entries(row(request.returns)).map(([id, date]) => [id, day(date)]),
+    ),
+    start_week: number(request.start_week),
+  };
+  if (request.mode === "multi") {
+    const sides = list(request.sides, (item) => {
+      const s = row(item);
+      return {
+        roster_id: number(s.roster_id),
+        give: list(s.give, text),
+        get: list(s.get, text),
+        drops: list(s.drops, text),
+      };
+    });
+    const issue = exchangeIssue(sides);
+    if (issue) throw new Error(issue);
+    return { ...common, mode: "multi", sides };
+  }
   return {
+    ...common,
     ...(request.my_roster_id == null
       ? {}
       : { my_roster_id: number(request.my_roster_id) }),
@@ -347,10 +418,6 @@ function parseDraft(value: unknown): TradeDraft {
     get: list(request.get, text),
     my_drops: list(request.my_drops, text),
     their_drops: list(request.their_drops, text),
-    returns: Object.fromEntries(
-      Object.entries(row(request.returns)).map(([id, date]) => [id, day(date)]),
-    ),
-    start_week: number(request.start_week),
   };
 }
 
@@ -362,13 +429,16 @@ export function parseTrades(value: unknown): Trades {
     analyses: list(document.analyses, (item) => {
       const analysis = row(item);
       const state = oneOf(analysis.state, STATES);
-      const result = nullable(analysis.result, parseResult);
+      const request = parseDraft(analysis.request);
+      const result = nullable(analysis.result, (value) =>
+        parseResult(value, request),
+      );
       if (state === "done" && result === null) throw new Error("No result");
       return {
         id: text(analysis.id),
         state,
         created_at: text(analysis.created_at),
-        request: parseDraft(analysis.request),
+        request,
         result,
         error: nullable(analysis.error, text),
       };

@@ -63,6 +63,20 @@ export function ExplainDialog({
               The middle 90% of simulated changes. A range that crosses zero
               means the team could gain or lose points.
             </dd>
+            <dt>team verdicts</dt>
+            <dd>
+              Helps or hurts means the middle 90% of simulated changes stays
+              above or below zero. Close means that range includes zero. Depends
+              flags conflicting player estimates. Tradeoff means the regular
+              season and playoffs point in opposite directions.
+            </dd>
+            <dt>multi-team pickups</dt>
+            <dd>
+              Teams fill new openings one player per round in current waiver
+              order. Missing or tied priority switches the deal to roster ID
+              order. Actual bids and competing claims can change who is
+              available.
+            </dd>
             <dt>estimates</dt>
             <dd>
               The combined estimate mixes the season forecast with this season’s

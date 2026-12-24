@@ -1,19 +1,17 @@
 /** The offer builder and league history share the same owner session. */
 import { useState, type ReactNode } from "react";
 import { LeagueHistory } from "./league-trades";
+import { findAnalysis } from "@/lib/trade-draft";
+import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import Link from "next/link";
 import { OwnerSignIn } from "@/components/owner-sign-in";
-import {
-  isUnfinished,
-  type Analysis,
-  type TradeDraft,
-  type TradeSetup,
-} from "@/lib/trade";
+import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { ExplainDialog } from "./explain-dialog";
 import { FaceOff } from "./headshots";
 import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
+import { MultiGrades } from "./multi-grades";
 import { ResultBlock } from "./trade-result";
 
 const FAILURES: Record<string, string> = {
@@ -26,7 +24,7 @@ export interface TradeState {
   rejected: boolean;
   setup: TradeSetup | null;
   analyses: Analysis[];
-  draft: TradeDraft | null;
+  draft: Offer | null;
   selectedId: string | null;
   submitting: boolean;
 }
@@ -35,9 +33,9 @@ export interface TradeHandlers {
   onReport: (report: SavedReport | "login") => void;
   onSignIn: (password: string) => void;
   onReload: () => void;
-  onDraft: (draft: TradeDraft) => void;
+  onDraft: (draft: Offer) => void;
   onSelect: (analysis: Analysis) => void;
-  onAnalyze: (draft: TradeDraft) => void;
+  onAnalyze: (draft: Offer) => void;
 }
 
 export function TradeView({
@@ -116,6 +114,10 @@ export function TradeView({
             {selected ? (
               <AnalysisBlock
                 analysis={selected}
+                edited={
+                  ("sides" in draft || "sides" in selected.request) &&
+                  !findAnalysis([selected], draft)
+                }
                 setup={setup}
                 submitting={state.submitting}
                 onReload={handlers.onReload}
@@ -170,29 +172,48 @@ function Problem({
 
 function AnalysisBlock({
   analysis,
+  edited,
   setup,
   submitting,
   onReload,
   onAnalyze,
 }: {
   analysis: Analysis;
+  edited: boolean;
   setup: TradeSetup;
   submitting: boolean;
   onReload: () => void;
-  onAnalyze: (draft: TradeDraft) => void;
+  onAnalyze: (draft: Offer) => void;
 }) {
   const { result, request } = analysis;
   const retry = () => onAnalyze(request);
   const packages = packageNames(analysis, setup);
   return (
     <section className="block" id="analysis" aria-live="polite">
-      <div>
-        <FaceOff left={request.give} right={request.get} />
-        <p className="two-sides pick-detail">
-          <span>{packages.give}</span>
-          <span>{packages.get}</span>
+      {edited ? (
+        <p role="status">
+          This result is for an earlier offer. Analyze the edited offer to
+          update the grades.
         </p>
-      </div>
+      ) : null}
+      {"sides" in request ? (
+        <div>
+          <h2 className="label">
+            {request.sides.length}-team trade · week {request.start_week}
+          </h2>
+          {packages.give ? (
+            <p className="pick-detail">{packages.give}</p>
+          ) : null}
+        </div>
+      ) : (
+        <div>
+          <FaceOff left={request.give} right={request.get} />
+          <p className="two-sides pick-detail">
+            <span>{packages.give}</span>
+            <span>{packages.get}</span>
+          </p>
+        </div>
+      )}
       {isUnfinished(analysis) ? (
         <p role="status">
           analyzing… this usually takes under a minute, and you can leave this
@@ -223,7 +244,15 @@ function AnalysisBlock({
             disabled={submitting}
           />
         )
-      ) : (
+      ) : "grades" in result && "sides" in request ? (
+        <MultiGrades
+          result={result}
+          request={request}
+          setup={setup}
+          submitting={submitting}
+          onAnalyze={onAnalyze}
+        />
+      ) : !("grades" in result) && !("sides" in request) ? (
         <ResultBlock
           result={result}
           request={request}
@@ -231,7 +260,7 @@ function AnalysisBlock({
           submitting={submitting}
           onAnalyze={onAnalyze}
         />
-      )}
+      ) : null}
     </section>
   );
 }

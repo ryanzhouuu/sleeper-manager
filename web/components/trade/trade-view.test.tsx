@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
-import { parseTrades, parseTradeSetup, type Analysis } from "@/lib/trade";
+import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
 import { TradeView, type TradeState } from "./trade-view";
 
@@ -41,6 +41,14 @@ function withoutDialog(html: string): string {
 
 function delta(value: string, sign: number): string {
   return `<span class="delta" data-sign="${sign}">${value}</span>`;
+}
+
+function finishedPair() {
+  const [, done] = structuredClone(analyses);
+  const { result, request } = done;
+  if (!result || "error" in result || "grades" in result || "sides" in request)
+    throw new Error("Expected a finished two-team offer");
+  return { ...done, request, result };
 }
 
 function select(id: string): string {
@@ -195,8 +203,7 @@ describe("analyses", () => {
   });
 
   it("shows a flat projection and avoids pricing against a fictitious replacement", () => {
-    const [, done] = structuredClone(analyses);
-    if (!done.result || "error" in done.result) throw new Error();
+    const done = finishedPair();
     done.result.periods[3].change = 0;
     done.result.simulations = { total: 200, improved: 0, unchanged: 200 };
     done.result.player_values = {
@@ -227,8 +234,7 @@ describe("analyses", () => {
   });
 
   it("shows flips, drops, and pickups when there are any", () => {
-    const [, done] = structuredClone(analyses) as Analysis[];
-    if (done.result === null || "error" in done.result) throw new Error();
+    const done = finishedPair();
     done.result.verdict = { code: "helps", text: "Helps your team." };
     done.result.flips = [
       { player: "X", kind: "games", threshold: 0.6, text: "X plays 60%" },
@@ -244,8 +250,7 @@ describe("analyses", () => {
   });
 
   it("explains when no tested change reversed the projection", () => {
-    const [, done] = structuredClone(analyses) as Analysis[];
-    if (done.result === null || "error" in done.result) throw new Error();
+    const done = finishedPair();
     done.result.verdict = { code: "hurts", text: "Hurts your team." };
 
     expect(render({ analyses: [done], selectedId: "done1" })).toContain(
@@ -264,8 +269,7 @@ describe("analyses", () => {
   });
 
   it("names both teams when the offer is about someone else's", () => {
-    const [, done] = structuredClone(analyses);
-    if (!done.result || "error" in done.result) throw new Error();
+    const done = finishedPair();
     done.request = swapTeams(done.request, setup);
     const { me, them } = done.result;
     Object.assign(done.result, {
@@ -283,8 +287,7 @@ describe("analyses", () => {
   });
 
   it("colors the signed numbers inside a tradeoff sentence", () => {
-    const [, done] = structuredClone(analyses);
-    if (!done.result || "error" in done.result) throw new Error();
+    const done = finishedPair();
     done.result.verdict = {
       code: "tradeoff",
       text: "Regular season -7.1, playoffs +2.0 points a week.",

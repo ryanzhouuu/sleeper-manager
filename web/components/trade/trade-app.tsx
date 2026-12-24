@@ -2,11 +2,11 @@
 
 /** Owns the offer being built and follows its analysis until it finishes. */
 import { useCallback, useEffect, useState } from "react";
+import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import {
   isUnfinished,
   type Analysis,
-  type TradeDraft,
   type Trades,
   type TradeSetup,
 } from "@/lib/trade";
@@ -114,7 +114,7 @@ export function TradeApp() {
     }));
   }
 
-  async function onAnalyze(draft: TradeDraft) {
+  async function onAnalyze(draft: Offer) {
     setState((current) => ({
       ...current,
       draft,
@@ -127,10 +127,13 @@ export function TradeApp() {
       if (trades.status === "error")
         return { ...next, message: trades.message };
       if (trades.status !== "ok") return next;
-      const { analyses } = trades.data;
+      const match = findAnalysis(trades.data.analyses, draft);
       return {
         ...next,
-        selectedId: (findAnalysis(analyses, draft) ?? analyses[0])?.id ?? null,
+        selectedId: match?.id ?? null,
+        message: match
+          ? null
+          : "This offer is outside recent offers. Try again in a few minutes.",
       };
     });
     showResult();
@@ -162,7 +165,9 @@ export function TradeApp() {
       onReport={onReport}
       onSignIn={(password) => void onSignIn(password)}
       onReload={reload}
-      onDraft={(draft) => setState((current) => ({ ...current, draft }))}
+      onDraft={(draft) =>
+        setState((current) => ({ ...current, draft, message: null }))
+      }
       onSelect={onSelect}
       onAnalyze={(draft) => void onAnalyze(draft)}
     />

@@ -30,8 +30,16 @@ export function RecentOffers({
                 onClick={() => onSelect(analysis)}
               >
                 <span className="faces">
-                  <Headshot id={analysis.request.give[0]} />
-                  <Headshot id={analysis.request.get[0]} />
+                  {"sides" in analysis.request ? (
+                    analysis.request.sides
+                      .slice(0, 3)
+                      .map((s) => <Headshot key={s.roster_id} id={s.give[0]} />)
+                  ) : (
+                    <>
+                      <Headshot id={analysis.request.give[0]} />
+                      <Headshot id={analysis.request.get[0]} />
+                    </>
+                  )}
                 </span>
                 <span className="player-name">
                   {tradeTitle(analysis, setup)}
@@ -56,7 +64,11 @@ export function packageNames(
   setup: TradeSetup,
 ): { give: string; get: string } {
   const saved =
-    result === null || "error" in result ? [] : [...result.give, ...result.get];
+    result === null || "error" in result
+      ? []
+      : "grades" in result
+        ? result.grades.flatMap((g) => g.give)
+        : [...result.give, ...result.get];
   const known = new Map(
     [...setup.teams.flatMap((team) => team.players), ...saved].map(
       ({ id, name }) => [id, name],
@@ -64,11 +76,14 @@ export function packageNames(
   );
   const list = (ids: string[]) =>
     ids.map((id) => known.get(id) ?? `player ${id}`).join(", ");
+  if ("sides" in request)
+    return { give: list(request.sides.flatMap((s) => s.give)), get: "" };
   return { give: list(request.give), get: list(request.get) };
 }
 
 function tradeTitle(analysis: Analysis, setup: TradeSetup): string {
   const { give, get } = packageNames(analysis, setup);
+  if ("sides" in analysis.request) return give;
   return `${give} for ${get}`;
 }
 
@@ -78,6 +93,8 @@ function teamsTitle({ request }: Analysis, setup: TradeSetup): string {
       ? "you"
       : (setup.teams.find((team) => team.roster_id === id)?.name ??
         `team ${id}`);
+  if ("sides" in request)
+    return request.sides.map((s) => name(s.roster_id)).join(" · ");
   return `${name(request.my_roster_id ?? setup.me)} and ${name(request.their_roster_id)}`;
 }
 
@@ -92,6 +109,7 @@ function Outcome({ analysis: { state, result } }: { analysis: Analysis }) {
           : "not analyzed"}
       </span>
     );
+  if ("grades" in result) return <span>{result.grades.length} teams</span>;
   return (
     <Delta value={result.periods.find(({ key }) => key === "all")!.change} />
   );

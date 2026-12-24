@@ -1,4 +1,5 @@
 /** Changes to the offer being built, kept apart from the page that shows it. */
+import { currentMulti, type Offer } from "./multi-offer";
 import type { Analysis, TradeDraft, TradeSetup } from "./trade";
 
 export function emptyDraft(setup: TradeSetup): TradeDraft {
@@ -97,7 +98,8 @@ export function togglePlayer(
 }
 
 /** After a roster reload, keep only players still on the team they were picked from. */
-export function currentDraft(draft: TradeDraft, setup: TradeSetup): TradeDraft {
+export function currentDraft(draft: Offer, setup: TradeSetup): Offer {
+  if ("sides" in draft) return currentMulti(draft, setup);
   const on = (rosterId: number) =>
     new Set(
       setup.teams
@@ -116,7 +118,13 @@ export function currentDraft(draft: TradeDraft, setup: TradeSetup): TradeDraft {
   };
 }
 
-function comparable(draft: TradeDraft): string {
+function comparable(draft: Offer): string {
+  if ("sides" in draft)
+    return JSON.stringify([
+      draft.sides.map((s) => [s.roster_id, s.give, s.get, s.drops]),
+      Object.entries(draft.returns).sort(),
+      draft.start_week,
+    ]);
   return JSON.stringify([
     draft.my_roster_id ?? null,
     draft.their_roster_id,
@@ -132,7 +140,7 @@ function comparable(draft: TradeDraft): string {
 /** The Worker may answer a repeat with an older saved analysis, so the newest is not enough. */
 export function findAnalysis(
   analyses: Analysis[],
-  draft: TradeDraft,
+  draft: Offer,
 ): Analysis | undefined {
   const wanted = comparable(draft);
   return analyses.find((analysis) => comparable(analysis.request) === wanted);

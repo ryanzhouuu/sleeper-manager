@@ -12,7 +12,7 @@ choices on the left and a result on the right. Player photos come from Sleeper's
 Signed numbers are green, red, or white at zero. "How to read this" holds the
 definitions.
 
-**Build an offer** compares any two teams, starting from yours. Pick players from each
+**Build an offer** starts with two teams, including yours by default. Pick players from each
 roster, then analyze. The result shows both teams' change in projected weekly points
 through the playoffs, how often the first team's score improves in simulations, and each
 player's value above the best projected free agent in the model's pool. The team
@@ -20,6 +20,15 @@ projection accounts for lineup slots and roster moves, so it can differ from the
 player value. Offers start next week unless you change it under the analyze button.
 Analyses run on the server. The page checks every second at first and then every three
 while one is unfinished, and a finished one stays under "recent offers".
+
+Use **+ add team** to bring more teams into the same offer. Choose the players each
+team sends and select a destination beside every player. Each team must send and
+receive one to eight players, and all teams must be connected. **Analyze all teams**
+shows each team's weekly change, range and verdict. Open **grade details** for
+the simulation split, period estimates and player values. Automatic pickups use
+one shared pool in waiver order, with a visible fallback to roster ID order if
+priority is missing or tied. You can edit return dates and drops, run it again
+or reopen the full deal from recent offers.
 
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking

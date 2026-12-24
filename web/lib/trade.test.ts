@@ -44,7 +44,7 @@ describe("parseTrades", () => {
 
     const [running, done] = parseTrades(trades).analyses;
 
-    expect(done.request.my_roster_id).toBe(4);
+    expect(done.request).toMatchObject({ my_roster_id: 4 });
     expect(running.request).not.toHaveProperty("my_roster_id");
   });
 

@@ -1,4 +1,4 @@
-/** Pick two teams and the players each one sends. */
+/** Keep the original two-roster picker until a third team joins. */
 import {
   chooseFirstTeam,
   chooseSecondTeam,
@@ -6,7 +6,9 @@ import {
   swapTeams,
   togglePlayer,
 } from "@/lib/trade-draft";
-import type { TradeDraft, TradeSetup } from "@/lib/trade";
+import { exchangeIssue, type Offer } from "@/lib/multi-offer";
+import { AddTeam, MultiBuilder } from "./multi-builder";
+import type { TradeSetup } from "@/lib/trade";
 import { FaceOff } from "./headshots";
 import { PlayerPicker } from "./player-picker";
 
@@ -19,12 +21,32 @@ export function OfferBlock({
   onAnalyze,
 }: {
   setup: TradeSetup;
-  draft: TradeDraft;
+  draft: Offer;
   message: string | null;
   submitting: boolean;
-  onDraft: (draft: TradeDraft) => void;
-  onAnalyze: (draft: TradeDraft) => void;
+  onDraft: (draft: Offer) => void;
+  onAnalyze: (draft: Offer) => void;
 }) {
+  if ("sides" in draft) {
+    const issue = exchangeIssue(draft.sides);
+    return (
+      <section className="block">
+        <MultiBuilder draft={draft} setup={setup} onDraft={onDraft} />
+        <div className="offer-submit">
+          {message ? <p role="alert">{message}</p> : null}
+          <button
+            type="button"
+            className="analyze"
+            disabled={submitting || !!issue}
+            onClick={() => onAnalyze(draft)}
+          >
+            {submitting ? "starting…" : (issue ?? "analyze all teams")}
+          </button>
+          <StartWeek setup={setup} draft={draft} onDraft={onDraft} />
+        </div>
+      </section>
+    );
+  }
   const first = firstTeam(draft, setup);
   const second = draft.their_roster_id;
   const roster = (id: number) =>
@@ -59,6 +81,7 @@ export function OfferBlock({
           onChange={(id) => onDraft(chooseSecondTeam(draft, id))}
         />
       </div>
+      <AddTeam draft={draft} setup={setup} onDraft={onDraft} />
       <div className="pickers">
         <PlayerPicker
           team={roster(first)}
@@ -135,8 +158,8 @@ function StartWeek({
   onDraft,
 }: {
   setup: TradeSetup;
-  draft: TradeDraft;
-  onDraft: (draft: TradeDraft) => void;
+  draft: Offer;
+  onDraft: (draft: Offer) => void;
 }) {
   const next = setup.week + 1;
   const weeks = Array.from(
