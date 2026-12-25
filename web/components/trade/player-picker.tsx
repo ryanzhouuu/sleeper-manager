@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { packageValue, type Report } from "@/lib/league-trades";
 import { SORTS, sortPlayers, type Sort } from "@/lib/roster-sort";
-import type { TradePlayer, TradeTeam } from "@/lib/trade";
+import type { TradeTeam } from "@/lib/trade";
 import { ReportAmount } from "./delta";
 import { Headshot } from "./headshots";
+import { PlayerDetail } from "./player-detail";
 
 /** One roster as toggles; the pressed state carries the choice for screen readers. */
 export function PlayerPicker({
@@ -74,24 +75,5 @@ export function SortSelect({
         ))}
       </select>
     </label>
-  );
-}
-
-function PlayerDetail({ player }: { player: TradePlayer }) {
-  const detail = [
-    player.nba_team,
-    player.positions.join("/"),
-    player.reserve ? "reserve" : null,
-  ].filter(Boolean);
-  return (
-    <span className="pick-detail">
-      {detail.join(", ")}
-      {player.injury_status === null ? null : (
-        <span className="status" data-injury-status={player.injury_status}>
-          {" "}
-          {player.injury_status}
-        </span>
-      )}
-    </span>
   );
 }
