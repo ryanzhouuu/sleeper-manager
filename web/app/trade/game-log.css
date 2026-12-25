@@ -46,30 +46,25 @@
   gap: 0.75rem;
 }
 
-/* Bright fills take dark numbers and deep fills take white, so both stay readable. */
+/* Every fill is light enough for the same dark numbers. */
 .game-log [data-tone="elite"] {
-  --cell: #15803d;
-  --ink: #fff;
+  --cell: #2fa85c;
 }
 
 .game-log [data-tone="great"] {
-  --cell: #5fd080;
-  --ink: var(--background);
+  --cell: #8fe3a6;
 }
 
 .game-log [data-tone="good"] {
   --cell: #f2c21a;
-  --ink: var(--background);
 }
 
 .game-log [data-tone="fair"] {
   --cell: #f0822a;
-  --ink: var(--background);
 }
 
 .game-log [data-tone="poor"] {
-  --cell: #d02f2f;
-  --ink: #fff;
+  --cell: #ee5a52;
 }
 
 .game-log .log-form {
@@ -138,7 +133,7 @@
 .log-grid .game td[data-tone] {
   border-radius: 4px;
   background: var(--cell);
-  color: var(--ink);
+  color: var(--background);
   font-weight: 700;
 }
 
