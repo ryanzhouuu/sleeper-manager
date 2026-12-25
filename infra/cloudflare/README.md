@@ -108,7 +108,9 @@ and owner as `league_report`, even if a newer request is pending or failed.
 `GET /manage/game-log?player=<id>` returns one player's games this season from Sleeper,
 scored with the league's current settings. Nothing is saved.
 These routes are public: they need no session or CSRF proof, and the POST only requires
-the same origin. Anyone who can reach the app can read rosters and queue analyses.
+the same origin. Anyone who can reach the app can read rosters and queue analyses. Trade
+searches are the exception: `mode=finder` and `GET /manage/trade-finder` answer 403 with
+`{"status": "login"}` unless the request carries the owner session.
 `POST /manage/trade` takes `their_roster_id`, `start_week`, `returns` (`id:YYYY-MM-DD`,
 comma-separated), and comma-separated player ids in `give`, `get`, `my_drops`, and
 `their_drops`. An optional `my_roster_id` compares the

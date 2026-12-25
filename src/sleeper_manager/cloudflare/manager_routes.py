@@ -64,7 +64,7 @@ def login_page(*, rejected: bool = False) -> FormPage:
 async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
     """GET reports the session; every POST except login needs the session and its CSRF proof.
 
-    Trade routes are public and skip both checks.
+    Trade routes skip both checks; searches ask for the session themselves.
     """
     path = urlparse(str(request.url)).path
     if path in TRADE_READS or path == TRADE_POST:
