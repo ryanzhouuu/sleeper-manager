@@ -7,7 +7,7 @@ from random import Random
 from statistics import fmean, stdev
 
 from sleeper_manager.backtesting.trade_value_data import Prediction, Week
-from sleeper_manager.trades.inputs import FREE_AGENT_COUNT
+from sleeper_manager.trades.sources import FREE_AGENT_COUNT
 from sleeper_manager.trades.value import (
     WEIGHTS,
     Positions,

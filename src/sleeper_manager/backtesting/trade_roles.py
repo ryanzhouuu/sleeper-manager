@@ -18,7 +18,6 @@ from sleeper_manager.backtesting.trade_role_history import (
     starter_scores,
 )
 from sleeper_manager.backtesting.trade_weeks import SeasonHistory
-from sleeper_manager.trades.inputs import ASSUMED_ABSENCE, FREE_AGENT_COUNT
 from sleeper_manager.trades.models import GameRow, PlayerOutlook
 from sleeper_manager.trades.outlook import (
     DEFAULT_SETTINGS,
@@ -27,6 +26,7 @@ from sleeper_manager.trades.outlook import (
     player_outlook,
 )
 from sleeper_manager.trades.roles import adjust_role, rotations
+from sleeper_manager.trades.sources import ASSUMED_ABSENCE, FREE_AGENT_COUNT
 from sleeper_manager.trades.weeks import player_week
 
 
