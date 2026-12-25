@@ -136,8 +136,10 @@
 }
 
 .log-grid .game td[data-tone] {
+  border-radius: 4px;
   background: var(--cell);
   color: var(--ink);
+  font-weight: 700;
 }
 
 .log-grid .game td:not([data-tone]):nth-child(n + 3) {
@@ -147,7 +149,6 @@
 /* Fantasy points matter most here, so they stand out from the box score. */
 .log-grid .game td[data-tone]:nth-child(3) {
   font-size: 1.1em;
-  font-weight: 500;
   line-height: 1.2;
 }
 
