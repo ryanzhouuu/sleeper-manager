@@ -145,33 +145,36 @@ export interface Trades {
 
 type Row = Record<string, unknown>;
 
-function row(value: unknown): Row {
+export function row(value: unknown): Row {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Invalid document");
   return value as Row;
 }
 
-function text(value: unknown): string {
+export function text(value: unknown): string {
   if (typeof value !== "string") throw new Error("Invalid text");
   return value;
 }
 
-function number(value: unknown): number {
+export function number(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new Error("Invalid number");
   return value;
 }
 
-function boolean(value: unknown): boolean {
+export function boolean(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid flag");
   return value;
 }
 
-function nullable<T>(value: unknown, read: (value: unknown) => T): T | null {
+export function nullable<T>(
+  value: unknown,
+  read: (value: unknown) => T,
+): T | null {
   return value === null ? null : read(value);
 }
 
-function list<T>(value: unknown, read: (value: unknown) => T): T[] {
+export function list<T>(value: unknown, read: (value: unknown) => T): T[] {
   if (!Array.isArray(value)) throw new Error("Invalid list");
   return value.map(read);
 }
@@ -181,7 +184,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
   return value as T;
 }
 
-function day(value: unknown): string {
+export function day(value: unknown): string {
   const date = text(value);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid date");
   return date;

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as ownerPost } from "@/app/manage/api/[operation]/route";
+import { GET as logGet } from "@/app/manage/api/game-log/route";
 import { GET as leagueGet } from "@/app/manage/api/league-trades/route";
 import { GET as setupGet } from "@/app/manage/api/trade-setup/route";
 import { GET as tradesGet } from "@/app/manage/api/trades/route";
+import logFixture from "@/test/fixtures/game-log.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { forwardControl } from "./control-backend";
@@ -58,6 +60,18 @@ describe("server-to-Worker controls", () => {
     const headers = new Headers(options?.headers);
     expect(headers.get("cookie")).toBe("manager_session=123.abc.def");
     expect(headers.get("accept")).toBe("application/json");
+  });
+
+  it("forwards only the player id when reading a game log", async () => {
+    fetchMock.mockResolvedValue(Response.json(logFixture));
+    const response = await logGet(
+      new Request("https://app.test/manage/api/game-log?player=a%26b&x=1"),
+    );
+
+    expect(await response.json()).toEqual(logFixture);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "https://worker.test/manage/game-log?player=a%26b",
+    );
   });
 
   it.each(["https://evil.test", "null", ""])(

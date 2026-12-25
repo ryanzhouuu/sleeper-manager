@@ -51,7 +51,8 @@ The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` t
 credentials or Worker secrets.
 
 `GET /manage/api` reads the owner session, and `GET /manage/api/{trade-setup,trades}`
-the rosters and recent analyses. Trade reads and `POST /manage/api/trade` need no
+the rosters and recent analyses. `GET /manage/api/game-log?player=<id>` reads one player's
+games. Trade reads and `POST /manage/api/trade` need no
 session. Owner writes use `POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
 browser POST origins, forward only the owner session cookie and bounded URL-encoded
 forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker

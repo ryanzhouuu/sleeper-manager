@@ -1,6 +1,7 @@
 /** Browser requests for trade analyses stay on the app origin. */
 import type { Offer } from "./multi-offer";
 import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
+import { parseGameLog, type GameLog } from "./game-log";
 import { parseControlDocument } from "./control-document";
 import {
   isUnfinished,
@@ -65,6 +66,16 @@ export async function fetchTrades(): Promise<Loaded<Trades>> {
   try {
     const value = await request("/manage/api/trades");
     return interpret(value, "trades", parseTrades);
+  } catch {
+    return UNREACHABLE;
+  }
+}
+
+export async function fetchGameLog(player: string): Promise<Loaded<GameLog>> {
+  try {
+    const query = new URLSearchParams({ player });
+    const value = await request(`/manage/api/game-log?${query}`);
+    return interpret(value, "game_log", parseGameLog);
   } catch {
     return UNREACHABLE;
   }

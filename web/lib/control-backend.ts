@@ -1,6 +1,7 @@
 /** Server pages and fixed route handlers are the only callers of the private Worker. */
 import { parseControlDocument } from "./control-document";
 import type { ControlDocument } from "./control-types";
+import { parseGameLog } from "./game-log";
 import { parseLeagueTrades } from "./league-trades";
 import { parseTrades, parseTradeSetup } from "./trade";
 
@@ -12,11 +13,13 @@ type WorkerPath =
   | "/manage/override"
   | "/manage/trade"
   | "/manage/league-trades"
+  | "/manage/game-log"
   | "/manage/trades"
   | "/manage/trade-setup";
 const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage",
   "/manage/league-trades",
+  "/manage/game-log",
   "/manage/trades",
   "/manage/trade-setup",
 ]);
@@ -133,6 +136,8 @@ function parseOwnerDocument(value: unknown) {
   switch ((value as { status?: unknown } | null)?.status) {
     case "league_trades":
       return parseLeagueTrades(value);
+    case "game_log":
+      return parseGameLog(value);
     case "trades":
       return parseTrades(value);
     case "trade_setup":
@@ -145,6 +150,7 @@ function parseOwnerDocument(value: unknown) {
 export async function forwardControl(
   request: Request,
   path: WorkerPath,
+  query?: string,
 ): Promise<Response> {
   const post = request.method === "POST";
   if (!post && (request.method !== "GET" || !READABLE.has(path)))
@@ -169,6 +175,7 @@ export async function forwardControl(
   try {
     const upstream = await fetchControl(path, {
       cookie: request.headers.get("cookie") ?? "",
+      query,
       body,
     });
     const headers = new Headers(RESPONSE_HEADERS);

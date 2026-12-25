@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
+import logFixture from "@/test/fixtures/game-log.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import {
+  fetchGameLog,
   fetchSetup,
   leagueTrades,
   fetchTrades,
@@ -43,6 +45,16 @@ describe("reads", () => {
       "/manage/api/trade-setup",
       "/manage/api/trades",
     ]);
+  });
+
+  it("asks for one player's games", async () => {
+    fetchMock.mockResolvedValue(Response.json(logFixture));
+
+    expect(await fetchGameLog("1308")).toEqual({
+      status: "ok",
+      data: logFixture,
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe("/manage/api/game-log?player=1308");
   });
 
   it("treats a sign-in request from an older server as unreachable", async () => {
