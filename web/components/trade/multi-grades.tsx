@@ -1,14 +1,10 @@
 /** Compare the team verdicts first, with the supporting simulations under each one. */
 import type { MultiDraft, MultiResult } from "@/lib/multi-offer";
 import type { TradeSetup } from "@/lib/trade";
-import { Delta, DeltaText } from "./delta";
-import {
-  AssumptionsForm,
-  Periods,
-  shortDate,
-  SOURCE_LABELS,
-} from "./trade-result";
-import { OfferValues, SimulationSplit } from "./trade-summary";
+import { Delta } from "./delta";
+import { Assumed, GradeEvidence, GradeRange } from "./grade-evidence";
+import { AssumptionsForm } from "./trade-result";
+import { OfferValues } from "./trade-summary";
 
 export function MultiGrades({
   result,
@@ -45,11 +41,7 @@ export function MultiGrades({
                   pts/week
                 </p>
               </div>
-              <p className="pick-detail">
-                {overall.now.toFixed(1)} before · {overall.after.toFixed(1)}{" "}
-                after · range <Delta value={overall.low} /> to{" "}
-                <Delta value={overall.high} />
-              </p>
+              <GradeRange overall={overall} />
               <p>gets {grade.get.map((p) => p.name).join(", ")}</p>
               <p>sends {grade.give.map((p) => p.name).join(", ")}</p>
               {grade.changes.dropped.length > 0 ? (
@@ -65,17 +57,7 @@ export function MultiGrades({
                   grade details · {grade.name}
                 </summary>
                 <div className="grade-detail">
-                  <p>
-                    <DeltaText text={grade.verdict.text} />
-                  </p>
-                  <SimulationSplit {...grade.simulations} />
-                  <Periods result={grade} />
-                  {grade.estimates.map((e) => (
-                    <p key={e.key} className="section-head">
-                      <span>{e.key} estimate</span>
-                      <Delta value={e.change} />
-                    </p>
-                  ))}
+                  <GradeEvidence grade={grade} />
                   <OfferValues
                     result={{ ...grade, player_values: values }}
                     sides={{ first: { yours, name: grade.name } }}
@@ -93,20 +75,11 @@ export function MultiGrades({
       ))}
       <details className="day">
         <summary className="label">what this assumes</summary>
-        {result.data_from ? (
-          <p>Games through {shortDate(result.data_from)}.</p>
-        ) : null}
-        {values.replacement ? (
-          <p>
-            Best projected free agent · {values.replacement.name} (
-            {values.replacement.weekly_points.toFixed(1)})
-          </p>
-        ) : null}
-        {result.assumptions.map((p) => (
-          <p key={p.id}>
-            {p.name} back {shortDate(p.returns_on)} ({SOURCE_LABELS[p.source]})
-          </p>
-        ))}
+        <Assumed
+          through={result.data_from}
+          replacement={values.replacement}
+          returns={result.assumptions}
+        />
       </details>
       <AssumptionsForm
         key={result.computed_at}
