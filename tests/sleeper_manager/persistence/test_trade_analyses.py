@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
-from sleeper_manager.trades.models import LeagueValues, TradeRequest
+from sleeper_manager.trades.models import LeagueValues, TradeRequest, parse_trade_request
 from tests.sleeper_manager.persistence.test_d1 import FakeD1
+from tests.sleeper_manager.trades.finder_support import FINDER
 from tests.sleeper_manager.trades.support import request as trade_request
 
 NOW = datetime(2026, 12, 22, 18, tzinfo=UTC)
@@ -140,3 +141,85 @@ def test_saved_report_survives_pending_failed_and_refused_refreshes(
     assert asyncio.run(store.league_report(request, later, saved_only=True))["result"] == {
         "trades": [1]
     }
+
+
+def _search(store: D1TradeAnalyses, minutes: float = 0, **changes: object) -> tuple[str, bool]:
+    search = parse_trade_request({**FINDER, **changes})
+    return asyncio.run(store.submit(search, NOW + timedelta(minutes=minutes)))
+
+
+def _finder(
+    store: D1TradeAnalyses, analysis_id: str, minutes: float = 0, league: str = "L"
+) -> dict[str, object] | None:
+    return asyncio.run(store.finder(league, analysis_id, NOW + timedelta(minutes=minutes)))
+
+
+def test_search_is_read_by_id_and_never_listed_with_offers(store: D1TradeAnalyses) -> None:
+    job_id, created = _search(store)
+
+    assert created
+    assert asyncio.run(store.recent("L", NOW)) == []
+    assert _finder(store, job_id) == {
+        "id": job_id,
+        "state": "queued",
+        "created_at": NOW.isoformat(),
+        "result": None,
+        "error": None,
+    }
+
+
+def test_search_is_scoped_to_its_league_and_mode(store: D1TradeAnalyses) -> None:
+    job_id, _ = _search(store)
+    offer_id, _ = _submit(store)
+    prices_id, _ = asyncio.run(store.submit(LeagueValues("L", "U"), NOW))
+
+    assert _finder(store, job_id, league="different") is None
+    assert _finder(store, "0" * 32) is None
+    assert _finder(store, offer_id) is None
+    assert _finder(store, prices_id) is None
+
+
+def test_equal_searches_share_one_job(store: D1TradeAnalyses) -> None:
+    job_id, _ = _search(store, give=["a", "c"], protected=["b", "d"])
+
+    assert _search(store, 1, give=["c", "a"], protected=["d", "b"]) == (job_id, False)
+    assert _search(store, 1, give=["a"])[1] is True
+
+
+def test_complete_search_is_reused_for_ten_minutes(store: D1TradeAnalyses) -> None:
+    job_id, _ = _search(store)
+    _set(store, job_id, status="done", result_json='{"schema": 1, "incomplete": false}')
+
+    assert _search(store, 9.9) == (job_id, False)
+    assert _search(store, 10.1)[1] is True
+    assert _finder(store, job_id, 60)["state"] == "done"  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"status": "failed", "error": "crashed"},
+        {"status": "done", "result_json": '{"schema": 1, "error": {"code": "roster_changed"}}'},
+        {"status": "done", "result_json": '{"schema": 1, "incomplete": true, "offers": []}'},
+    ],
+)
+def test_unsatisfying_search_can_be_repeated_at_once(
+    store: D1TradeAnalyses, values: dict[str, str]
+) -> None:
+    job_id, _ = _search(store)
+    _set(store, job_id, **values)
+
+    second, created = _search(store, 1)
+
+    assert created and second != job_id
+
+
+def test_abandoned_search_reads_as_failed_and_can_be_repeated(store: D1TradeAnalyses) -> None:
+    job_id, _ = _search(store)
+    started = (NOW + timedelta(minutes=8)).isoformat()
+
+    assert _finder(store, job_id, 10.1)["error"] == "timed_out"  # type: ignore[index]
+    _set(store, job_id, status="running", started_at=started)
+    assert _finder(store, job_id, 12)["state"] == "running"  # type: ignore[index]
+    assert _search(store, 12) == (job_id, False)
+    assert _search(store, 18.1)[1] is True

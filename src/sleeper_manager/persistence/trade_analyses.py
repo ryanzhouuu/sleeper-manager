@@ -8,6 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from sleeper_manager.persistence.d1 import D1StateRepository
+from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.models import LeagueValues, Offer, trade_payload
 
 REUSE_FOR = timedelta(minutes=10)
@@ -19,20 +20,15 @@ _PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id"})
 class D1TradeAnalyses(D1StateRepository):
     """Reuse D1 decoding without expanding the scheduler repository's interface."""
 
-    async def submit(self, request: Offer | LeagueValues, now: datetime) -> tuple[str, bool]:
+    async def submit(
+        self, request: Offer | LeagueValues | FinderRequest, now: datetime
+    ) -> tuple[str, bool]:
         """Return the analysis id and whether it is new and still needs queueing.
 
         A saved refusal is not reused, since its cause may already be gone.
         """
         content, digest = _encode(request)
-        existing = await self._first(
-            "SELECT analysis_id FROM trade_analyses WHERE league_id=? AND request_hash=? "
-            "AND status<>'failed' AND json_type(result_json,'$.error') IS NULL "
-            "AND created_at>? ORDER BY created_at DESC LIMIT 1",
-            request.league_id,
-            digest,
-            (now - REUSE_FOR).isoformat(),
-        )
+        existing = await self._reusable(request, digest, now)
         if existing is not None:
             return str(existing["analysis_id"]), False
         analysis_id = uuid4().hex
@@ -47,6 +43,31 @@ class D1TradeAnalyses(D1StateRepository):
             now.isoformat(),
         )
         return analysis_id, True
+
+    async def _reusable(
+        self, request: Offer | LeagueValues | FinderRequest, digest: str, now: datetime
+    ) -> Mapping[str, Any] | None:
+        """A search can wait behind others, so its job stays shared until it is abandoned."""
+        if isinstance(request, FinderRequest):
+            return await self._first(
+                "SELECT analysis_id FROM trade_analyses WHERE league_id=? AND request_hash=? "
+                "AND ((status IN ('queued','running') AND COALESCE(started_at,created_at)>?) "
+                "OR (status='done' AND json_type(result_json,'$.error') IS NULL "
+                "AND COALESCE(json_extract(result_json,'$.incomplete'),0)=0 AND created_at>?)) "
+                "ORDER BY created_at DESC LIMIT 1",
+                request.league_id,
+                digest,
+                (now - GIVE_UP_AFTER).isoformat(),
+                (now - REUSE_FOR).isoformat(),
+            )
+        return await self._first(
+            "SELECT analysis_id FROM trade_analyses WHERE league_id=? AND request_hash=? "
+            "AND status<>'failed' AND json_type(result_json,'$.error') IS NULL "
+            "AND created_at>? ORDER BY created_at DESC LIMIT 1",
+            request.league_id,
+            digest,
+            (now - REUSE_FOR).isoformat(),
+        )
 
     async def fail(self, analysis_id: str, error: str, now: datetime) -> None:
         await self._run(
@@ -67,6 +88,23 @@ class D1TradeAnalyses(D1StateRepository):
             _LIST_LENGTH,
         )
         return [_document(row, now) for row in rows if isinstance(row, Mapping)]
+
+    async def finder(
+        self, league_id: str, analysis_id: str, now: datetime
+    ) -> dict[str, object] | None:
+        """One search by its id; offers and other leagues' searches are never returned."""
+        row = await self._first(
+            "SELECT analysis_id,request_json,status,result_json,error,created_at,started_at "
+            "FROM trade_analyses WHERE league_id=? AND analysis_id=? "
+            "AND json_extract(request_json,'$.mode')='finder'",
+            league_id,
+            analysis_id,
+        )
+        if row is None:
+            return None
+        document = _document(row, now)
+        del document["request"]
+        return document
 
     async def league_report(
         self, request: LeagueValues, now: datetime, *, saved_only: bool = False
@@ -101,7 +139,7 @@ class D1TradeAnalyses(D1StateRepository):
         return data
 
 
-def _encode(request: Offer | LeagueValues) -> tuple[str, str]:
+def _encode(request: Offer | LeagueValues | FinderRequest) -> tuple[str, str]:
     content = json.dumps(trade_payload(request), sort_keys=True)
     return content, sha256(content.encode()).hexdigest()
 
