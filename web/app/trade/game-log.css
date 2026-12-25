@@ -92,9 +92,9 @@
 }
 
 .log-grid :is(th, td) {
-  padding: 0.3rem 0.5rem;
+  padding: 0.45rem 0.75rem;
   font-weight: 400;
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -140,7 +140,7 @@
 
 /* Fantasy points decide the row's color, so they stand out from the box score. */
 .log-grid .game[data-tone] td:nth-child(3) {
-  font-size: 1.25em;
+  font-size: 1.1em;
   font-weight: 500;
   line-height: 1.2;
 }
@@ -155,16 +155,32 @@
     height: auto;
   }
 
+  /* Browsers cap dialogs short of the screen edge, which the grid needs here. */
+  .game-log {
+    width: calc(100vw - 0.5rem);
+    max-width: none;
+  }
+
   .game-log > div {
     padding: 0.75rem 0.5rem;
   }
 
   .log-grid {
-    --gap: 3px;
+    --gap: 2px;
     font-size: 13px;
   }
 
   .log-grid :is(th, td) {
-    padding: 0.25rem 0.125rem;
+    padding: 0.375rem 0.25rem;
+  }
+
+  /* Without a box of their own, these give their padding to the stats. */
+  .log-grid tr > :first-child,
+  .log-grid tr > :nth-child(2) {
+    padding-inline: 0 0.25rem;
+  }
+
+  .log-grid thead th {
+    font-size: 12px;
   }
 }
