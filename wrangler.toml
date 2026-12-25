@@ -36,7 +36,7 @@ enabled = true
 [vars]
 OPEN_SLEEPER_URL = "https://sleeper.com"
 # "1" lets the trade page start searches; needs the trade-finder queue and compute Worker.
-TRADE_FINDER_ENABLED = "0"
+TRADE_FINDER_ENABLED = "1"
 # DASHBOARD_URL: optional dashboard link attached to notifications.
 
 [secrets]
