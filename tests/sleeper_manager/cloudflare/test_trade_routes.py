@@ -127,6 +127,36 @@ def test_setup_reports_an_unavailable_league(env: SimpleNamespace) -> None:
     assert (response.status, response.data["title"]) == (503, "League unavailable")
 
 
+def test_game_log_scores_one_players_season(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.stats = {1: [sources.game("a", 1, "2026-10-21", 41.0)]}
+
+    response = _get(env, "/manage/game-log?player=a", sources)
+
+    assert response.status == 200
+    assert (response.data["status"], response.data["player"]) == ("game_log", "a")
+    (game,) = response.data["games"]  # type: ignore[misc]
+    assert (game["date"], game["played"]["fantasy"]) == ("2026-10-21", 41.0)
+    assert any("/player/a?" in url and "season=2026" in url for url in sources.urls)
+
+
+@pytest.mark.parametrize("query", ("", "?player=", "?player=../league/L", "?player=" + "1" * 21))
+def test_game_log_needs_a_player_id(env: SimpleNamespace, query: str) -> None:
+    sources = FakeSources()
+
+    assert _get(env, "/manage/game-log" + query, sources).status == 400
+    assert sources.urls == []
+
+
+def test_game_log_reports_unavailable_stats(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.failing = "/stats/nba/player/"
+
+    response = _get(env, "/manage/game-log?player=a", sources)
+
+    assert (response.status, response.data["title"]) == (503, "League unavailable")
+
+
 def test_setup_starts_the_container_early(env: SimpleNamespace) -> None:
     _get(env, "/manage/trade-setup")
     _get(env, "/manage/trades")

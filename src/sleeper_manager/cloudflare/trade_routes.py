@@ -8,23 +8,32 @@ import asyncio
 import json
 from datetime import datetime
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
+from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
+from sleeper_manager.trades.game_log import game_log
 from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
 from sleeper_manager.trades.models import LeagueValues, TradeRefusal, parse_trade_request
+from sleeper_manager.trades.weeks import FANTASY_ZONE
 
 TRADE_POST = "/manage/trade"
 WARM_SIGNAL = "warm"
 """Queue message that starts the compute Worker's container before a trade is picked."""
-TRADE_READS = frozenset({"/manage/trade-setup", "/manage/trades", "/manage/league-trades"})
+GAME_LOG = "/manage/game-log"
+TRADE_READS = frozenset(
+    {"/manage/trade-setup", "/manage/trades", "/manage/league-trades", GAME_LOG}
+)
 
 
 async def trades(request: Any, path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
     """Answer one trade route; writes must still come from the app's own origin."""
     if request.method != ("POST" if path == TRADE_POST else "GET"):
         return page("Method not allowed", "", status=405)
+    if path == GAME_LOG:
+        return await _game_log(str(request.url), env, fetcher, now=now)
     if path in TRADE_READS:
         return await _read(path, env, fetcher, now=now)
     if not same_origin(request):
@@ -53,6 +62,24 @@ async def _read(path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage
     except Exception as error:
         print(f"Container was not started early: {type(error).__name__}")
     return page("Trade setup", "", data=setup)
+
+
+async def _game_log(url: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
+    """The id becomes part of a Sleeper URL, so only plain ids are accepted."""
+    player = parse_qs(urlparse(url).query).get("player", [""])[0]
+    if not (player.isascii() and player.isalnum() and len(player) <= 20):
+        data: dict[str, object] = {"status": "message", "title": "Unknown player"}
+        return page("Unknown player", "", status=400, data=data)
+    sleeper = CloudflareSleeperClient(fetcher)
+    try:
+        league = await sleeper.league(str(env.SLEEPER_LEAGUE_ID))
+        weeks = await sleeper.player_game_stats(player, int(league["season"]))
+        policy = ScoringPolicy.from_sleeper(league["scoring_settings"])
+        games = game_log(weeks, policy, now.astimezone(FANTASY_ZONE).date())
+    except Exception as error:
+        print(f"Game log unavailable: {type(error).__name__}")
+        return _unavailable()
+    return page("Game log", "", data={"status": "game_log", "player": player, "games": games})
 
 
 async def _submit(values: dict[str, str], env: Any, fetcher: Any, *, now: datetime) -> FormPage:

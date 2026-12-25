@@ -69,7 +69,15 @@ class FakeSources:
     @staticmethod
     def game(player: str, week: int, day: str, points: float | None) -> dict[str, Any]:
         stats = {} if points is None else {"min": 30.0, "pts": points}
-        return {"player_id": player, "week": week, "date": day, "team": "DEN", "stats": stats}
+        return {
+            "player_id": player,
+            "week": week,
+            "date": day,
+            "team": "DEN",
+            "opponent": "BOS",
+            "is_away_team": False,
+            "stats": stats,
+        }
 
     async def __call__(self, url: str, **_: object) -> FakeResponse:
         self.urls.append(url)
@@ -99,6 +107,12 @@ class FakeSources:
                 {"player_id": player, "stats": {"pts": points}}
                 for player, points in FORECASTS.items()
             ] + [{"player_id": "y", "stats": {"adp_std": 999.0}}]
+        if "/stats/nba/player/" in path:
+            player = path.rsplit("/", 1)[1]
+            return {
+                str(week): [row for row in rows if row["player_id"] == player]
+                for week, rows in self.stats.items()
+            }
         if "/stats/nba/2025/" in path:
             return []
         if "/stats/nba/" in path:
