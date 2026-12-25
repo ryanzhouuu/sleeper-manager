@@ -51,6 +51,11 @@ export function ExplainDialog({
               weeks count 10% more. Extra games give a player more chances to
               lock in a high score.
             </dd>
+            <dt>game log</dt>
+            <dd>
+              Click a player’s photo to see every game this season and its
+              fantasy points.
+            </dd>
             <dt>net value</dt>
             <dd>
               Value received minus value sent. Each player is priced separately,

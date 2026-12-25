@@ -3,8 +3,7 @@ import { packageValue, type Report } from "@/lib/league-trades";
 import { SORTS, sortPlayers, type Sort } from "@/lib/roster-sort";
 import type { TradeTeam } from "@/lib/trade";
 import { ReportAmount } from "./delta";
-import { LogButton } from "./game-log";
-import { Headshot } from "./headshots";
+import { LogPhoto } from "./game-log";
 import { PlayerDetail } from "./player-detail";
 
 /** One roster as toggles; the pressed state carries the choice for screen readers. */
@@ -27,13 +26,13 @@ export function PlayerPicker({
       <ul className="picker-players">
         {sortPlayers(team.players, sort, report).map((player) => (
           <li key={player.id}>
+            <LogPhoto player={player} />
             <button
               type="button"
               className="pick"
               aria-pressed={chosen.includes(player.id)}
               onClick={() => onToggle(player.id)}
             >
-              <Headshot id={player.id} />
               <span className="player-name">
                 {player.name}
                 <PlayerDetail player={player} />
@@ -45,7 +44,6 @@ export function PlayerPicker({
                 />
               ) : null}
             </button>
-            <LogButton player={player} />
           </li>
         ))}
       </ul>

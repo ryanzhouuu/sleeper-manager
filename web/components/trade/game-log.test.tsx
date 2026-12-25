@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import fixture from "@/test/fixtures/game-log.json";
 import { parseGameLog } from "@/lib/game-log";
-import { GameGrid, LogButton } from "./game-log";
+import { GameGrid, LogPhoto } from "./game-log";
 
 const { games } = parseGameLog(fixture);
 const render = (shown = games) =>
@@ -67,8 +67,11 @@ it("handles a player without games", () => {
   expect(render([])).toContain("no games this season");
 });
 
-it("names the player for screen readers", () => {
-  expect(
-    renderToStaticMarkup(<LogButton player={{ id: "a", name: "Luka" }} />),
-  ).toContain('aria-label="game log for Luka"');
+it("opens from the player's photo, named for screen readers", () => {
+  const html = renderToStaticMarkup(
+    <LogPhoto player={{ id: "a", name: "Luka" }} />,
+  );
+
+  expect(html).toMatch(/^<button[^>]*aria-label="game log for Luka"/);
+  expect(html).toContain("thumb%2Fa.jpg");
 });

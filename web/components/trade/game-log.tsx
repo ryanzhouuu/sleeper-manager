@@ -1,6 +1,6 @@
 "use client";
 
-/** A player's season in a pop-up, opened from the log button beside his name. */
+/** A player's season in a pop-up, opened from his photo. */
 import {
   createContext,
   useContext,
@@ -24,7 +24,7 @@ import { PlayerDetail } from "./player-detail";
 
 const OpenLog = createContext<(player: NamedPlayer) => void>(() => {});
 
-/** Holds the one pop-up every log button on the page shares. */
+/** Holds the one pop-up every player photo on the page shares. */
 export function GameLogs({
   teams,
   children,
@@ -47,16 +47,18 @@ export function GameLogs({
   );
 }
 
-export function LogButton({ player }: { player: NamedPlayer }) {
+/** The photo is the only way in, since the rest of a roster row picks the player. */
+export function LogPhoto({ player }: { player: NamedPlayer }) {
   const open = useContext(OpenLog);
   return (
     <button
       type="button"
-      className="log-button"
+      className="log-photo"
       aria-label={`game log for ${player.name}`}
+      title="game log"
       onClick={() => open(player)}
     >
-      log
+      <Headshot id={player.id} />
     </button>
   );
 }

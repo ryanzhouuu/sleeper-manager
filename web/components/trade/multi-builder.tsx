@@ -12,8 +12,7 @@ import { sortPlayers, type Sort } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
 import { signed } from "@/lib/trade-draft";
 import { ReportAmount } from "./delta";
-import { LogButton } from "./game-log";
-import { Headshot } from "./headshots";
+import { LogPhoto } from "./game-log";
 import { SortSelect } from "./player-picker";
 
 interface Props {
@@ -88,7 +87,7 @@ export function MultiBuilder({
               const label = players.get(player)?.name ?? player;
               return (
                 <div className="route-player" key={player}>
-                  <Headshot id={player} />
+                  <LogPhoto player={{ id: player, name: label }} />
                   <span className="player-name">
                     {label}
                     {report ? (
@@ -100,7 +99,6 @@ export function MultiBuilder({
                       </span>
                     ) : null}
                   </span>
-                  <LogButton player={{ id: player, name: label }} />
                   <select
                     aria-label={`send ${label} to`}
                     value={recipient?.roster_id ?? ""}
