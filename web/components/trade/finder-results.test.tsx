@@ -70,6 +70,17 @@ describe("before and during a search", () => {
     expect(html).not.toContain("offer 1");
   });
 
+  it("asks for the owner key in place of offers", () => {
+    const html = render({ locked: { rejected: false } });
+    const refused = render({ locked: { rejected: true } });
+
+    expect(html).toContain('type="password"');
+    expect(html).toContain("Only the owner can run searches");
+    expect(html).not.toContain("not accepted");
+    expect(html).not.toContain("Player w");
+    expect(refused).toContain("Access key not accepted.");
+  });
+
   it("shows progress instead of the previous offers", () => {
     const html = render({ starting: searched });
 

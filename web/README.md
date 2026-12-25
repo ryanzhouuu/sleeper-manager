@@ -50,7 +50,8 @@ offer** fills in the builder and returns you to the same offer later. Searches a
 browsing never appear under "recent offers"; only **analyze** in the builder shares an
 offer. The page asks for fresh rosters if a player in the offer has moved. A repeated
 search reuses a complete result for ten minutes. The tab appears only when the Worker
-sets `TRADE_FINDER_ENABLED = "1"`.
+sets `TRADE_FINDER_ENABLED = "1"`. Anyone can see it, but searches and their results need
+the owner access key, asked for once per session.
 
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking
@@ -69,7 +70,7 @@ credentials or Worker secrets.
 `GET /manage/api` reads the owner session, and `GET /manage/api/{trade-setup,trades}`
 the rosters and recent analyses. `GET /manage/api/game-log?player=<id>` reads one player's
 games, and `GET /manage/api/trade-finder?id=<search>` reads one search. Trade reads and `POST /manage/api/trade` need no
-session. Owner writes use `POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
+session, except for searches. Owner writes use `POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
 browser POST origins, forward only the owner session cookie and bounded URL-encoded
 forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker
 sessions, CSRF proofs, and row versions remain authoritative.

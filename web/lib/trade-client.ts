@@ -21,6 +21,13 @@ export const POLL_MS = 3000;
 export type Loaded<T> =
   { status: "ok"; data: T } | { status: "error"; message: string };
 
+/** Searches need the owner's session; ``rejected`` means a key was tried. */
+export interface Locked {
+  status: "locked";
+  rejected: boolean;
+}
+export type FinderAnswer = Loaded<FinderJob> | Locked;
+
 const UNREACHABLE = {
   status: "error",
   message: "Could not reach your league.",
@@ -129,23 +136,38 @@ export async function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
   }
 }
 
+function interpretFinder(value: unknown): FinderAnswer {
+  return (value as { status?: unknown } | null)?.status === "login"
+    ? { status: "locked", rejected: false }
+    : interpret(value, "trade_finder", parseFinder);
+}
+
 /** The answer carries the id to poll, and the result when an equal search just finished. */
 export async function startFinder(
   draft: FinderDraft,
-): Promise<Loaded<FinderJob>> {
+  password?: string,
+): Promise<FinderAnswer> {
   try {
-    const value = await request("/manage/api/trade", finderForm(draft));
-    return interpret(value, "trade_finder", parseFinder);
+    if (password !== undefined) {
+      const login = parseControlDocument(
+        await request("/manage/api/login", new URLSearchParams({ password })),
+      );
+      if (login.status === "login") return { status: "locked", rejected: true };
+      if (login.status !== "saved")
+        return interpret(login, "trade_finder", parseFinder);
+    }
+    return interpretFinder(
+      await request("/manage/api/trade", finderForm(draft)),
+    );
   } catch {
     return UNREACHABLE;
   }
 }
 
-export async function fetchFinder(id: string): Promise<Loaded<FinderJob>> {
+export async function fetchFinder(id: string): Promise<FinderAnswer> {
   try {
     const query = new URLSearchParams({ id });
-    const value = await request(`/manage/api/trade-finder?${query}`);
-    return interpret(value, "trade_finder", parseFinder);
+    return interpretFinder(await request(`/manage/api/trade-finder?${query}`));
   } catch {
     return UNREACHABLE;
   }
@@ -164,25 +186,33 @@ export function watchTrades(
 ): () => void {
   return watch(
     load,
-    ({ analyses }) => analyses.some(isUnfinished),
+    (loaded) =>
+      loaded.status === "ok" && !loaded.data.analyses.some(isUnfinished),
     onUpdate,
     page,
   );
 }
 
-/** Follow one search by its id; a failed read asks for the same search again. */
+/** Follow one search by its id; a failed read asks again until the owner is signed out. */
 export function watchFinder(
   id: string,
-  onUpdate: (loaded: Loaded<FinderJob>) => void,
+  onUpdate: (answer: FinderAnswer) => void,
   page: VisiblePage,
 ): () => void {
-  return watch(() => fetchFinder(id), isUnfinished, onUpdate, page);
+  return watch(
+    () => fetchFinder(id),
+    (answer) =>
+      answer.status === "locked" ||
+      (answer.status === "ok" && !isUnfinished(answer.data)),
+    onUpdate,
+    page,
+  );
 }
 
 function watch<T>(
-  load: () => Promise<Loaded<T>>,
-  unfinished: (data: T) => boolean,
-  onUpdate: (loaded: Loaded<T>) => void,
+  load: () => Promise<T>,
+  finished: (loaded: T) => boolean,
+  onUpdate: (loaded: T) => void,
   page: VisiblePage,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -198,7 +228,7 @@ function watch<T>(
     loading = false;
     if (stopped) return;
     onUpdate(loaded);
-    if (loaded.status === "ok" && !unfinished(loaded.data)) stop();
+    if (finished(loaded)) stop();
     else schedule();
   }
 

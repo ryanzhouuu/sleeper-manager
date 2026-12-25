@@ -12,6 +12,7 @@ import { isSearching, type FinderSession } from "@/lib/finder-session";
 import type { TradeDraft, TradeSetup } from "@/lib/trade";
 import { isCurrent } from "@/lib/trade-draft";
 import { FITS, type FinderOffer, type FinderResult } from "@/lib/trade-finder";
+import { OwnerSignIn } from "../owner-sign-in";
 import { FinderOfferCard, FIT_LABELS } from "./finder-offer";
 import { failure, Problem } from "./problem";
 
@@ -21,7 +22,7 @@ export interface FinderResultsProps {
   onFilter: (filter: FitFilter) => void;
   onChoose: (choice: Choice) => void;
   onEdit: (draft: TradeDraft) => void;
-  onFind: (draft: FinderDraft) => void;
+  onFind: (draft: FinderDraft, password?: string) => void;
   onReload: () => void;
 }
 
@@ -35,7 +36,7 @@ export function FinderResults(props: FinderResultsProps) {
 
 function Outcome(props: FinderResultsProps) {
   const { session, onFind, onReload } = props;
-  const { job, searched } = session;
+  const { draft, job, locked, searched } = session;
   const retry = () => {
     if (searched) onFind(searched);
   };
@@ -51,6 +52,21 @@ function Outcome(props: FinderResultsProps) {
         <p className="pick-detail">
           Searching the whole league can take about a minute.
         </p>
+      </div>
+    );
+  if (locked)
+    return (
+      <div>
+        <p className="pick-detail">
+          Only the owner can run searches. Enter the access key to start this
+          one.
+        </p>
+        <OwnerSignIn
+          rejected={locked.rejected}
+          onSubmit={(password) => {
+            if (draft) onFind(draft, password);
+          }}
+        />
       </div>
     );
   if (!job)

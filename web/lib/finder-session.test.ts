@@ -74,6 +74,28 @@ describe("a search session", () => {
     expect(isSearching(failed)).toBe(false);
   });
 
+  it("asks for the owner key without losing the search or earlier results", () => {
+    const finished = withPoll(started, queued.id, { status: "ok", data: done });
+    const other = { ...draft, expand_give: true };
+    const locked = withStarted(withSearch(finished, other), {
+      status: "locked",
+      rejected: true,
+    });
+
+    expect(locked).toMatchObject({
+      starting: null,
+      draft: other,
+      searched: draft,
+      locked: { rejected: true },
+    });
+    expect(locked.job).toBe(finished.job);
+    expect(withSearch(locked, other).locked).toBeNull();
+    expect(withDraft(locked, draft).locked).toBeNull();
+    expect(
+      withPoll(started, queued.id, { status: "locked", rejected: false }),
+    ).toMatchObject({ draft, job: null, locked: { rejected: false } });
+  });
+
   it("stops following a job when its teams change, but not for other edits", () => {
     expect(withDraft(started, { ...draft, their_roster_id: 3 }).job).toBeNull();
     expect(withDraft(started, { ...draft, my_roster_id: 3 }).job).toBeNull();

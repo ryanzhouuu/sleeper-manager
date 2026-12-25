@@ -18,7 +18,7 @@ import { startFinder, watchFinder } from "@/lib/trade-client";
 export interface FinderControls {
   session: FinderSession;
   onDraft: (draft: FinderDraft) => void;
-  onFind: (draft: FinderDraft) => void;
+  onFind: (draft: FinderDraft, password?: string) => void;
   onFilter: (filter: FitFilter) => void;
   onChoose: (choice: Choice) => void;
   /** An untouched form follows the visitor's newly picked team. */
@@ -41,12 +41,12 @@ export function useTradeFinder(): FinderControls {
     );
   }, [following]);
 
-  async function onFind(draft: FinderDraft) {
+  async function onFind(draft: FinderDraft, password?: string) {
     if (starting.current) return;
     starting.current = true;
     const request = ++latest.current;
     setSession((current) => withSearch(current, draft));
-    const loaded = await startFinder(draft);
+    const loaded = await startFinder(draft, password);
     if (request !== latest.current) return;
     starting.current = false;
     setSession((current) => withStarted(current, loaded));
@@ -64,7 +64,7 @@ export function useTradeFinder(): FinderControls {
   return {
     session,
     onDraft,
-    onFind: (draft) => void onFind(draft),
+    onFind: (draft, password) => void onFind(draft, password),
     onFilter: (filter) => setSession((current) => ({ ...current, filter })),
     onChoose: (choice) => setSession((current) => ({ ...current, choice })),
     onTeam: (setup) =>

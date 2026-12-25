@@ -216,6 +216,10 @@ it("queues one league report and polls by GET", async () => {
 
 describe("trade searches", () => {
   const queued = { ...finderFixture, state: "queued", result: null };
+  const search = {
+    ...emptyFinder(parseTradeSetup(setupFixture)),
+    give: ["a"],
+  };
   const visible = {
     hidden: false,
     addEventListener: vi.fn(),
@@ -226,12 +230,8 @@ describe("trade searches", () => {
     fetchMock
       .mockResolvedValueOnce(Response.json(queued))
       .mockResolvedValueOnce(Response.json(queued));
-    const draft = {
-      ...emptyFinder(parseTradeSetup(setupFixture)),
-      give: ["a"],
-    };
 
-    expect(await startFinder(draft)).toEqual({ status: "ok", data: queued });
+    expect(await startFinder(search)).toEqual({ status: "ok", data: queued });
     expect(await fetchFinder(queued.id)).toEqual({
       status: "ok",
       data: queued,
@@ -244,6 +244,61 @@ describe("trade searches", () => {
       `/manage/api/trade-finder?id=${queued.id}`,
       { method: "GET" },
     ]);
+  });
+
+  it("asks for the owner key when the search is refused", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ status: "login", rejected: false }, { status: 403 }),
+    );
+
+    expect(await startFinder(search)).toEqual({
+      status: "locked",
+      rejected: false,
+    });
+    expect(await fetchFinder(queued.id)).toEqual({
+      status: "locked",
+      rejected: false,
+    });
+  });
+
+  it("signs in with the key before starting the search", async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ status: "saved" }))
+      .mockResolvedValueOnce(Response.json(queued));
+
+    expect(await startFinder(search, "key")).toEqual({
+      status: "ok",
+      data: queued,
+    });
+
+    const [login, start] = fetchMock.mock.calls;
+    expect(login[0]).toBe("/manage/api/login");
+    expect(login[1].body.toString()).toBe("password=key");
+    expect(start[0]).toBe("/manage/api/trade");
+    expect(start[1].body.has("password")).toBe(false);
+  });
+
+  it("starts nothing when the key is wrong or cannot be checked", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ status: "login", rejected: true }, { status: 403 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          status: "message",
+          title: "Owner controls unavailable",
+        }),
+      );
+
+    expect(await startFinder(search, "bad")).toEqual({
+      status: "locked",
+      rejected: true,
+    });
+    expect(await startFinder(search, "key")).toEqual({
+      status: "error",
+      message: "Owner controls unavailable",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("passes on a refusal in the Worker's words", async () => {
@@ -278,6 +333,22 @@ describe("trade searches", () => {
       "ok",
     ]);
     expect(new Set(fetchMock.mock.calls.map(([url]) => url)).size).toBe(1);
+  });
+
+  it("stops following when the owner's session ends", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async () =>
+      Response.json({ status: "login", rejected: false }, { status: 403 }),
+    );
+    const update = vi.fn();
+    watchFinder(queued.id, update, visible);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      status: "locked",
+      rejected: false,
+    });
   });
 
   it("reports nothing after it is stopped", async () => {

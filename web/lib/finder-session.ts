@@ -2,7 +2,7 @@
 import { searchTeams, type FinderDraft } from "./finder-draft";
 import type { Choice, FitFilter } from "./finder-groups";
 import { isUnfinished } from "./trade";
-import type { Loaded } from "./trade-client";
+import type { FinderAnswer } from "./trade-client";
 import type { FinderJob } from "./trade-finder";
 
 export interface FinderSession {
@@ -14,6 +14,8 @@ export interface FinderSession {
   searched: FinderDraft | null;
   job: FinderJob | null;
   message: string | null;
+  /** Set while ``draft`` waits for the owner's key. */
+  locked: { rejected: boolean } | null;
   filter: FitFilter;
   choice: Choice | null;
 }
@@ -24,6 +26,7 @@ export const EMPTY_SESSION: FinderSession = {
   searched: null,
   job: null,
   message: null,
+  locked: null,
   filter: "all",
   choice: null,
 };
@@ -45,6 +48,7 @@ export function withDraft(
     ...session,
     draft,
     message: null,
+    locked: null,
     ...(abandoned(starting) ? { starting: null } : {}),
     ...(waiting && abandoned(searched) ? { job: null, searched: null } : {}),
   };
@@ -54,14 +58,20 @@ export function withSearch(
   session: FinderSession,
   draft: FinderDraft,
 ): FinderSession {
-  return { ...session, draft, starting: draft, message: null };
+  return { ...session, draft, starting: draft, message: null, locked: null };
 }
 
 export function withStarted(
   session: FinderSession,
-  loaded: Loaded<FinderJob>,
+  loaded: FinderAnswer,
 ): FinderSession {
   const { starting } = session;
+  if (loaded.status === "locked")
+    return {
+      ...session,
+      starting: null,
+      locked: { rejected: loaded.rejected },
+    };
   return loaded.status === "ok"
     ? {
         ...session,
@@ -77,9 +87,16 @@ export function withStarted(
 export function withPoll(
   session: FinderSession,
   id: string,
-  loaded: Loaded<FinderJob>,
+  loaded: FinderAnswer,
 ): FinderSession {
   if (session.job?.id !== id) return session;
+  if (loaded.status === "locked")
+    return {
+      ...session,
+      job: null,
+      searched: null,
+      locked: { rejected: false },
+    };
   return loaded.status === "ok"
     ? { ...session, job: loaded.data, message: null }
     : { ...session, message: loaded.message };
