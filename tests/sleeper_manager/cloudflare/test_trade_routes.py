@@ -260,7 +260,12 @@ def test_post_must_come_from_the_app(env: SimpleNamespace) -> None:
 
 @pytest.mark.parametrize(
     ("path", "method"),
-    (("/manage/trade", "GET"), ("/manage/trades", "POST"), ("/manage/trade-setup", "POST")),
+    (
+        ("/manage/trade", "GET"),
+        ("/manage/trades", "POST"),
+        ("/manage/trade-setup", "POST"),
+        ("/manage/trade-finder", "POST"),
+    ),
 )
 def test_other_methods_are_not_allowed(env: SimpleNamespace, path: str, method: str) -> None:
     assert _call(env, path, method=method).status == 405
@@ -329,11 +334,166 @@ def test_bad_multi_form_cannot_fall_back_to_two_teams(env: SimpleNamespace, side
     assert env.TRADE_QUEUE.bodies == []
 
 
-def test_finder_form_never_becomes_a_manual_offer(env: SimpleNamespace) -> None:
-    form = {**FORM, "mode": "finder", "expand_give": "false", "expand_get": "false"}
+FINDER_FORM = {
+    "mode": "finder",
+    "give": "a",
+    "start_week": "11",
+    "expand_give": "false",
+    "expand_get": "true",
+}
 
-    reply = _call(env, "/manage/trade", method="POST", values=form)
+
+@pytest.fixture
+def finder(env: SimpleNamespace) -> SimpleNamespace:
+    env.TRADE_FINDER_ENABLED = "1"
+    env.TRADE_FINDER_QUEUE = FakeQueue()
+    return env
+
+
+def _find(
+    env: SimpleNamespace, sources: FakeSources | None = None, **changes: str | None
+) -> FormPage:
+    form = {k: v for k, v in {**FINDER_FORM, **changes}.items() if v is not None}
+    return _call(env, "/manage/trade", sources, method="POST", values=form)
+
+
+def test_search_is_queued_apart_from_offers_and_polled_by_id(finder: SimpleNamespace) -> None:
+    reply = _find(finder).data
+    job_id = reply["id"]
+
+    assert (reply["status"], reply["state"], reply["result"]) == ("trade_finder", "queued", None)
+    assert finder.TRADE_FINDER_QUEUE.bodies == [job_id]
+    assert finder.TRADE_QUEUE.bodies == []
+    assert _get(finder, f"/manage/trade-finder?id={job_id}").data == reply
+    assert _get(finder, "/manage/trades").data["analyses"] == []
+    assert _find(finder).data["id"] == job_id
+    assert finder.TRADE_FINDER_QUEUE.bodies == [job_id]
+
+
+def test_finished_search_is_returned_from_the_same_envelope(finder: SimpleNamespace) -> None:
+    job_id = _find(finder).data["id"]
+    result = {"schema": 1, "incomplete": False, "offers": []}
+    finder.sleeper_manager_state.connection.execute(
+        "UPDATE trade_analyses SET status='done',result_json=?", (json.dumps(result),)
+    )
+
+    reply = _find(finder).data
+
+    assert (reply["id"], reply["state"], reply["result"]) == (job_id, "done", result)
+    assert not {"league_id", "user_id", "request"} & set(reply)
+
+
+def test_search_scope_comes_from_the_environment(finder: SimpleNamespace) -> None:
+    _find(finder, league_id="other", user_id="other")
+
+    row = finder.sleeper_manager_state.connection.execute(
+        "SELECT league_id,request_json FROM trade_analyses"
+    ).fetchone()
+    assert row["league_id"] == "L"
+    assert json.loads(row["request_json"])["user_id"] == "U"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"give": None},
+        {"expand_give": "yes"},
+        {"expand_get": None},
+        {"start_week": "soon"},
+        {"start_week": "10"},
+        {"start_week": "22"},
+        {"my_roster_id": "x"},
+        {"their_roster_id": "x"},
+        {"their_roster_id": "-3"},
+        {"get": "x"},
+        {"protected": "a"},
+        {"give": "a,b,c,d"},
+        {"returns": "x:2027-01-09"},
+        {"my_drops": "b"},
+    ],
+)
+def test_unusable_search_is_rejected_without_a_row(
+    finder: SimpleNamespace, changes: dict[str, str | None]
+) -> None:
+    assert _find(finder, **changes).status == 400
+    assert finder.TRADE_FINDER_QUEUE.bodies == []
+    rows = finder.sleeper_manager_state.connection.execute("SELECT * FROM trade_analyses")
+    assert rows.fetchall() == []
+
+
+@pytest.mark.parametrize("enabled", [None, "0", "true"])
+def test_disabled_search_queues_nothing_even_with_both_sides(
+    finder: SimpleNamespace, enabled: str | None
+) -> None:
+    if enabled is None:
+        del finder.TRADE_FINDER_ENABLED
+    else:
+        finder.TRADE_FINDER_ENABLED = enabled
+
+    reply = _find(finder, get="x", their_roster_id="3", expand_get="false")
 
     assert reply.status == 400
-    assert env.TRADE_QUEUE.bodies == []
-    assert _get(env, "/manage/trades").data["analyses"] == []
+    assert "unavailable" in str(reply.data["message"])
+    assert finder.TRADE_FINDER_QUEUE.bodies == finder.TRADE_QUEUE.bodies == []
+    assert _get(finder, "/manage/trades").data["analyses"] == []
+    assert _get(finder, "/manage/trade-setup").data["finder_enabled"] is False
+
+
+def test_saved_search_stays_readable_after_searches_are_disabled(finder: SimpleNamespace) -> None:
+    job_id = _find(finder).data["id"]
+    finder.TRADE_FINDER_ENABLED = "0"
+
+    assert _get(finder, f"/manage/trade-finder?id={job_id}").data["id"] == job_id
+
+
+def test_setup_says_when_searches_are_enabled(finder: SimpleNamespace) -> None:
+    assert _get(finder, "/manage/trade-setup").data["finder_enabled"] is True
+
+
+@pytest.mark.parametrize(
+    "query", ["", "?id=", "?id=short", "?id=" + "A" * 32, "?id=" + "a" * 33, "?id=" + "%27" * 32]
+)
+def test_search_needs_a_well_formed_id(finder: SimpleNamespace, query: str) -> None:
+    assert _get(finder, "/manage/trade-finder" + query).status == 400
+
+
+def test_unknown_offer_or_foreign_ids_are_not_found(finder: SimpleNamespace) -> None:
+    _post(finder)
+    (offer_id,) = finder.TRADE_QUEUE.bodies
+    job_id = _find(finder).data["id"]
+
+    assert _get(finder, "/manage/trade-finder?id=" + "0" * 32).status == 404
+    assert _get(finder, "/manage/trade-finder?id=" + offer_id).status == 404
+    finder.SLEEPER_LEAGUE_ID = "other"
+    assert _get(finder, "/manage/trade-finder?id=" + job_id).status == 404
+
+
+def test_search_that_cannot_be_queued_is_marked_failed(finder: SimpleNamespace) -> None:
+    finder.TRADE_FINDER_QUEUE = FakeQueue(broken=True)
+
+    reply = _find(finder).data
+
+    assert (reply["state"], reply["error"]) == ("failed", "not_queued")
+
+
+def test_search_must_come_from_the_app(finder: SimpleNamespace) -> None:
+    reply = _call(
+        finder, "/manage/trade", method="POST", origin="https://evil.test", values=FINDER_FORM
+    )
+
+    assert reply.status == 403
+    assert finder.TRADE_FINDER_QUEUE.bodies == []
+
+
+def test_search_reports_an_unavailable_league(finder: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.failing = "/state/nba"
+
+    assert _find(finder, sources).status == 503
+    assert finder.TRADE_FINDER_QUEUE.bodies == []
+
+
+def test_search_read_reports_an_unavailable_store(finder: SimpleNamespace) -> None:
+    finder.sleeper_manager_state = None
+
+    assert _get(finder, "/manage/trade-finder?id=" + "a" * 32).status == 503
