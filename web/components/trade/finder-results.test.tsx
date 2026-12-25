@@ -162,13 +162,16 @@ describe("results that need care", () => {
 
     expect(html).toContain("None of the 5 simulated offers fit.");
     expect(html).toContain("can miss a good trade");
+    expect(render(finished({ offers: [], verified: 1 }))).toContain(
+      "The one simulated offer did not fit.",
+    );
   });
 
   it("explains a search that found nothing worth simulating", () => {
-    const html = render(finished({ offers: [], verified: 0, screened: 40 }));
+    const html = render(finished({ offers: [], verified: 0, screened: 4000 }));
 
     expect(html).toContain(
-      "None of the 40 possible packages came close enough",
+      "None of the 4,000 possible packages came close enough",
     );
   });
 
@@ -185,6 +188,17 @@ describe("results that need care", () => {
       "This search stopped early",
     );
     expect(render()).not.toContain("stopped early");
+  });
+
+  it("does not judge packages it had no time to simulate", () => {
+    const html = render(
+      finished({ incomplete: true, offers: [], verified: 0, screened: 4000 }),
+    );
+
+    expect(html).toContain("ran out of time before simulating any offers");
+    expect(html).toContain("try again</button>");
+    expect(html).not.toContain("None of the");
+    expect(html).not.toContain("Every offer shown");
   });
 
   it("keeps offers from an earlier search but says so", () => {

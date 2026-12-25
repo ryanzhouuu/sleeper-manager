@@ -76,6 +76,14 @@ function Outcome(props: FinderResultsProps) {
       <Problem text={text} action="try again" onAction={retry} />
     );
   }
+  if (job.result.incomplete && job.result.verified === 0)
+    return (
+      <Problem
+        text="The search ran out of time before simulating any offers. Choosing one team or fewer added players makes it faster."
+        action="try again"
+        onAction={retry}
+      />
+    );
   return <Offers {...props} result={job.result} />;
 }
 
@@ -84,7 +92,7 @@ function Offers({
   ...props
 }: FinderResultsProps & { result: FinderResult }) {
   const { draft, searched } = props.session;
-  const { offers, screened, verified } = result;
+  const { offers } = result;
   return (
     <>
       {draft && searched && !sameSearch(draft, searched) ? (
@@ -95,20 +103,15 @@ function Offers({
       ) : null}
       {result.incomplete ? (
         <p role="status">
-          This search stopped early, so more trades may fit. Every offer shown
-          was fully simulated.
+          This search stopped early, so more trades may fit.
+          {offers.length > 0 ? " Every offer shown was fully simulated." : ""}
         </p>
       ) : null}
       {offers.length > 0 ? <Browser {...props} result={result} /> : null}
       <div>
         <p className="pick-detail">
-          {offers.length > 0
-            ? `${offers.length} ${offers.length === 1 ? "offer fits" : "offers fit"} out of ${verified} simulated and ${screened} possible packages.`
-            : verified > 0
-              ? `None of the ${verified} simulated offers fit.`
-              : `None of the ${screened} possible packages came close enough in value and projected gain to simulate.`}{" "}
-          The search simulates only the most promising packages, so it can miss
-          a good trade.
+          {tally(offers.length, result)} The search simulates only the most
+          promising packages, so it can miss a good trade.
         </p>
         <p className="pick-detail">
           Rosters and projections from {clock(result.computed_at)}.
@@ -229,7 +232,7 @@ function EditOffer({
       />
     );
   return (
-    <div>
+    <div className="edit-offer">
       <button type="button" className="analyze" onClick={() => onEdit(draft)}>
         edit this offer
       </button>
@@ -237,6 +240,22 @@ function EditOffer({
     </div>
   );
 }
+
+function tally(
+  offers: number,
+  { screened, verified }: Pick<FinderResult, "screened" | "verified">,
+): string {
+  const possible = `${COUNT.format(screened)} possible packages`;
+  if (offers > 0)
+    return `${offers} ${offers === 1 ? "offer fits" : "offers fit"} out of ${verified} simulated and ${possible}.`;
+  if (verified === 0)
+    return `None of the ${possible} came close enough in value and projected gain to simulate.`;
+  return verified === 1
+    ? "The one simulated offer did not fit."
+    : `None of the ${verified} simulated offers fit.`;
+}
+
+const COUNT = new Intl.NumberFormat("en-US");
 
 function packages({ grades: [mine] }: FinderOffer): string {
   const names = (players: { name: string }[]) =>
