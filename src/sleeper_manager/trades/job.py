@@ -15,6 +15,7 @@ import httpx
 
 from sleeper_manager.integrations.http_fetch import httpx_fetch
 from sleeper_manager.trades.comparison import compare
+from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.inputs import league_values, load_inputs
 from sleeper_manager.trades.models import (
     LeagueValues,
@@ -40,9 +41,12 @@ def main(
             payload = json.load(stdin)
         except ValueError as error:
             raise TradeRefusal("invalid_request", "The request is not valid JSON.") from error
+        request = parse_trade_request(payload)
+        if isinstance(request, FinderRequest):
+            raise TradeRefusal("invalid_request", "Trade Finder is unavailable.")
         document = asyncio.run(
             _analyze(
-                parse_trade_request(payload),
+                request,
                 fetch,
                 now or datetime.now(UTC),
                 payload.get("snapshot"),

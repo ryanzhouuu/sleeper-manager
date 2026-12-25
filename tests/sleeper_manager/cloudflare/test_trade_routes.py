@@ -327,3 +327,13 @@ def test_multi_offer_shares_recent_offers_and_deduplicates(env: SimpleNamespace)
 def test_bad_multi_form_cannot_fall_back_to_two_teams(env: SimpleNamespace, sides: str) -> None:
     assert _post(env, mode="multi", sides=sides).status == 400
     assert env.TRADE_QUEUE.bodies == []
+
+
+def test_finder_form_never_becomes_a_manual_offer(env: SimpleNamespace) -> None:
+    form = {**FORM, "mode": "finder", "expand_give": "false", "expand_get": "false"}
+
+    reply = _call(env, "/manage/trade", method="POST", values=form)
+
+    assert reply.status == 400
+    assert env.TRADE_QUEUE.bodies == []
+    assert _get(env, "/manage/trades").data["analyses"] == []

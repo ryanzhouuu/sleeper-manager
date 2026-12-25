@@ -14,6 +14,7 @@ from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, s
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
+from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.game_log import game_log
 from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
 from sleeper_manager.trades.models import LeagueValues, TradeRefusal, parse_trade_request
@@ -104,6 +105,8 @@ async def _submit(values: dict[str, str], env: Any, fetcher: Any, *, now: dateti
                 "start_week": _integer(values, "start_week"),
             }
         )
+        if isinstance(request, FinderRequest):
+            raise TradeRefusal("invalid_request", "Trade Finder is unavailable.")
     except (ValueError, RecursionError):
         return _rejected("Could not read the teams in the trade.")
     except TradeRefusal as refusal:

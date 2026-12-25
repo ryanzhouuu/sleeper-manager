@@ -9,6 +9,11 @@ from typing import Any
 from sleeper_manager.domain.scoring import ScoringPolicy, calculate_fantasy_points
 from sleeper_manager.integrations.nba.mapping import normalize_team
 from sleeper_manager.integrations.sleeper.game_stats import box_score_line
+from sleeper_manager.trades.finder_request import (
+    FinderRequest,
+    finder_payload,
+    parse_finder_request,
+)
 
 MAX_PLAYERS_PER_SIDE = 8
 
@@ -180,12 +185,17 @@ def _parse_side(value: object) -> TradeSide:
     )
 
 
-def parse_trade_request(payload: object) -> Offer | LeagueValues:
+def parse_trade_request(payload: object) -> Offer | LeagueValues | FinderRequest:
     """Check a request's shape; whether players are still rostered is checked against Sleeper."""
     if not isinstance(payload, Mapping) or payload.get("schema") != 1:
         raise _invalid("The request format is not supported.")
     if payload.get("mode") == "league_values":
         return LeagueValues(_text(payload, "league_id"), _text(payload, "user_id"))
+    if payload.get("mode") == "finder":
+        try:
+            return parse_finder_request(payload)
+        except ValueError as error:
+            raise _invalid(str(error)) from error
     returns, start_week = payload.get("returns", {}), payload.get("start_week")
     if not isinstance(returns, Mapping) or type(start_week) is not int:
         raise _invalid("The request is missing a start week or return dates.")
@@ -233,8 +243,10 @@ def parse_trade_request(payload: object) -> Offer | LeagueValues:
     )
 
 
-def trade_payload(request: Offer | LeagueValues) -> dict[str, object]:
+def trade_payload(request: Offer | LeagueValues | FinderRequest) -> dict[str, object]:
     """The JSON form that ``parse_trade_request`` reads back."""
+    if isinstance(request, FinderRequest):
+        return finder_payload(request)
     if isinstance(request, LeagueValues):
         return {
             "schema": 1,
