@@ -30,11 +30,13 @@ from sleeper_manager.trades.value import Price
 class FinderInputs:
     """``league`` holds the searching team first and every searched opponent after it.
 
-    ``values`` are the prices users see. ``unpriced`` lists searched players without one,
-    who can never be offered but still hold a roster spot.
+    ``owner`` is the configured user's own team and ``values`` are the prices users see.
+    ``unpriced`` lists searched players without one, who can never be offered but still
+    hold a roster spot.
     """
 
     league: TradeInputs
+    owner: int | None
     opponents: Mapping[int, TeamRoster]
     weekly: WeeklyBySource
     scores: Mapping[str, float]
@@ -78,7 +80,8 @@ async def load_finder_inputs(
 def _normalize(request: FinderRequest, sources: Sources, now: datetime) -> FinderInputs:
     weeks = trade_weeks(sources, request.start_week)
     teams = sources.teams
-    mine = _team(teams, request.my_roster_id or owned_roster_id(sources.rosters, request.user_id))
+    owner = owned_roster_id(sources.rosters, request.user_id)
+    mine = _team(teams, request.my_roster_id or owner)
     opponents = _opponents(request, teams, mine)
     rostered = [p for team in teams.values() for p in roster_players(team)]
     named = {*sources.catalog, *rostered, *request.give, *request.get, *request.protected}
@@ -106,6 +109,7 @@ def _normalize(request: FinderRequest, sources: Sources, now: datetime) -> Finde
     searched = [p for team in (mine, *opponents.values()) for p in roster_players(team)]
     return FinderInputs(
         league=league,
+        owner=owner,
         opponents=opponents,
         weekly=weekly,
         scores=average_scores(weekly[LevelSource.BLEND]),
