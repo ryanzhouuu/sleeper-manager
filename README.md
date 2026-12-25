@@ -260,7 +260,7 @@ would accept. Offers rank by fit, then by the smaller gain less the value penalt
 Offers with the same opponent and leading players share a `group`.
 
 `screened` counts the packages considered and `verified` the ones simulated, so an empty
-result does not mean that no trade exists. A search stops simulating after 200 seconds
+result does not mean that no trade exists. A search stops simulating after 60 seconds
 and returns what it has with `incomplete` set. `trade_finder` measures what the
 estimates miss and how long searches take, on synthetic leagues only:
 

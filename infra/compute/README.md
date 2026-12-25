@@ -69,7 +69,7 @@ search, and the web app hides the tab until the Python Worker allows searches. T
 them, set `TRADE_FINDER_ENABLED = "1"` in the root `wrangler.toml` and redeploy that
 Worker.
 
-Searches run one at a time and stop simulating after 200 seconds, inside the five-minute
+Searches run one at a time and stop simulating after 60 seconds, inside the five-minute
 job limit. Several visitors searching at once wait in line, and a search still unfinished
 after ten minutes is reported as timed out.
 

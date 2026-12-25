@@ -33,9 +33,7 @@ class SearchLimits:
     total_seconds: float
 
 
-DEFAULT_LIMITS = SearchLimits(
-    shortlist=48, penalty=0.5, shortlist_seconds=90.0, total_seconds=200.0
-)
+DEFAULT_LIMITS = SearchLimits(shortlist=48, penalty=0.5, shortlist_seconds=25.0, total_seconds=60.0)
 
 
 def find_trades(

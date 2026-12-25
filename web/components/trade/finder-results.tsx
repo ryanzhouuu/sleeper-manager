@@ -49,7 +49,7 @@ function Outcome(props: FinderResultsProps) {
           aria-label="searching for trades"
         />
         <p className="pick-detail">
-          Searching the whole league can take a few minutes.
+          Searching the whole league can take about a minute.
         </p>
       </div>
     );
