@@ -11,6 +11,7 @@ from sleeper_manager.trades.grading import average_scores, weekly_by_source
 from sleeper_manager.trades.models import TeamRoster
 from sleeper_manager.trades.outlook import LevelSource
 from sleeper_manager.trades.pricing import Market
+from sleeper_manager.trades.value import Price
 from tests.sleeper_manager.trades.support import inputs
 
 FINDER: dict[str, Any] = {
@@ -75,7 +76,7 @@ def league(
         weekly=weekly,
         scores=average_scores(weekly[LevelSource.BLEND]),
         best=None,
-        prices={},
+        prices={p: Price(v * 0.3, 50.0) for p, v in shown.items() if v is not None},
         values=shown,
         unpriced=tuple(p for p, value in shown.items() if value is None),
     )

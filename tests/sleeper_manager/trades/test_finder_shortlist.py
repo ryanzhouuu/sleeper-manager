@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import timedelta
 from math import inf
 from random import Random
+from statistics import fmean
 
 import pytest
 
@@ -11,19 +12,26 @@ from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_lineups import LineupEstimator
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.finder_shortlist import Shortlist, keeps_players, shortlist
+from sleeper_manager.trades.futures import draw_futures
 from sleeper_manager.trades.models import TeamRoster
-from sleeper_manager.trades.outlook import LevelSource
+from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, LevelSource, OutlookSettings
 from sleeper_manager.trades.rosters import RosterChange
+from sleeper_manager.trades.team_totals import team_totals
 from sleeper_manager.trades.weeks import team_week
 from tests.sleeper_manager.trades.finder_support import league, search
-from tests.sleeper_manager.trades.support import WEEK_11
+from tests.sleeper_manager.trades.support import CERTAIN, WEEK_11
 
 SLOTS = ("PG", "SG", "G", "SF", "PF", "F", "C", "UTIL", "UTIL")
 POSITIONS = (("PG",), ("PG", "SG"), ("SG", "SF"), ("SF", "PF"), ("PF", "C"), ("C",))
 
 
 def _shortlist(
-    request: FinderRequest, inputs: FinderInputs, *, limit: int = 50, ticks: float = inf
+    request: FinderRequest,
+    inputs: FinderInputs,
+    *,
+    limit: int = 50,
+    ticks: float = inf,
+    settings: OutlookSettings = CERTAIN,
 ) -> Shortlist:
     """``ticks`` counts clock reads before the deadline passes."""
     reads = iter(range(10**9))
@@ -32,7 +40,7 @@ def _shortlist(
         inputs,
         limit=limit,
         weight=0.5,
-        team_scale=1.0,
+        settings=settings,
         deadline=ticks,
         clock=lambda: next(reads),
     )
@@ -158,6 +166,39 @@ def test_borderline_estimates_stay_for_verification() -> None:
     inputs = league({6: ("a",), 3: ("x",)}, {"a": 30.0, "x": 31.0}, slots=("PG",))
 
     assert _trades(_shortlist(search(give=["a"]), inputs)) == [(3, ("a",), ("x",))]
+
+
+def test_sampled_seasons_equal_the_analyzers_totals() -> None:
+    inputs = league(TEAMS, LEVELS)
+    outlooks = inputs.league.outlooks[LevelSource.BLEND]
+    futures = draw_futures(
+        {player: outlook.level for player, outlook in outlooks.items()},
+        inputs.league.weeks,
+        count=30,
+        seed=5,
+        settings=DEFAULT_SETTINGS,
+    )
+    team = inputs.mine
+    weekly = inputs.weekly[LevelSource.BLEND]
+    totals = team_totals(team, inputs.league, LevelSource.BLEND, weekly, futures)
+
+    sampled = LineupEstimator(inputs, futures).weekly_average(team.active)
+
+    assert sampled == pytest.approx(fmean(fmean(row) for row in totals))
+
+
+def test_estimates_count_missed_weeks_and_bench_depth() -> None:
+    """Depth for a star looks like a loss until either side can miss weeks."""
+    levels = {
+        **{"a": 40.0, "b": 0.5, "c": 14.0},
+        **{"x": 25.0, "y": 25.0, "z": 24.0, "w": 22.0},
+    }
+    inputs = league({6: ("a", "b", "c"), 3: ("x", "y", "z", "w")}, levels, active_limit=4)
+    request = search(give=["a"], get=["x", "y"], their_roster_id=3, expand_get=False)
+    absences = replace(CERTAIN, absence_start=0.3, absence_end=0.3)
+
+    assert _trades(_shortlist(request, inputs)) == []
+    assert _trades(_shortlist(request, inputs, settings=absences)) == [(3, ("a",), ("x", "y"))]
 
 
 def test_deadline_stops_enumeration_and_is_reported() -> None:

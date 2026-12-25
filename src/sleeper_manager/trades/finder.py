@@ -54,7 +54,7 @@ def find_trades(
         inputs,
         limit=limits.shortlist,
         weight=limits.penalty,
-        team_scale=settings.team_scale,
+        settings=settings,
         deadline=started + limits.shortlist_seconds,
         clock=clock,
     )
@@ -76,7 +76,7 @@ def find_trades(
         mine, theirs = (_weekly_change(grade) for grade in grades)
         ranked.append(
             (
-                rank_key(tier, mine, theirs, swap.band, limits.penalty, draft),
+                rank_key(tier, mine, theirs, limits.penalty, swap),
                 {
                     "draft": _draft(draft),
                     "grades": list(grades),
@@ -113,16 +113,16 @@ def find_trades(
 
 
 def rank_key(
-    tier: Tier, mine: float, theirs: float, band: float, penalty: float, draft: TradeRequest
+    tier: Tier, mine: float, theirs: float, penalty: float, swap: Candidate
 ) -> tuple[object, ...]:
     """Tier always wins, then the smaller gain after its value penalty, then simplicity."""
     return (
         _TIER_ORDER[tier],
-        -(min(mine, theirs) - penalty * band),
-        len(draft.give) + len(draft.get),
-        draft.their_roster_id,
-        draft.give,
-        draft.get,
+        -(min(mine, theirs) - penalty * swap.band),
+        len(swap.give) + len(swap.get),
+        swap.opponent,
+        swap.give,
+        swap.get,
     )
 
 

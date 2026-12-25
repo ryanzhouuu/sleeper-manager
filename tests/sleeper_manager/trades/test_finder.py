@@ -10,22 +10,18 @@ import pytest
 from sleeper_manager.trades import finder
 from sleeper_manager.trades.comparison import compare
 from sleeper_manager.trades.finder import SearchLimits, find_trades, rank_key
+from sleeper_manager.trades.finder_candidates import Candidate
 from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.models import TradeRequest, parse_trade_request
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, OutlookSettings
 from tests.sleeper_manager.trades.fake_sources import NOW, FakeSources
+from tests.sleeper_manager.trades.finder_fixture import FIXTURE, LEVELS, TEAMS, finder_fixture
 from tests.sleeper_manager.trades.finder_support import FINDER, league, search
-from tests.sleeper_manager.trades.support import CERTAIN, request
+from tests.sleeper_manager.trades.support import CERTAIN
 from tests.sleeper_manager.trades.test_job import _run
 
 LIMITS = SearchLimits(shortlist=12, penalty=0.5, shortlist_seconds=1e9, total_seconds=2e9)
-TEAMS = {6: ("a", "b", "c", "d"), 3: ("x", "y", "z", "w"), 7: ("p", "q", "r", "s")}
-LEVELS = {
-    **{"a": 36.0, "b": 6.0, "c": 5.0, "d": 4.0},
-    **{"x": 20.0, "y": 19.0, "z": 18.0, "w": 17.0},
-    **{"p": 22.0, "q": 18.0, "r": 17.0, "s": 16.0},
-}
 
 
 def _league(**changes: Any) -> FinderInputs:
@@ -69,7 +65,12 @@ def _draft(offer: dict[str, Any]) -> TradeRequest:
 @pytest.mark.parametrize("settings", [CERTAIN, DEFAULT_SETTINGS])
 def test_each_offer_equals_a_manual_analysis_of_its_draft(settings: OutlookSettings) -> None:
     inputs = _league()
-    result = _find(search(give=["a"], expand_give=True), inputs, settings=settings)
+    result = _find(
+        search(give=["a"], expand_give=True),
+        inputs,
+        settings=settings,
+        limits=replace(LIMITS, shortlist=5),
+    )
 
     assert result["offers"]
     for offer in result["offers"]:
@@ -160,8 +161,9 @@ def test_tier_wins_then_gain_penalty_size_and_ids() -> None:
     def key(
         tier: str = "good", a: float = 3.0, b: float = 2.0, band: float = 0.0, **changes: Any
     ) -> tuple[object, ...]:
-        fields = {"their_roster_id": 3, "give": ("a",), "get": ("x",), **changes}
-        return rank_key(tier, a, b, band, 0.5, request(**fields))  # type: ignore[arg-type]
+        fields = {"opponent": 3, "give": ("a",), "get": ("x",), **changes}
+        swap = Candidate(give_total=0, get_total=0, band=band, **fields)
+        return rank_key(tier, a, b, 0.5, swap)  # type: ignore[arg-type]
 
     assert key("strong", 1.1, 1.1, 1.0) < key("good", 9.0, 9.0)
     assert key("good", 1.1, 1.1, 1.0) < key("possible", 9.0, 1.0)
@@ -169,7 +171,7 @@ def test_tier_wins_then_gain_penalty_size_and_ids() -> None:
     assert key(b=2.5) < key(b=2.0)
     assert key(band=0.0) < key(band=0.1) < key(band=1.0)
     assert key() < key(get=("x", "y"))
-    assert key() < key(their_roster_id=7)
+    assert key() < key(opponent=7)
     assert key() < key(give=("b",))
 
 
@@ -218,6 +220,11 @@ def test_players_without_a_value_are_explained() -> None:
     assert _find(search(give=["a"]), inputs)["warnings"] == [
         "1 player without a value was left out: Player w."
     ]
+
+
+def test_web_fixture_is_what_the_search_returns() -> None:
+    """Regenerate with ``python -m tests.sleeper_manager.trades.finder_fixture``."""
+    assert json.loads(FIXTURE.read_text()) == finder_fixture()
 
 
 def test_job_runs_a_search_end_to_end() -> None:

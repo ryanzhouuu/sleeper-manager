@@ -1,0 +1,1709 @@
+{
+  "status": "trade_finder",
+  "id": "ffffffffffffffffffffffffffffffff",
+  "state": "done",
+  "created_at": "2026-12-22T18:00:00+00:00",
+  "result": {
+    "schema": 1,
+    "computed_at": "2026-12-22T18:00:00+00:00",
+    "data_from": "2026-12-22",
+    "start_week": 11,
+    "player_values": {
+      "trade_values": {
+        "a": 36.0,
+        "b": 6.0,
+        "c": 5.0,
+        "w": 17.0,
+        "y": 19.0,
+        "z": 18.0,
+        "d": 4.0,
+        "q": 18.0,
+        "r": 17.0,
+        "s": 16.0,
+        "x": 20.0
+      },
+      "replacement": null,
+      "weekly_points": {
+        "a": 36.0,
+        "b": 6.0,
+        "c": 5.0,
+        "w": 17.0,
+        "y": 19.0,
+        "z": 18.0,
+        "d": 4.0,
+        "q": 18.0,
+        "r": 17.0,
+        "s": 16.0,
+        "x": 20.0
+      }
+    },
+    "screened": 196,
+    "verified": 8,
+    "incomplete": false,
+    "warnings": [],
+    "offers": [
+      {
+        "draft": {
+          "their_roster_id": 3,
+          "give": ["a", "b", "c"],
+          "get": ["w", "y", "z"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              }
+            ],
+            "get": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "y",
+                "name": "Player y"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 7.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 7.0
+              },
+              {
+                "key": "forecast",
+                "change": 7.0
+              },
+              {
+                "key": "season",
+                "change": 7.0
+              }
+            ]
+          },
+          {
+            "roster_id": 3,
+            "name": "Team 3",
+            "give": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "y",
+                "name": "Player y"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 3 projects to score 5.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 5.0
+              },
+              {
+                "key": "forecast",
+                "change": 5.0
+              },
+              {
+                "key": "season",
+                "change": 5.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[3, null, \"y\"]",
+        "totals": {
+          "give": 47.0,
+          "get": 54.0
+        },
+        "disparity": 13.0,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 3,
+          "give": ["a", "b", "d"],
+          "get": ["w", "y", "z"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "get": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "y",
+                "name": "Player y"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 7.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 7.0
+              },
+              {
+                "key": "forecast",
+                "change": 7.0
+              },
+              {
+                "key": "season",
+                "change": 7.0
+              }
+            ]
+          },
+          {
+            "roster_id": 3,
+            "name": "Team 3",
+            "give": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "y",
+                "name": "Player y"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 3 projects to score 5.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 5.0
+              },
+              {
+                "key": "forecast",
+                "change": 5.0
+              },
+              {
+                "key": "season",
+                "change": 5.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[3, null, \"y\"]",
+        "totals": {
+          "give": 46.0,
+          "get": 54.0
+        },
+        "disparity": 14.8,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 3,
+          "give": ["a", "b"],
+          "get": ["w", "y", "z"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              }
+            ],
+            "get": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "y",
+                "name": "Player y"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "changes": {
+              "dropped": [
+                {
+                  "id": "d",
+                  "name": "Player d"
+                }
+              ],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 54.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 7.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 7.0
+              },
+              {
+                "key": "forecast",
+                "change": 7.0
+              },
+              {
+                "key": "season",
+                "change": 7.0
+              }
+            ]
+          },
+          {
+            "roster_id": 3,
+            "name": "Team 3",
+            "give": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "y",
+                "name": "Player y"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 62.0,
+                "change": 5.0,
+                "low": 5.0,
+                "high": 5.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 3 projects to score 5.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 5.0
+              },
+              {
+                "key": "forecast",
+                "change": 5.0
+              },
+              {
+                "key": "season",
+                "change": 5.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[3, null, \"y\"]",
+        "totals": {
+          "give": 42.0,
+          "get": 54.0
+        },
+        "disparity": 22.2,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 7,
+          "give": ["a", "b", "c"],
+          "get": ["q", "r", "s"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              }
+            ],
+            "get": [
+              {
+                "id": "q",
+                "name": "Player q"
+              },
+              {
+                "id": "r",
+                "name": "Player r"
+              },
+              {
+                "id": "s",
+                "name": "Player s"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 4.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 4.0
+              },
+              {
+                "key": "forecast",
+                "change": 4.0
+              },
+              {
+                "key": "season",
+                "change": 4.0
+              }
+            ]
+          },
+          {
+            "roster_id": 7,
+            "name": "Team 7",
+            "give": [
+              {
+                "id": "q",
+                "name": "Player q"
+              },
+              {
+                "id": "r",
+                "name": "Player r"
+              },
+              {
+                "id": "s",
+                "name": "Player s"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 7 projects to score 7.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 7.0
+              },
+              {
+                "key": "forecast",
+                "change": 7.0
+              },
+              {
+                "key": "season",
+                "change": 7.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[7, null, \"q\"]",
+        "totals": {
+          "give": 47.0,
+          "get": 51.0
+        },
+        "disparity": 7.8,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 7,
+          "give": ["a", "b", "d"],
+          "get": ["q", "r", "s"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "get": [
+              {
+                "id": "q",
+                "name": "Player q"
+              },
+              {
+                "id": "r",
+                "name": "Player r"
+              },
+              {
+                "id": "s",
+                "name": "Player s"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 4.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 4.0
+              },
+              {
+                "key": "forecast",
+                "change": 4.0
+              },
+              {
+                "key": "season",
+                "change": 4.0
+              }
+            ]
+          },
+          {
+            "roster_id": 7,
+            "name": "Team 7",
+            "give": [
+              {
+                "id": "q",
+                "name": "Player q"
+              },
+              {
+                "id": "r",
+                "name": "Player r"
+              },
+              {
+                "id": "s",
+                "name": "Player s"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 64.0,
+                "change": 7.0,
+                "low": 7.0,
+                "high": 7.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 7 projects to score 7.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 7.0
+              },
+              {
+                "key": "forecast",
+                "change": 7.0
+              },
+              {
+                "key": "season",
+                "change": 7.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[7, null, \"q\"]",
+        "totals": {
+          "give": 46.0,
+          "get": 51.0
+        },
+        "disparity": 9.8,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 7,
+          "give": ["a", "c", "d"],
+          "get": ["q", "r", "s"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "get": [
+              {
+                "id": "q",
+                "name": "Player q"
+              },
+              {
+                "id": "r",
+                "name": "Player r"
+              },
+              {
+                "id": "s",
+                "name": "Player s"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 51.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 4.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 4.0
+              },
+              {
+                "key": "forecast",
+                "change": 4.0
+              },
+              {
+                "key": "season",
+                "change": 4.0
+              }
+            ]
+          },
+          {
+            "roster_id": 7,
+            "name": "Team 7",
+            "give": [
+              {
+                "id": "q",
+                "name": "Player q"
+              },
+              {
+                "id": "r",
+                "name": "Player r"
+              },
+              {
+                "id": "s",
+                "name": "Player s"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 63.0,
+                "change": 6.0,
+                "low": 6.0,
+                "high": 6.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 63.0,
+                "change": 6.0,
+                "low": 6.0,
+                "high": 6.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 63.0,
+                "change": 6.0,
+                "low": 6.0,
+                "high": 6.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 63.0,
+                "change": 6.0,
+                "low": 6.0,
+                "high": 6.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 7 projects to score 6.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 6.0
+              },
+              {
+                "key": "forecast",
+                "change": 6.0
+              },
+              {
+                "key": "season",
+                "change": 6.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[7, null, \"q\"]",
+        "totals": {
+          "give": 45.0,
+          "get": 51.0
+        },
+        "disparity": 11.8,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 3,
+          "give": ["a", "b", "c"],
+          "get": ["w", "x", "z"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              }
+            ],
+            "get": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "x",
+                "name": "Player x"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 8.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 8.0
+              },
+              {
+                "key": "forecast",
+                "change": 8.0
+              },
+              {
+                "key": "season",
+                "change": 8.0
+              }
+            ]
+          },
+          {
+            "roster_id": 3,
+            "name": "Team 3",
+            "give": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "x",
+                "name": "Player x"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "c",
+                "name": "Player c"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 3 projects to score 4.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 4.0
+              },
+              {
+                "key": "forecast",
+                "change": 4.0
+              },
+              {
+                "key": "season",
+                "change": 4.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[3, null, \"x\"]",
+        "totals": {
+          "give": 47.0,
+          "get": 55.0
+        },
+        "disparity": 14.5,
+        "assumptions": [],
+        "warnings": []
+      },
+      {
+        "draft": {
+          "their_roster_id": 3,
+          "give": ["a", "b", "d"],
+          "get": ["w", "x", "z"],
+          "my_drops": [],
+          "their_drops": [],
+          "returns": {},
+          "start_week": 11
+        },
+        "grades": [
+          {
+            "roster_id": 6,
+            "name": "Mine",
+            "give": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "get": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "x",
+                "name": "Player x"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              },
+              {
+                "key": "regular",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              },
+              {
+                "key": "playoffs",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              },
+              {
+                "key": "all",
+                "now": 47.0,
+                "after": 55.0,
+                "change": 8.0,
+                "low": 8.0,
+                "high": 8.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Your team projects to score 8.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 8.0
+              },
+              {
+                "key": "forecast",
+                "change": 8.0
+              },
+              {
+                "key": "season",
+                "change": 8.0
+              }
+            ]
+          },
+          {
+            "roster_id": 3,
+            "name": "Team 3",
+            "give": [
+              {
+                "id": "w",
+                "name": "Player w"
+              },
+              {
+                "id": "x",
+                "name": "Player x"
+              },
+              {
+                "id": "z",
+                "name": "Player z"
+              }
+            ],
+            "get": [
+              {
+                "id": "a",
+                "name": "Player a"
+              },
+              {
+                "id": "b",
+                "name": "Player b"
+              },
+              {
+                "id": "d",
+                "name": "Player d"
+              }
+            ],
+            "changes": {
+              "dropped": [],
+              "added": []
+            },
+            "simulations": {
+              "total": 200,
+              "improved": 200,
+              "unchanged": 0
+            },
+            "periods": [
+              {
+                "key": "next_two",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "regular",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "playoffs",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              },
+              {
+                "key": "all",
+                "now": 57.0,
+                "after": 61.0,
+                "change": 4.0,
+                "low": 4.0,
+                "high": 4.0
+              }
+            ],
+            "verdict": {
+              "code": "helps",
+              "text": "Team 3 projects to score 4.0 more points per week."
+            },
+            "estimates": [
+              {
+                "key": "blend",
+                "change": 4.0
+              },
+              {
+                "key": "forecast",
+                "change": 4.0
+              },
+              {
+                "key": "season",
+                "change": 4.0
+              }
+            ]
+          }
+        ],
+        "fit": "strong",
+        "group": "[3, null, \"x\"]",
+        "totals": {
+          "give": 46.0,
+          "get": 55.0
+        },
+        "disparity": 16.4,
+        "assumptions": [],
+        "warnings": []
+      }
+    ]
+  },
+  "error": null
+}

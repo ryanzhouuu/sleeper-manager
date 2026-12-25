@@ -1,20 +1,27 @@
 """Estimate every eligible swap and keep the few worth simulating."""
 
+from bisect import insort
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
 
 from sleeper_manager.trades.finder_candidates import Candidate, candidates
 from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_lineups import LineupEstimator
 from sleeper_manager.trades.finder_request import FinderRequest
+from sleeper_manager.trades.futures import Future, draw_futures
 from sleeper_manager.trades.models import TradeRequest, TradeSide
+from sleeper_manager.trades.outlook import LevelSource, OutlookSettings
 from sleeper_manager.trades.rosters import RosterChange, apply_exchange
 from sleeper_manager.trades.team_totals import roster_players
 
-ESTIMATE_SLACK = 1.0
-"""Points per week by which a simulated change may differ from its estimate."""
-GROUP_VARIANTS = 3
+PROJECTION_SLACK = 6.0
+SAMPLED_SLACK = 2.5
+"""Points per week by which a simulated change may differ from each kind of estimate."""
+POOL_SIZE = 600
+POOL_VARIANTS = 40
+GROUP_VARIANTS = 8
+SAMPLED_SEASONS = 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,26 +57,19 @@ def shortlist(
     *,
     limit: int,
     weight: float,
-    team_scale: float,
+    settings: OutlookSettings,
     deadline: float,
     clock: Callable[[], float],
 ) -> Shortlist:
-    """Give each opponent its best offer first, then fill the remaining places by score."""
-    lineups = LineupEstimator(inputs)
-    before = {
-        team.roster_id: lineups.weekly_average(roster_players(team))
-        for team in (inputs.mine, *inputs.opponents.values())
-    }
-    protected = frozenset(request.protected)
-    kept: dict[str, list[_Estimate]] = defaultdict(list)
+    """Rank every swap by projections, then the best of them by shared sampled seasons.
+
+    Projections alone ignore missed weeks and bench depth, which move many offers across
+    the break-even line.
+    """
     screened = eligible = 0
     out_of_time = False
-
-    def gain(change: RosterChange) -> float:
-        roster = change.roster
-        after = lineups.weekly_average(roster_players(roster))
-        return team_scale * (after - before[roster.roster_id])
-
+    projected = _Scorer(request, inputs, LineupEstimator(inputs), weight, settings.team_scale)
+    pool = _Groups(request, inputs, POOL_VARIANTS)
     for batch in candidates(request, inputs):
         if clock() > deadline:
             out_of_time = True
@@ -80,21 +80,19 @@ def shortlist(
                 out_of_time = True
                 break
             eligible += 1
-            mine, theirs = _settle(swap, inputs)
-            if not keeps_players(swap.give, swap.get, protected, mine, theirs):
-                continue
-            gains = gain(mine), gain(theirs)
-            if min(gains) < -1.0 - ESTIMATE_SLACK or max(gains) <= 1.0 - ESTIMATE_SLACK:
-                continue
-            found = _Estimate(swap, *gains, min(gains) - weight * swap.band)
-            variants = kept[swap.group(request, inputs.values)]
-            variants.append(found)
-            variants.sort(key=lambda item: item.order)
-            del variants[GROUP_VARIANTS:]
-        if out_of_time:
-            break
+            pool.add(projected.estimate(swap, PROJECTION_SLACK))
 
-    chosen = _interleave((item for group in kept.values() for item in group), limit)
+    sampled = _Scorer(
+        request,
+        inputs,
+        LineupEstimator(inputs, _sampled_seasons(inputs, settings)),
+        weight,
+        settings.team_scale,
+    )
+    refined = _Groups(request, inputs, GROUP_VARIANTS)
+    for item in _interleave(pool.kept(), POOL_SIZE):
+        refined.add(sampled.estimate(item.candidate, SAMPLED_SLACK))
+    chosen = _interleave(refined.kept(), limit)
     return Shortlist(
         offers=tuple(item.candidate.offer(request, inputs) for item in chosen),
         candidates=tuple(item.candidate for item in chosen),
@@ -103,6 +101,78 @@ def shortlist(
         eligible=eligible,
         opponents=len({item.candidate.opponent for item in chosen}),
         out_of_time=out_of_time,
+    )
+
+
+class _Scorer:
+    """Estimate both teams' weekly changes from one way of scoring a roster."""
+
+    def __init__(
+        self,
+        request: FinderRequest,
+        inputs: FinderInputs,
+        lineups: LineupEstimator,
+        weight: float,
+        team_scale: float,
+    ) -> None:
+        self._inputs = inputs
+        self._protected = frozenset(request.protected)
+        self._lineups = lineups
+        self._weight = weight
+        self._team_scale = team_scale
+        self._before = {
+            team.roster_id: lineups.weekly_average(roster_players(team))
+            for team in (inputs.mine, *inputs.opponents.values())
+        }
+
+    def estimate(self, swap: Candidate, slack: float) -> _Estimate | None:
+        """None when settlement loses a kept player or neither fit is within ``slack``."""
+        changes = _settle(swap, self._inputs)
+        if not keeps_players(swap.give, swap.get, self._protected, *changes):
+            return None
+        mine, theirs = (self._gain(change) for change in changes)
+        if min(mine, theirs) < -1.0 - slack or max(mine, theirs) <= 1.0 - slack:
+            return None
+        return _Estimate(swap, mine, theirs, min(mine, theirs) - self._weight * swap.band)
+
+    def _gain(self, change: RosterChange) -> float:
+        after = self._lineups.weekly_average(roster_players(change.roster))
+        return self._team_scale * (after - self._before[change.roster.roster_id])
+
+
+class _Groups:
+    """The best few variants of each deal, so memory does not grow with the search."""
+
+    def __init__(self, request: FinderRequest, inputs: FinderInputs, variants: int) -> None:
+        self._request = request
+        self._values = inputs.values
+        self._variants = variants
+        self._groups: dict[str, list[_Estimate]] = defaultdict(list)
+
+    def add(self, found: _Estimate | None) -> None:
+        if found is None:
+            return
+        group = self._groups[found.candidate.group(self._request, self._values)]
+        if len(group) == self._variants and found.order >= group[-1].order:
+            return
+        insort(group, found, key=lambda item: item.order)
+        del group[self._variants :]
+
+    def kept(self) -> Iterator[_Estimate]:
+        return (item for group in self._groups.values() for item in group)
+
+
+def _sampled_seasons(inputs: FinderInputs, settings: OutlookSettings) -> tuple[Future, ...]:
+    """One fixed sample for every offer, so estimates differ only by the players moved."""
+    blend = inputs.league.outlooks[LevelSource.BLEND]
+    teams = (inputs.mine, *inputs.opponents.values())
+    players = {p for team in teams for p in roster_players(team)}.union(inputs.league.free_agents)
+    return draw_futures(
+        {player: blend[player].level for player in sorted(players) if player in blend},
+        inputs.league.weeks,
+        count=SAMPLED_SEASONS,
+        seed=0,
+        settings=settings,
     )
 
 
@@ -145,4 +215,4 @@ def _interleave(found: Iterable[_Estimate], limit: int) -> list[_Estimate]:
     return first + rest[: limit - len(first)]
 
 
-__all__ = ("ESTIMATE_SLACK", "Shortlist", "keeps_players", "shortlist")
+__all__ = ("Shortlist", "keeps_players", "shortlist")

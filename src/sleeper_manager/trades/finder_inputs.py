@@ -1,6 +1,6 @@
 """One league snapshot that every candidate in a search is judged against."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -92,6 +92,23 @@ def _normalize(request: FinderRequest, sources: Sources, now: datetime) -> Finde
     league = trade_inputs(
         sources, (mine, *opponents.values()), projected, now=now, weeks=weeks, names=names
     )
+    found = price_league(league, owner, opponents, rostered)
+    required = [p for p in (*request.give, *request.get) if found.values[p] is None]
+    if required:
+        listed = [names[player] for player in required]
+        raise TradeRefusal(
+            "missing_estimate", f"There is no value for {', '.join(listed)}.", listed
+        )
+    return found
+
+
+def price_league(
+    league: TradeInputs,
+    owner: int | None,
+    opponents: Mapping[int, TeamRoster],
+    rostered: Sequence[str],
+) -> FinderInputs:
+    """Price every rostered player once; without a benchmark no offer can be compared."""
     weekly = weekly_by_source(league)
     best, prices = market_prices(league, weekly[LevelSource.BLEND])
     if best is None:
@@ -100,13 +117,7 @@ def _normalize(request: FinderRequest, sources: Sources, now: datetime) -> Finde
             "Player values are unavailable because no free agent can set the baseline.",
         )
     values = displayed(prices, rostered)
-    required = [p for p in (*request.give, *request.get) if values[p] is None]
-    if required:
-        listed = [names[player] for player in required]
-        raise TradeRefusal(
-            "missing_estimate", f"There is no value for {', '.join(listed)}.", listed
-        )
-    searched = [p for team in (mine, *opponents.values()) for p in roster_players(team)]
+    searched = [p for team in (league.mine, *opponents.values()) for p in roster_players(team)]
     return FinderInputs(
         league=league,
         owner=owner,
@@ -144,4 +155,4 @@ def _selections(request: FinderRequest, mine: TeamRoster) -> tuple[TradeSide, ..
     return selected, TradeSide(request.their_roster_id, request.get, ())
 
 
-__all__ = ("FinderInputs", "load_finder_inputs")
+__all__ = ("FinderInputs", "load_finder_inputs", "price_league")

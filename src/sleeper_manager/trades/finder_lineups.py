@@ -5,6 +5,7 @@ from statistics import fmean
 
 from sleeper_manager.domain.eligibility import eligible_for_slot
 from sleeper_manager.trades.finder_inputs import FinderInputs
+from sleeper_manager.trades.futures import Future
 from sleeper_manager.trades.outlook import LevelSource
 
 type _Seated = tuple[int, ...]
@@ -17,7 +18,8 @@ class LineupEstimator:
     solved once and shared by every roster and week.
     """
 
-    def __init__(self, inputs: FinderInputs) -> None:
+    def __init__(self, inputs: FinderInputs, futures: Sequence[Future] = ()) -> None:
+        """Without futures every player hits his projection and never misses a week."""
         slots = inputs.league.slots
         self._size = len(slots)
         self._masks = {
@@ -29,14 +31,29 @@ class LineupEstimator:
             for player, outlook in inputs.league.outlooks[LevelSource.BLEND].items()
         }
         blend = inputs.weekly[LevelSource.BLEND]
-        self._weeks = [
+        projected = [
             {player: finishes[index].mean for player, finishes in blend.items()}
             for index in range(len(inputs.league.weeks))
         ]
+        self._weeks = (
+            projected
+            if not futures
+            else [
+                {
+                    player: 0.0
+                    if week in future.absent_weeks[player]
+                    else mean * future.level_factor[player]
+                    for player, mean in means.items()
+                    if player in future.level_factor
+                }
+                for future in futures
+                for week, means in zip(inputs.league.weeks, projected, strict=True)
+            ]
+        )
         self._next: dict[tuple[_Seated, int], _Seated | None] = {}
 
     def weekly_average(self, players: Sequence[str]) -> float:
-        known = [player for player in players if player in self._masks]
+        known = [player for player in players if player in self._weeks[0]]
         return fmean(self._total(known, means) for means in self._weeks)
 
     def _total(self, players: list[str], means: dict[str, float]) -> float:
