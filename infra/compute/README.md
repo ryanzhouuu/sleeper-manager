@@ -11,6 +11,10 @@ job. Rostered players and those in this season’s completed league trades are l
 without one. It uses the same player projections as the offer builder
 and skips the roster simulations. Deploy the updated image before the dashboard Worker.
 
+A request with `mode: "finder"` searches for trades. Searches use their own `trade-finder`
+queue and container, so a long one never delays an offer someone is waiting for. That
+container runs only while searches do, plus its idle timeout.
+
 The container has outbound internet for Sleeper and ESPN, and no database access or
 secrets. A job is stopped after five minutes. A failed row stores `timed_out`, `crashed`,
 or `bad_output`; the dashboard offers a retry.
@@ -50,3 +54,25 @@ Worker before the Python Worker that sends to it:
 ```bash
 npx wrangler deploy
 ```
+
+### Trade Finder
+
+Both Workers name the `trade-finder` queue, so create it before the next deploy of either
+one, even with searches turned off:
+
+```bash
+npx wrangler queues create trade-finder
+```
+
+Deploy this Worker, then the Python Worker, then the web app. Older images cannot read a
+search, and the web app hides the tab until the Python Worker allows searches. To allow
+them, set `TRADE_FINDER_ENABLED = "1"` in the root `wrangler.toml` and redeploy that
+Worker.
+
+Searches run one at a time and stop simulating after 200 seconds, inside the five-minute
+job limit. Several visitors searching at once wait in line, and a search still unfinished
+after ten minutes is reported as timed out.
+
+To turn searches off, set the variable back to `"0"` and redeploy the Python Worker.
+New searches are refused and the tab disappears, while searches already started can still
+be read. Let the queue drain before deploying an older image.

@@ -7,7 +7,7 @@ Lock state comes from Sleeper; the only manual input is the tipoff-eligibility
 override shown on an unverified game, which asks for the owner access key once per
 session.
 
-The trade page (`/trade`) is open to anyone with the link and has two tabs, each with
+The trade page (`/trade`) is open to anyone with the link and has up to three tabs, each with
 choices on the left and a result on the right. Every visitor shares the same rosters
 and "recent offers". **Your team** sets who "you" and "my trades" refer to and which
 roster a new offer starts from. The browser remembers it. Player photos come from Sleeper's CDN.
@@ -42,6 +42,16 @@ one shared pool in waiver order, with a visible fallback to roster ID order if
 priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
+**Trade Finder** searches for offers around the players you pick to send, or to receive
+from one team. Chosen players are the whole package unless you let the finder add to it.
+**Players to keep** are never sent or dropped. Offers appear one deal at a time, with
+similar packages as versions of the same deal, and can be filtered by fit. **Edit this
+offer** fills in the builder and returns you to the same offer later. Searches and
+browsing never appear under "recent offers"; only **analyze** in the builder shares an
+offer. The page asks for fresh rosters if a player in the offer has moved. A repeated
+search reuses a complete result for ten minutes. The tab appears only when the Worker
+sets `TRADE_FINDER_ENABLED = "1"`.
+
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking
 totals each team's net value across its trades, leaving out any with an unprojected
@@ -58,7 +68,7 @@ credentials or Worker secrets.
 
 `GET /manage/api` reads the owner session, and `GET /manage/api/{trade-setup,trades}`
 the rosters and recent analyses. `GET /manage/api/game-log?player=<id>` reads one player's
-games. Trade reads and `POST /manage/api/trade` need no
+games, and `GET /manage/api/trade-finder?id=<search>` reads one search. Trade reads and `POST /manage/api/trade` need no
 session. Owner writes use `POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
 browser POST origins, forward only the owner session cookie and bounded URL-encoded
 forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker
@@ -67,6 +77,9 @@ sessions, CSRF proofs, and row versions remain authoritative.
 Deploy the updated Worker before the updated web app. For trades between two other teams,
 deploy `infra/compute` before both: older servers ignore the first team and analyze yours.
 Older compute images also price only traded players, so other values read "n/a".
+
+Trade Finder needs the updated `infra/compute`, then the Worker, then this app; see
+[infra/compute](../infra/compute/README.md#trade-finder) for turning it on and off.
 
 ## Deploy to Vercel
 

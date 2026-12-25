@@ -234,6 +234,41 @@ simulations and historical roster reconstruction. The report flags deals with
 draft picks or waiver budget and leaves affected totals unavailable when a player
 has no projection. Visitors can search by team or player and filter to their own team’s trades.
 
+### Find trades
+
+A request with `mode=finder` searches for two-team offers instead of grading one. It
+needs at least one player to send (`give`) or receive (`get`, with `their_roster_id`).
+Those players appear in every offer. `expand_give` and `expand_get` let the search add
+players to a side, up to three each, and an empty side is always open. `protected`
+players are never sent, and an offer that would drop one is left out.
+
+The search checks package values first. The gap is the difference between the two
+displayed totals divided by the larger one. Gaps through 10% carry no penalty, gaps up to
+25% rank lower, and larger gaps are left out, as are packages whose total is missing or
+not positive. It then estimates both teams' weekly change for the rest and simulates
+the 48 most promising with the same 200 paired simulations and seed as the offer
+builder. Opening an offer in the builder therefore gives the same grades until the data changes.
+
+| Fit | Weekly change over the rest of the season |
+| --- | --- |
+| `strong` | Both teams gain more than 1.0 point and both verdicts are `helps` |
+| `good` | Both teams gain more than 1.0 point |
+| `possible` | One gains more than 1.0 point and the other stays from −1.0 to +1.0 |
+
+Other offers are left out. A fit describes projected lineups, not whether a manager
+would accept. Offers rank by fit, then by the smaller gain less the value penalty.
+Offers with the same opponent and leading players share a `group`.
+
+`screened` counts the packages considered and `verified` the ones simulated, so an empty
+result does not mean that no trade exists. A search stops simulating after 200 seconds
+and returns what it has with `incomplete` set. `trade_finder` measures what the
+estimates miss and how long searches take, on synthetic leagues only:
+
+```bash
+uv run python -m sleeper_manager.backtesting.trade_finder --suite small
+uv run python -m sleeper_manager.backtesting.trade_finder --suite scale
+```
+
 Run one analysis locally with a JSON request on standard input:
 
 ```bash
