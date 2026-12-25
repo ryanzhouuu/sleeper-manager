@@ -7,6 +7,7 @@ import { parseTradeSetup, parseTrades } from "@/lib/trade";
 import { findAnalysis } from "@/lib/trade-draft";
 import { submitTrade } from "@/lib/trade-client";
 import { routePlayer, type MultiDraft } from "@/lib/multi-offer";
+import { idleFinder } from "@/test/finder-controls";
 import { TradeView } from "./trade-view";
 
 const setup = parseTradeSetup(fixture);
@@ -90,6 +91,8 @@ function render(offer: MultiDraft) {
       onAnalyze={vi.fn()}
       onSelect={vi.fn()}
       onReport={vi.fn()}
+      onEdit={vi.fn()}
+      finder={idleFinder}
     />,
   );
 }

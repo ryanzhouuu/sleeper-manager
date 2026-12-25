@@ -3,11 +3,13 @@
 import { useRef } from "react";
 import type { Report } from "@/lib/league-trades";
 
-/** Definitions for both tabs, kept out of the way until asked for. */
+/** Definitions for every tab, kept out of the way until asked for. */
 export function ExplainDialog({
   replacement,
+  finder = false,
 }: {
   replacement?: Report["replacement"];
+  finder?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
@@ -79,6 +81,7 @@ export function ExplainDialog({
               flags conflicting player estimates. Tradeoff means the regular
               season and playoffs point in opposite directions.
             </dd>
+            {finder ? <FinderTerms /> : null}
             <dt>multi-team pickups</dt>
             <dd>
               Teams fill new openings one player per round in current waiver
@@ -99,6 +102,39 @@ export function ExplainDialog({
           </dl>
         </div>
       </dialog>
+    </>
+  );
+}
+
+function FinderTerms() {
+  return (
+    <>
+      <dt>Strong fit</dt>
+      <dd>
+        Both teams are projected to improve with high confidence. Each gains
+        more than 1.0 point per week and both verdicts are helps.
+      </dd>
+      <dt>Good fit</dt>
+      <dd>
+        Both teams are projected to improve, with more uncertainty. Each gains
+        more than 1.0 point per week, but at least one verdict is not helps.
+      </dd>
+      <dt>Possible fit</dt>
+      <dd>
+        One team gains more than 1.0 point per week while the other roughly
+        breaks even, from −1.0 to +1.0. A fit describes the two lineups, not
+        whether the other manager would accept.
+      </dd>
+      <dt>value gap</dt>
+      <dd>
+        The difference in total player value as a share of the larger package.
+        Gaps above 10% rank lower and gaps above 25% are left out.
+      </dd>
+      <dt>deals and versions</dt>
+      <dd>
+        Offers with the same team built around the same leading player are
+        versions of one deal. The best version is shown first.
+      </dd>
     </>
   );
 }

@@ -5,6 +5,7 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
+import { idleFinder } from "@/test/finder-controls";
 import { TradeView, type TradeState } from "./trade-view";
 
 const setup = { ...parseTradeSetup(setupFixture), you: 6 };
@@ -16,6 +17,8 @@ const handlers = {
   onDraft: vi.fn(),
   onSelect: vi.fn(),
   onAnalyze: vi.fn(),
+  onEdit: vi.fn(),
+  finder: idleFinder,
 };
 
 function render(changes: Partial<TradeState>): string {
@@ -382,5 +385,24 @@ describe("analyses", () => {
     expect(html).toContain("no other roster moves");
     for (const definition of ["middle 90%", "minus value sent"])
       expect(withoutDialog(html)).not.toContain(definition);
+  });
+});
+
+describe("the finder tab", () => {
+  const tab = /<button[^>]*>Trade Finder<\/button>/;
+
+  it("appears only when the Worker accepts searches", () => {
+    expect(render({})).not.toMatch(tab);
+    expect(render({ setup: { ...setup, finder_enabled: false } })).not.toMatch(
+      tab,
+    );
+    expect(render({ setup: { ...setup, finder_enabled: true } })).toMatch(tab);
+  });
+
+  it("explains its fits only where they can appear", () => {
+    const enabled = render({ setup: { ...setup, finder_enabled: true } });
+
+    expect(enabled).toContain("Both teams are projected to improve");
+    expect(render({})).not.toContain("Strong fit");
   });
 });

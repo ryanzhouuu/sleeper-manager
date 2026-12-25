@@ -25,6 +25,7 @@ import {
 } from "@/lib/trade-draft";
 import { saveTeam, withSavedTeam } from "@/lib/your-team";
 import { TradeView, type TradeState } from "./trade-view";
+import { useTradeFinder } from "./use-trade-finder";
 
 const INITIAL: TradeState = {
   phase: "loading",
@@ -68,6 +69,7 @@ function withTrades(state: TradeState, trades: Loaded<Trades>): TradeState {
 
 export function TradeApp() {
   const [state, setState] = useState<TradeState>(INITIAL);
+  const finder = useTradeFinder();
   // An answer already on its way when a trade is submitted would hide the new one.
   const waiting =
     state.phase === "ready" &&
@@ -124,7 +126,7 @@ export function TradeApp() {
           : "This offer is outside recent offers. Try again in a few minutes.",
       };
     });
-    showResult();
+    show("analysis");
   }
 
   function onSelect(analysis: Analysis) {
@@ -136,11 +138,12 @@ export function TradeApp() {
         ? currentDraft(analysis.request, current.setup)
         : current.draft,
     }));
-    showResult();
+    show("analysis");
   }
 
   function onTeam(you: number | undefined) {
     saveTeam(you);
+    if (state.setup) finder.onTeam({ ...state.setup, you });
     setState((current) => {
       if (!current.setup || !current.draft) return current;
       const setup = { ...current.setup, you };
@@ -166,15 +169,30 @@ export function TradeApp() {
       }
       onSelect={onSelect}
       onAnalyze={(draft) => void onAnalyze(draft)}
+      onEdit={(draft) =>
+        setState((current) => ({
+          ...current,
+          draft,
+          message: null,
+          selectedId: null,
+        }))
+      }
+      finder={{
+        ...finder,
+        onFind: (draft) => {
+          finder.onFind(draft);
+          show("finder-results");
+        },
+      }}
     />
   );
 }
 
 /** On a phone the result renders below both rosters, out of view. */
-function showResult() {
+function show(id: string) {
   requestAnimationFrame(() =>
     document
-      .getElementById("analysis")
+      .getElementById(id)
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
   );
 }

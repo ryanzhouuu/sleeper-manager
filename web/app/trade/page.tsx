@@ -4,6 +4,7 @@ import "@fontsource/iosevka/700.css";
 import "./trade.css";
 import "./multi-trade.css";
 import "./game-log.css";
+import "./finder.css";
 
 export const metadata: Metadata = { title: "Trade · Lock In" };
 

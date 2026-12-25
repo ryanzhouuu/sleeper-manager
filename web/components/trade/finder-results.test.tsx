@@ -1,0 +1,241 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { emptyFinder } from "@/lib/finder-draft";
+import { choiceOf } from "@/lib/finder-groups";
+import { EMPTY_SESSION, type FinderSession } from "@/lib/finder-session";
+import { parseTradeSetup } from "@/lib/trade";
+import {
+  parseFinder,
+  type FinderOffer,
+  type FinderResult,
+} from "@/lib/trade-finder";
+import finderFixture from "@/test/fixtures/trade-finder.json";
+import setupFixture from "@/test/fixtures/trade-setup.json";
+import { FinderResults } from "./finder-results";
+
+const job = parseFinder(finderFixture);
+const result = job.result as FinderResult;
+const [template] = parseTradeSetup(setupFixture).teams[0].players;
+const setup = {
+  ...parseTradeSetup(setupFixture),
+  you: 6,
+  teams: [
+    [6, "a", "b", "c", "d"] as const,
+    [3, "w", "x", "y", "z"] as const,
+    [7, "p", "q", "r", "s"] as const,
+  ].map(([roster_id, ...ids]) => ({
+    roster_id,
+    name: `Team ${roster_id}`,
+    players: ids.map((id) => ({ ...template, id, name: `Player ${id}` })),
+  })),
+};
+const searched = { ...emptyFinder(setup), give: ["a"], expand_give: true };
+const done: FinderSession = {
+  ...EMPTY_SESSION,
+  draft: searched,
+  searched,
+  job,
+};
+
+function render(changes: Partial<FinderSession> = {}, league = setup): string {
+  return renderToStaticMarkup(
+    <FinderResults
+      setup={league}
+      session={{ ...done, ...changes }}
+      onFilter={vi.fn()}
+      onChoose={vi.fn()}
+      onEdit={vi.fn()}
+      onFind={vi.fn()}
+      onReload={vi.fn()}
+    />,
+  ).replaceAll("<!-- -->", "");
+}
+
+function finished(changes: Partial<FinderResult>): Partial<FinderSession> {
+  return { job: { ...job, result: { ...result, ...changes } } };
+}
+
+/** The leader of the first deal becomes merely possible, so a filter hides it. */
+const mixed = finished({
+  offers: result.offers.map((offer, index): FinderOffer =>
+    index === 0 ? { ...offer, fit: "possible" } : offer,
+  ),
+});
+
+describe("before and during a search", () => {
+  it("says what a search will do", () => {
+    const html = render({ job: null, searched: null });
+
+    expect(html).toContain("find trades");
+    expect(html).not.toContain("offer 1");
+  });
+
+  it("shows progress instead of the previous offers", () => {
+    const html = render({ starting: searched });
+
+    expect(html).toContain('role="progressbar"');
+    expect(html).not.toContain("Player w");
+  });
+});
+
+describe("browsing offers", () => {
+  it("counts deals under each fit and disables an empty one", () => {
+    const html = render(mixed);
+
+    expect(html).toMatch(/aria-pressed="true"[^>]*>All 3</);
+    expect(html).toMatch(/>Strong fit 3</);
+    expect(html).toMatch(/disabled=""[^>]*>Good fit 0</);
+    expect(html).toMatch(/>Possible fit 1</);
+  });
+
+  it("separates deals, versions, offers and simulations", () => {
+    const html = render();
+
+    expect(html).toContain("deal 1 of 3");
+    expect(html).toContain("version 1 of 3");
+    expect(html).toContain(
+      "8 offers fit out of 8 simulated and 196 possible packages.",
+    );
+  });
+
+  it("shows what each team gets, its change and its verdict", () => {
+    const html = render();
+    const [mine, theirs] = html.split("Team 3 gets");
+
+    expect(mine).toContain("you get");
+    expect(mine).toContain("Player w");
+    expect(mine).toContain('<span class="delta" data-sign="1">+7.0</span>');
+    expect(mine).toContain("helps");
+    expect(theirs).toContain("Player a");
+    expect(html).toContain("value gap 13.0%");
+  });
+
+  it("replaces a leader the filter hides with his deal's next version", () => {
+    const html = render({ ...mixed, filter: "strong" });
+
+    expect(html).toContain("deal 1 of 3");
+    expect(html).toContain("version 1 of 2");
+    expect(html).toContain("Player d");
+  });
+
+  it("returns to the chosen version", () => {
+    const html = render({ choice: choiceOf(result.offers[4]) });
+
+    expect(html).toContain("deal 2 of 3");
+    expect(html).toContain("version 2 of 3");
+  });
+
+  it("names every pickup and drop beside its team", () => {
+    const [offer] = structuredClone(result.offers);
+    offer.grades[1].changes = {
+      dropped: [{ id: "z9", name: "Cut Center" }],
+      added: [{ id: "z8", name: "New Guard" }],
+    };
+    const html = render(finished({ offers: [offer] }));
+
+    expect(html).toContain("Team 3 drops: Cut Center");
+    expect(html).toContain("Team 3 adds: New Guard");
+    expect(html).not.toContain("version 1");
+  });
+
+  it("holds both full grades without another request", () => {
+    const html = render();
+    const details = html.slice(html.indexOf("full analysis"));
+
+    expect(details.match(/weekly change by period/g)).toHaveLength(2);
+    expect(details.match(/better in 100%/g)).toHaveLength(2);
+    expect(details).toContain("forecast estimate");
+    expect(details).toContain("Games through Dec 22.");
+  });
+
+  it("offers the exact package for editing", () => {
+    const html = render();
+
+    expect(html).toContain("edit this offer</button>");
+    expect(html).toContain("Nothing is shared until you analyze it.");
+  });
+});
+
+describe("results that need care", () => {
+  it("never claims that no trade exists", () => {
+    const html = render(finished({ offers: [], verified: 5 }));
+
+    expect(html).toContain("None of the 5 simulated offers fit.");
+    expect(html).toContain("can miss a good trade");
+  });
+
+  it("explains a search that found nothing worth simulating", () => {
+    const html = render(finished({ offers: [], verified: 0, screened: 40 }));
+
+    expect(html).toContain(
+      "None of the 40 possible packages came close enough",
+    );
+  });
+
+  it("shows warnings about skipped players", () => {
+    const html = render(
+      finished({ offers: [], warnings: ["Bench Guard has no value."] }),
+    );
+
+    expect(html).toContain("Bench Guard has no value.");
+  });
+
+  it("labels a search that stopped early", () => {
+    expect(render(finished({ incomplete: true }))).toContain(
+      "This search stopped early",
+    );
+    expect(render()).not.toContain("stopped early");
+  });
+
+  it("keeps offers from an earlier search but says so", () => {
+    expect(render({ draft: { ...searched, protected: ["b"] } })).toContain(
+      "These offers are for an earlier search.",
+    );
+    expect(render()).not.toContain("earlier search");
+  });
+
+  it("asks for fresh rosters instead of opening a weakened offer", () => {
+    const traded = structuredClone(setup);
+    traded.teams[1].players = traded.teams[1].players.filter(
+      ({ id }) => id !== "w",
+    );
+    const html = render({}, traded);
+
+    expect(html).toContain("Rosters changed since this search.");
+    expect(html).toContain("reload rosters</button>");
+    expect(html).not.toContain("edit this offer");
+  });
+
+  it("asks for a new search once the start week has passed", () => {
+    const html = render({}, { ...setup, week: result.start_week });
+
+    expect(html).toContain("Week 11 has started.");
+    expect(html).not.toContain("edit this offer");
+  });
+
+  it.each([
+    ["timed_out", "took too long"],
+    ["not_queued", "could not be started"],
+    ["crashed", "stopped unexpectedly"],
+  ])("explains a search that failed with %s", (error, text) => {
+    const html = render({
+      job: { ...job, state: "failed", result: null, error },
+    });
+
+    expect(html).toContain(text);
+    expect(html).toContain("try again</button>");
+  });
+
+  it("offers fresh rosters when the search refused changed ones", () => {
+    const error = {
+      code: "roster_changed",
+      text: "Rosters changed.",
+    } as const;
+    const html = render({
+      job: { ...job, result: { schema: 1, error: { ...error, players: [] } } },
+    });
+
+    expect(html).toContain("Rosters changed.");
+    expect(html).toContain("reload rosters</button>");
+  });
+});

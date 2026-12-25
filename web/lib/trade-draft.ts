@@ -150,6 +150,11 @@ function comparable(draft: Offer): string {
   ]);
 }
 
+/** Whether every player in the offer is still on the team that would send or drop him. */
+export function isCurrent(draft: Offer, setup: TradeSetup): boolean {
+  return comparable(currentDraft(draft, setup)) === comparable(draft);
+}
+
 /** The Worker may answer a repeat with an older saved analysis, so the newest is not enough. */
 export function findAnalysis(
   analyses: Analysis[],

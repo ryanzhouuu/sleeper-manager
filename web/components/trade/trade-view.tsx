@@ -1,23 +1,32 @@
-/** The offer builder and league history share one league report. */
+/** The offer builder, the finder and league history share one league report. */
 import { useState, type ReactNode } from "react";
 import { LeagueHistory } from "./league-trades";
 import { findAnalysis } from "@/lib/trade-draft";
+import { emptyFinder } from "@/lib/finder-draft";
+import { isSearching } from "@/lib/finder-session";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import Link from "next/link";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { ExplainDialog } from "./explain-dialog";
+import { FinderForm } from "./finder-form";
+import { FinderResults } from "./finder-results";
 import { GameLogs } from "./game-log";
 import { FaceOff } from "./headshots";
 import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
 import { MultiGrades } from "./multi-grades";
+import { failure, Problem } from "./problem";
 import { ResultBlock } from "./trade-result";
+import type { FinderControls } from "./use-trade-finder";
 
-const FAILURES: Record<string, string> = {
-  timed_out: "The analysis took too long and was stopped.",
-  not_queued: "The analysis could not be started.",
-};
+const VIEWS = {
+  offer: "Build an offer",
+  finder: "Trade Finder",
+  league: "League trades",
+} as const;
+type View = keyof typeof VIEWS;
+
 export interface TradeState {
   phase: "loading" | "unavailable" | "ready";
   message: string | null;
@@ -36,13 +45,16 @@ export interface TradeHandlers {
   onDraft: (draft: Offer) => void;
   onSelect: (analysis: Analysis) => void;
   onAnalyze: (draft: Offer) => void;
+  /** Open an offer in the builder without analyzing it. */
+  onEdit: (draft: Offer) => void;
 }
 
 export function TradeView({
   state,
+  finder,
   ...handlers
-}: { state: TradeState } & TradeHandlers) {
-  const [league, setLeague] = useState(false);
+}: { state: TradeState; finder: FinderControls } & TradeHandlers) {
+  const [chosen, setView] = useState<View>("offer");
   const { phase, setup, draft } = state;
   if (phase !== "ready" || setup === null || draft === null)
     return (
@@ -61,11 +73,18 @@ export function TradeView({
         </section>
       </main>
     );
+  const views: View[] = setup.finder_enabled
+    ? ["offer", "finder", "league"]
+    : ["offer", "league"];
+  const view = views.includes(chosen) ? chosen : "offer";
   const selected = state.analyses.find(({ id }) => id === state.selectedId);
   return (
     <main className="page trade-page">
       <Heading>
-        <ExplainDialog replacement={setup.league_report?.result.replacement} />
+        <ExplainDialog
+          replacement={setup.league_report?.result.replacement}
+          finder={setup.finder_enabled}
+        />
       </Heading>
       <YourTeam setup={setup} onTeam={handlers.onTeam} />
       <div
@@ -73,24 +92,49 @@ export function TradeView({
         role="group"
         aria-label="Trade analyzer view"
       >
-        <button
-          type="button"
-          aria-pressed={!league}
-          onClick={() => setLeague(false)}
-        >
-          Build an offer
-        </button>
-        <button
-          type="button"
-          aria-pressed={league}
-          onClick={() => setLeague(true)}
-        >
-          League trades
-        </button>
+        {views.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={view === key}
+            onClick={() => setView(key)}
+          >
+            {VIEWS[key]}
+          </button>
+        ))}
       </div>
       <GameLogs teams={setup.teams}>
-        {league ? (
+        {view === "league" ? (
           <LeagueHistory setup={setup} onReport={handlers.onReport} />
+        ) : view === "finder" ? (
+          <div className="trade-columns">
+            <div className="column">
+              <FinderForm
+                setup={setup}
+                draft={finder.session.draft ?? emptyFinder(setup)}
+                message={finder.session.message}
+                searching={isSearching(finder.session)}
+                onReport={handlers.onReport}
+                onReload={handlers.onReload}
+                onDraft={finder.onDraft}
+                onFind={finder.onFind}
+              />
+            </div>
+            <div className="column trade-side">
+              <FinderResults
+                setup={setup}
+                session={finder.session}
+                onFilter={finder.onFilter}
+                onChoose={finder.onChoose}
+                onEdit={(draft) => {
+                  handlers.onEdit(draft);
+                  setView("offer");
+                }}
+                onFind={finder.onFind}
+                onReload={handlers.onReload}
+              />
+            </div>
+          </div>
         ) : (
           <div className="trade-columns">
             <div className="column">
@@ -173,27 +217,6 @@ function Heading({ children }: { children?: ReactNode }) {
   );
 }
 
-function Problem({
-  text,
-  action,
-  onAction,
-  disabled = false,
-}: {
-  text: string;
-  action: string;
-  onAction: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="override">
-      <p role="alert">{text}</p>
-      <button type="button" onClick={onAction} disabled={disabled}>
-        {action}
-      </button>
-    </div>
-  );
-}
-
 function AnalysisBlock({
   analysis,
   edited,
@@ -249,10 +272,7 @@ function AnalysisBlock({
         </div>
       ) : result === null ? (
         <Problem
-          text={
-            FAILURES[analysis.error ?? ""] ??
-            "The analysis stopped unexpectedly."
-          }
+          text={failure("analysis", analysis.error)}
           action="try again"
           onAction={retry}
           disabled={submitting}
