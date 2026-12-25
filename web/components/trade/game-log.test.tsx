@@ -26,17 +26,24 @@ it("names each stat once, at the top of its column", () => {
   ]);
 });
 
-it("colors each played game by its score and leaves missed games plain", () => {
-  const tones = [
-    ...render().matchAll(/<tr class="game"(?: data-tone="(\w+)")?>/g),
-  ];
+it("colors each box by its own stat and leaves missed games plain", () => {
+  const tones = (index: number) =>
+    [...render([games[index]]).matchAll(/<td data-tone="(\w+)">/g)].map(
+      ([, tone]) => tone,
+    );
 
-  expect(tones.map(([, tone]) => tone)).toEqual([
+  expect(tones(0)).toEqual([
+    "great",
+    "elite",
+    "elite",
+    "great",
+    "great",
+    "great",
     "good",
-    undefined,
-    "poor",
+    "fair",
     "great",
   ]);
+  expect(tones(2)).toEqual([]);
 });
 
 it("runs from the oldest game down to the newest", () => {

@@ -18,18 +18,67 @@ describe("parseGameLog", () => {
   });
 });
 
-it.each([
-  [-2, "poor"],
-  [19.9, "poor"],
-  [20, "fair"],
-  [29.9, "fair"],
-  [30, "good"],
-  [39.9, "good"],
-  [40, "great"],
-  [49.9, "great"],
-  [50, "elite"],
-])("rates %s fantasy points as %s", (points, expected) => {
-  expect(tone(points)).toBe(expected);
+it.each<[Parameters<typeof tone>[0], number[][]]>([
+  [
+    "fantasy",
+    [
+      [-2, 19.9],
+      [20, 29.9],
+      [30, 39.9],
+      [40, 49.9],
+      [50, 90],
+    ],
+  ],
+  [
+    "min",
+    [
+      [1, 14],
+      [15, 24],
+      [25, 29],
+      [30, 34],
+      [35, 53],
+    ],
+  ],
+  [
+    "pts",
+    [
+      [0, 9],
+      [10, 14],
+      [15, 24],
+      [25, 29],
+      [30, 60],
+    ],
+  ],
+  [
+    "reb",
+    [
+      [0, 2],
+      [3, 4],
+      [5, 7],
+      [8, 9],
+      [10, 20],
+    ],
+  ],
+  [
+    "ast",
+    [
+      [0, 1],
+      [2, 3],
+      [4, 5],
+      [6, 7],
+      [8, 20],
+    ],
+  ],
+  ["stl", [[], [0], [1], [2], [3, 6]]],
+  ["blk", [[], [0], [1], [2], [3, 6]]],
+  ["to", [[4, 9], [3], [2], [1], [0]]],
+  ["tpm", [[0], [1], [2], [3, 4], [5, 9]]],
+])("rates each %s value within its own bounds", (stat, ranges) => {
+  const names = ["poor", "fair", "good", "great", "elite"];
+
+  ranges.forEach((values, index) =>
+    values.forEach((value) => expect(tone(stat, value)).toBe(names[index])),
+  );
 });
 
 it("groups games by week with the best score of each", () => {

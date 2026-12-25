@@ -188,11 +188,11 @@ function Figure({ label, value = "n/a" }: { label: string; value?: string }) {
 function GameLine({ game }: { game: LoggedGame }) {
   const { played } = game;
   return (
-    <tr className="game" data-tone={played ? tone(played.fantasy) : undefined}>
+    <tr className="game">
       <th scope="row">{game.date.slice(5).replace("-", "/")}</th>
       <td>{`${game.away ? "@" : ""}${game.opponent}`}</td>
       {STATS.map(([key]) => (
-        <td key={key}>
+        <td key={key} data-tone={played ? tone(key, played[key]) : undefined}>
           {key === "fantasy"
             ? (played?.fantasy.toFixed(1) ?? "-")
             : (played?.[key] ?? "-")}

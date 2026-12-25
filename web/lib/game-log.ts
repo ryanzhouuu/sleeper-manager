@@ -31,17 +31,28 @@ export interface GameLog {
   games: LoggedGame[];
 }
 
-/** Lowest score of each tone, best first. */
-const TONES = [
-  ["elite", 50],
-  ["great", 40],
-  ["good", 30],
-  ["fair", 20],
-  ["poor", -Infinity],
-] as const;
+const TONES = ["poor", "fair", "good", "great", "elite"] as const;
 
-export function tone(points: number) {
-  return TONES.find(([, least]) => points >= least)![0];
+/**
+ * Where each tone after "poor" starts. Zero steals or blocks is only "fair",
+ * since that is a normal game for most players.
+ */
+const BOUNDS: Record<Stat, [number, number, number, number]> = {
+  fantasy: [20, 30, 40, 50],
+  min: [15, 25, 30, 35],
+  pts: [10, 15, 25, 30],
+  reb: [3, 5, 8, 10],
+  ast: [2, 4, 6, 8],
+  stl: [0, 1, 2, 3],
+  blk: [0, 1, 2, 3],
+  // Negated, because fewer turnovers are better.
+  to: [-3, -2, -1, 0],
+  tpm: [1, 2, 3, 5],
+};
+
+export function tone(stat: Stat, value: number) {
+  const score = stat === "to" ? -value : value;
+  return TONES[BOUNDS[stat].filter((bound) => score >= bound).length];
 }
 
 export function byWeek(games: LoggedGame[]) {

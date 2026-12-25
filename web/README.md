@@ -28,9 +28,9 @@ Analyses run on the server. The page checks every second at first and then every
 while one is unfinished, and a finished one stays under "recent offers".
 
 Clicking a player's photo opens this season's games, oldest first and grouped by
-fantasy week with each week's best score. Stats are colored by fantasy points under the
-league's scoring: red under 20, orange from 20, yellow from 30, light green from
-40, dark green from 50.
+fantasy week with each week's best score. Each stat has its own color, from red through
+orange, yellow and light green to dark green. Fantasy points change color at 20, 30, 40
+and 50, minutes at 15, 25, 30 and 35. `BOUNDS` in `lib/game-log.ts` holds the rest.
 Missed games show dashes and have no color.
 
 Use **+ add team** under the analyze button to bring more teams into the same offer. Choose the players each
