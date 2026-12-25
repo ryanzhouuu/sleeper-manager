@@ -11,11 +11,14 @@ export function PlayerPicker({
   team,
   report,
   chosen,
+  full = false,
   onToggle,
 }: {
   team: TradeTeam | undefined;
   report: Report | undefined;
   chosen: string[];
+  /** No one else can be added, only removed. */
+  full?: boolean;
   onToggle: (player: string) => void;
 }) {
   const [sort, setSort] = useState<Sort>("value_desc");
@@ -31,6 +34,7 @@ export function PlayerPicker({
               type="button"
               className="pick"
               aria-pressed={chosen.includes(player.id)}
+              disabled={full && !chosen.includes(player.id)}
               onClick={() => onToggle(player.id)}
             >
               <span className="player-name">
