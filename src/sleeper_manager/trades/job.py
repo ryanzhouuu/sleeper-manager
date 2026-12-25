@@ -15,6 +15,8 @@ import httpx
 
 from sleeper_manager.integrations.http_fetch import httpx_fetch
 from sleeper_manager.trades.comparison import compare
+from sleeper_manager.trades.finder import DEFAULT_LIMITS, find_trades
+from sleeper_manager.trades.finder_inputs import load_finder_inputs
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.inputs import league_values, load_inputs
 from sleeper_manager.trades.models import (
@@ -42,8 +44,6 @@ def main(
         except ValueError as error:
             raise TradeRefusal("invalid_request", "The request is not valid JSON.") from error
         request = parse_trade_request(payload)
-        if isinstance(request, FinderRequest):
-            raise TradeRefusal("invalid_request", "Trade Finder is unavailable.")
         document = asyncio.run(
             _analyze(
                 request,
@@ -66,7 +66,7 @@ def main(
 
 
 async def _analyze(
-    request: Offer | LeagueValues,
+    request: Offer | LeagueValues | FinderRequest,
     fetch: Callable[..., Awaitable[Any]] | None,
     now: datetime,
     saved: object,
@@ -76,6 +76,8 @@ async def _analyze(
             return await _analyze(request, httpx_fetch(client), now, saved)
     if isinstance(request, LeagueValues):
         return await league_values(request, fetch, now=now, saved=saved)
+    if isinstance(request, FinderRequest):
+        return await _search(request, fetch, now, saved)
     started = time.perf_counter()
     inputs = await load_inputs(request, fetch, now=now, saved=saved)
     loaded = time.perf_counter()
@@ -83,6 +85,30 @@ async def _analyze(
     finished = time.perf_counter()
     print(
         f"Timing: fetch {loaded - started:.2f}s, compare {finished - loaded:.2f}s",
+        file=sys.stderr,
+    )
+    return document
+
+
+async def _search(
+    request: FinderRequest, fetch: Callable[..., Awaitable[Any]], now: datetime, saved: object
+) -> dict[str, object]:
+    """Loading counts against the search's own time budget."""
+    started = time.monotonic()
+    inputs = await load_finder_inputs(request, fetch, now=now, saved=saved)
+    loaded = time.monotonic()
+    document = find_trades(
+        request,
+        inputs,
+        settings=DEFAULT_SETTINGS,
+        computed_at=now,
+        limits=DEFAULT_LIMITS,
+        started=started,
+        clock=time.monotonic,
+    )
+    print(
+        f"Timing: fetch {loaded - started:.2f}s, search {time.monotonic() - loaded:.2f}s, "
+        f"screened {document['screened']}, verified {document['verified']}",
         file=sys.stderr,
     )
     return document

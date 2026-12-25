@@ -6,10 +6,8 @@ import pytest
 
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.models import TradeRefusal, parse_trade_request, trade_payload
-from tests.sleeper_manager.trades.fake_sources import FakeSources
 from tests.sleeper_manager.trades.finder_support import FINDER
 from tests.sleeper_manager.trades.support import request
-from tests.sleeper_manager.trades.test_job import _run
 
 
 def _parse(**changes: object) -> FinderRequest:
@@ -90,13 +88,3 @@ def test_older_offers_serialize_byte_for_byte() -> None:
         '"give": ["a"], "get": ["x"], "my_drops": [], "their_drops": [], '
         '"returns": {}, "start_week": 11}'
     )
-
-
-def test_job_does_not_analyze_a_two_sided_search_as_an_offer() -> None:
-    sources = FakeSources()
-
-    code, result = _run(sources, {**FINDER, "their_roster_id": 3, "get": ["x"]})
-
-    assert code == 0
-    assert result["error"]["code"] == "invalid_request"
-    assert sources.urls == []
