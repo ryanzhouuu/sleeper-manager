@@ -248,6 +248,7 @@ function tally(
   const possible = `${COUNT.format(screened)} possible packages`;
   if (offers > 0)
     return `${offers} ${offers === 1 ? "offer fits" : "offers fit"} out of ${verified} simulated and ${possible}.`;
+  if (screened === 0) return "These choices leave no package to try.";
   if (verified === 0)
     return `None of the ${possible} came close enough in value and projected gain to simulate.`;
   return verified === 1

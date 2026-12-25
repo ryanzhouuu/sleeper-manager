@@ -175,6 +175,13 @@ describe("results that need care", () => {
     );
   });
 
+  it("says when the choices leave nothing to trade", () => {
+    const html = render(finished({ offers: [], verified: 0, screened: 0 }));
+
+    expect(html).toContain("These choices leave no package to try.");
+    expect(html).not.toContain("None of the 0");
+  });
+
   it("shows warnings about skipped players", () => {
     const html = render(
       finished({ offers: [], warnings: ["Bench Guard has no value."] }),
