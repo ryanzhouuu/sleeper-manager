@@ -34,7 +34,7 @@ class SearchLimits:
 
 
 DEFAULT_LIMITS = SearchLimits(
-    shortlist=16, penalty=0.5, shortlist_seconds=90.0, total_seconds=200.0
+    shortlist=48, penalty=0.5, shortlist_seconds=90.0, total_seconds=200.0
 )
 
 
