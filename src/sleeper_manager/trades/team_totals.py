@@ -6,10 +6,11 @@ from datetime import date
 
 from sleeper_manager.decisions.win_probability import Finish
 from sleeper_manager.trades.futures import Future
+from sleeper_manager.trades.lineups import shared_lineups
 from sleeper_manager.trades.models import PlayerOutlook, TeamRoster
 from sleeper_manager.trades.outlook import LevelSource
 from sleeper_manager.trades.pricing import Market
-from sleeper_manager.trades.weeks import player_week, team_week
+from sleeper_manager.trades.weeks import player_week
 
 type Totals = Sequence[Sequence[float]]
 
@@ -71,24 +72,35 @@ def team_totals(
 ) -> Totals:
     """Expected team points for each future and week."""
     outlooks = inputs.outlooks[source]
+    lineups = shared_lineups(inputs.slots)
     roster = [
-        (player, outlooks[player], weekly[player])
+        (
+            player,
+            lineups.mask(outlooks[player].positions),
+            [finish.mean for finish in weekly[player]],
+        )
         for player in roster_players(team)
         if player in outlooks
     ]
     totals = []
     for future in futures:
-        by_week = []
-        for index, week in enumerate(inputs.weeks):
-            players = []
-            for player, outlook, finishes in roster:
-                base = finishes[index]
-                if base.mean == 0 or week in future.absent_weeks[player]:
-                    continue
-                factor = future.level_factor[player]
-                players.append((outlook, Finish(base.mean * factor, base.variance * factor**2)))
-            by_week.append(scale * team_week(players, inputs.slots).mean)
-        totals.append(by_week)
+        drawn = [
+            (mask, means, future.level_factor[player], future.absent_weeks[player])
+            for player, mask, means in roster
+        ]
+        totals.append(
+            [
+                scale
+                * lineups.total(
+                    [
+                        (means[index] * factor, mask)
+                        for mask, means, factor, absent in drawn
+                        if week not in absent
+                    ]
+                )
+                for index, week in enumerate(inputs.weeks)
+            ]
+        )
     return totals
 
 
