@@ -21,6 +21,7 @@ from sleeper_manager.trades.models import MultiTradeRequest, Offer
 from sleeper_manager.trades.outlook import LevelSource, OutlookSettings
 from sleeper_manager.trades.pricing import displayed
 from sleeper_manager.trades.team_totals import TradeInputs
+from sleeper_manager.trades.value import Price
 
 FLIP_FUTURE_COUNT = 50
 
@@ -41,7 +42,9 @@ def compare(
         "computed_at": computed_at.isoformat(),
         "data_from": inputs.data_from.isoformat(),
         "start_week": request.start_week,
-        "player_values": _player_values(traded, inputs, average_scores(blend), blend),
+        "player_values": player_values(
+            traded, inputs.names, average_scores(blend), *market_prices(inputs, blend)
+        ),
         "assumptions": assumptions((*traded, *settled.involved), inputs),
         "warnings": list(inputs.warnings),
     }
@@ -78,14 +81,11 @@ def compare(
     }
 
 
-def _player_values(
-    players: Sequence[str],
-    inputs: TradeInputs,
-    scores: Mapping[str, float],
-    weekly: Mapping[str, Sequence[Finish]],
-) -> dict[str, object]:
+def market_prices(
+    inputs: TradeInputs, weekly: Mapping[str, Sequence[Finish]]
+) -> tuple[str | None, dict[str, Price]]:
     """Freeze the benchmark before either roster claims a free agent."""
-    best, prices = inputs.market.prices(
+    return inputs.market.prices(
         inputs.outlooks[LevelSource.BLEND],
         weekly,
         inputs.games,
@@ -94,10 +94,19 @@ def _player_values(
         inputs.slots,
         inputs.free_agents,
     )
+
+
+def player_values(
+    players: Sequence[str],
+    names: Mapping[str, str],
+    scores: Mapping[str, float],
+    best: str | None,
+    prices: Mapping[str, Price],
+) -> dict[str, object]:
     return {
         "trade_values": displayed(prices, players),
         "replacement": (
-            {"id": best, "name": inputs.names[best], "weekly_points": round(scores[best], 1)}
+            {"id": best, "name": names[best], "weekly_points": round(scores[best], 1)}
             if best is not None
             else None
         ),
@@ -105,4 +114,4 @@ def _player_values(
     }
 
 
-__all__ = ("TradeInputs", "VerdictCode", "compare")
+__all__ = ("TradeInputs", "VerdictCode", "compare", "market_prices", "player_values")
