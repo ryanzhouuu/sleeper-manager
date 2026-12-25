@@ -26,6 +26,8 @@ it.each([
   [30, "good"],
   [39.9, "good"],
   [40, "great"],
+  [49.9, "great"],
+  [50, "elite"],
 ])("rates %s fantasy points as %s", (points, expected) => {
   expect(tone(points)).toBe(expected);
 });

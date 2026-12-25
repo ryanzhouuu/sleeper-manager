@@ -29,7 +29,8 @@ while one is unfinished, and a finished one stays under "recent offers".
 
 Clicking a player's photo opens this season's games, oldest first and grouped by
 fantasy week with each week's best score. Stats are colored by fantasy points under the
-league's scoring: red under 20, orange from 20, yellow from 30, green from 40.
+league's scoring: red under 20, orange from 20, yellow from 30, light green from
+40, dark green from 50.
 Missed games show dashes and have no color.
 
 Use **+ add team** under the analyze button to bring more teams into the same offer. Choose the players each

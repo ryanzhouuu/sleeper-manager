@@ -33,6 +33,7 @@ export interface GameLog {
 
 /** Lowest score of each tone, best first. */
 const TONES = [
+  ["elite", 50],
   ["great", 40],
   ["good", 30],
   ["fair", 20],

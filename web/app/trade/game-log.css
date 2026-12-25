@@ -46,8 +46,12 @@
   gap: 0.75rem;
 }
 
+.game-log [data-tone="elite"] {
+  --cell: #14532d;
+}
+
 .game-log [data-tone="great"] {
-  --tone: #4ade80;
+  --cell: #3a8558;
 }
 
 .game-log [data-tone="good"] {
@@ -126,7 +130,8 @@
 }
 
 .log-grid .game[data-tone] > :nth-child(n + 3) {
-  background: color-mix(in srgb, var(--tone) 36%, var(--surface));
+  background: var(--cell, color-mix(in srgb, var(--tone) 36%, var(--surface)));
+  color: #fff;
 }
 
 .log-grid .game:not([data-tone]) td:nth-child(n + 3) {
