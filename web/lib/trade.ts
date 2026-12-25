@@ -75,6 +75,8 @@ export interface TradeSetup {
   me: number;
   /** The visitor's own team, once picked in this browser. Never sent by the Worker. */
   you?: number;
+  /** Absent from a Worker that predates searches, which must not receive one. */
+  finder_enabled?: boolean;
   teams: TradeTeam[];
 }
 
@@ -333,6 +335,9 @@ export function parseTradeSetup(value: unknown): TradeSetup {
     week: number(document.week),
     last_start_week: number(document.last_start_week),
     me,
+    ...(document.finder_enabled === undefined
+      ? {}
+      : { finder_enabled: boolean(document.finder_enabled) }),
     teams,
   };
 }

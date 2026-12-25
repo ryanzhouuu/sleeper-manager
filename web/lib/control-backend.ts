@@ -4,6 +4,7 @@ import type { ControlDocument } from "./control-types";
 import { parseGameLog } from "./game-log";
 import { parseLeagueTrades } from "./league-trades";
 import { parseTrades, parseTradeSetup } from "./trade";
+import { parseFinder } from "./trade-finder";
 
 type WorkerPath =
   | "/manage"
@@ -14,12 +15,14 @@ type WorkerPath =
   | "/manage/trade"
   | "/manage/league-trades"
   | "/manage/game-log"
+  | "/manage/trade-finder"
   | "/manage/trades"
   | "/manage/trade-setup";
 const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage",
   "/manage/league-trades",
   "/manage/game-log",
+  "/manage/trade-finder",
   "/manage/trades",
   "/manage/trade-setup",
 ]);
@@ -138,6 +141,8 @@ function parseOwnerDocument(value: unknown) {
       return parseLeagueTrades(value);
     case "game_log":
       return parseGameLog(value);
+    case "trade_finder":
+      return parseFinder(value);
     case "trades":
       return parseTrades(value);
     case "trade_setup":

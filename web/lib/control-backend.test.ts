@@ -3,8 +3,10 @@ import { POST as ownerPost } from "@/app/manage/api/[operation]/route";
 import { GET as logGet } from "@/app/manage/api/game-log/route";
 import { GET as leagueGet } from "@/app/manage/api/league-trades/route";
 import { GET as setupGet } from "@/app/manage/api/trade-setup/route";
+import { GET as finderGet } from "@/app/manage/api/trade-finder/route";
 import { GET as tradesGet } from "@/app/manage/api/trades/route";
 import logFixture from "@/test/fixtures/game-log.json";
+import finderFixture from "@/test/fixtures/trade-finder.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { forwardControl } from "./control-backend";
@@ -83,6 +85,50 @@ describe("server-to-Worker controls", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
+
+  it("polls one search by its id and forwards nothing else", async () => {
+    fetchMock.mockResolvedValue(Response.json(finderFixture));
+
+    const response = await finderGet(
+      new Request("https://app.test/manage/api/trade-finder?id=a%26b&league=x"),
+    );
+
+    expect(await response.json()).toEqual(finderFixture);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe(
+      "https://worker.test/manage/trade-finder?id=a%26b",
+    );
+    expect(options?.method).toBe("GET");
+  });
+
+  it("returns the queued search when one is started", async () => {
+    const queued = {
+      ...finderFixture,
+      state: "queued",
+      result: null,
+    };
+    fetchMock.mockResolvedValue(Response.json(queued));
+
+    const response = await ownerPost(
+      post("https://app.test", "mode=finder&give=a"),
+      { params: Promise.resolve({ operation: "trade" }) },
+    );
+
+    expect(await response.json()).toEqual(queued);
+  });
+
+  it("never forwards half a search", async () => {
+    const job = structuredClone(finderFixture);
+    job.result.offers[0].grades.pop();
+    fetchMock.mockResolvedValue(Response.json(job));
+
+    const response = await finderGet(
+      new Request("https://app.test/manage/api/trade-finder?id=x"),
+    );
+
+    expect(response.status).toBe(502);
+  });
 
   it("forwards same-origin forms and installs the Worker cookie on the app origin", async () => {
     const cookie =

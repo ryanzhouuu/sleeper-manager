@@ -121,6 +121,16 @@ describe("parseTrades", () => {
 });
 
 describe("parseTradeSetup", () => {
+  it("treats a Worker without searches as disabled", () => {
+    expect(parseTradeSetup(setupFixture).finder_enabled).toBeFalsy();
+    expect(
+      parseTradeSetup({ ...setupFixture, finder_enabled: true }).finder_enabled,
+    ).toBe(true);
+    expect(() =>
+      parseTradeSetup({ ...setupFixture, finder_enabled: "1" }),
+    ).toThrow();
+  });
+
   it("keeps accented names and marks reserve players", () => {
     const setup = parseTradeSetup(setupFixture);
 
