@@ -1,17 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
+import finderFixture from "@/test/fixtures/trade-finder.json";
 import logFixture from "@/test/fixtures/game-log.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import {
+  fetchFinder,
   fetchGameLog,
   fetchSetup,
   leagueTrades,
   fetchTrades,
   POLL_MS,
+  startFinder,
   submitTrade,
+  watchFinder,
   watchTrades,
 } from "./trade-client";
-import { parseTrades, type TradeDraft } from "./trade";
+import { emptyFinder } from "./finder-draft";
+import { parseTrades, parseTradeSetup, type TradeDraft } from "./trade";
 
 const DRAFT: TradeDraft = {
   their_roster_id: 3,
@@ -207,4 +212,84 @@ it("queues one league report and polls by GET", async () => {
     "/manage/api/league-trades",
     { method: "GET" },
   ]);
+});
+
+describe("trade searches", () => {
+  const queued = { ...finderFixture, state: "queued", result: null };
+  const visible = {
+    hidden: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  } as never;
+
+  it("starts once by form and then reads by id", async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json(queued))
+      .mockResolvedValueOnce(Response.json(queued));
+    const draft = {
+      ...emptyFinder(parseTradeSetup(setupFixture)),
+      give: ["a"],
+    };
+
+    expect(await startFinder(draft)).toEqual({ status: "ok", data: queued });
+    expect(await fetchFinder(queued.id)).toEqual({
+      status: "ok",
+      data: queued,
+    });
+
+    const [start, read] = fetchMock.mock.calls;
+    expect(start).toMatchObject(["/manage/api/trade", { method: "POST" }]);
+    expect(start[1].body.get("mode")).toBe("finder");
+    expect(read).toMatchObject([
+      `/manage/api/trade-finder?id=${queued.id}`,
+      { method: "GET" },
+    ]);
+  });
+
+  it("passes on a refusal in the Worker's words", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        status: "message",
+        title: "Trade not analyzed",
+        message: "Trade Finder is unavailable.",
+      }),
+    );
+
+    expect(await fetchFinder("x")).toEqual({
+      status: "error",
+      message: "Trade not analyzed. Trade Finder is unavailable.",
+    });
+  });
+
+  it("resumes the same search after a network problem and stops when done", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(Response.json(queued))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(Response.json(finderFixture));
+    const update = vi.fn();
+    watchFinder(queued.id, update, visible);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+
+    expect(update.mock.calls.map(([loaded]) => loaded.status)).toEqual([
+      "ok",
+      "error",
+      "ok",
+    ]);
+    expect(new Set(fetchMock.mock.calls.map(([url]) => url)).size).toBe(1);
+  });
+
+  it("reports nothing after it is stopped", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async () => Response.json(queued));
+    const update = vi.fn();
+    const stop = watchFinder(queued.id, update, visible);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    stop();
+    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+
+    expect(update).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,4 +1,5 @@
 /** Browser requests for trade analyses stay on the app origin. */
+import { finderForm, type FinderDraft } from "./finder-draft";
 import type { Offer } from "./multi-offer";
 import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
 import { parseGameLog, type GameLog } from "./game-log";
@@ -10,6 +11,7 @@ import {
   type Trades,
   type TradeSetup,
 } from "./trade";
+import { parseFinder, type FinderJob } from "./trade-finder";
 
 /** Most answers arrive within seconds, so check often at first. */
 const FAST_POLL_MS = 1000;
@@ -127,6 +129,28 @@ export async function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
   }
 }
 
+/** The answer carries the id to poll, and the result when an equal search just finished. */
+export async function startFinder(
+  draft: FinderDraft,
+): Promise<Loaded<FinderJob>> {
+  try {
+    const value = await request("/manage/api/trade", finderForm(draft));
+    return interpret(value, "trade_finder", parseFinder);
+  } catch {
+    return UNREACHABLE;
+  }
+}
+
+export async function fetchFinder(id: string): Promise<Loaded<FinderJob>> {
+  try {
+    const query = new URLSearchParams({ id });
+    const value = await request(`/manage/api/trade-finder?${query}`);
+    return interpret(value, "trade_finder", parseFinder);
+  } catch {
+    return UNREACHABLE;
+  }
+}
+
 type VisiblePage = Pick<
   Document,
   "hidden" | "addEventListener" | "removeEventListener"
@@ -136,6 +160,29 @@ type VisiblePage = Pick<
 export function watchTrades(
   load: () => Promise<Loaded<Trades>>,
   onUpdate: (loaded: Loaded<Trades>) => void,
+  page: VisiblePage,
+): () => void {
+  return watch(
+    load,
+    ({ analyses }) => analyses.some(isUnfinished),
+    onUpdate,
+    page,
+  );
+}
+
+/** Follow one search by its id; a failed read asks for the same search again. */
+export function watchFinder(
+  id: string,
+  onUpdate: (loaded: Loaded<FinderJob>) => void,
+  page: VisiblePage,
+): () => void {
+  return watch(() => fetchFinder(id), isUnfinished, onUpdate, page);
+}
+
+function watch<T>(
+  load: () => Promise<Loaded<T>>,
+  unfinished: (data: T) => boolean,
+  onUpdate: (loaded: Loaded<T>) => void,
   page: VisiblePage,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -151,8 +198,7 @@ export function watchTrades(
     loading = false;
     if (stopped) return;
     onUpdate(loaded);
-    if (loaded.status === "ok" && !loaded.data.analyses.some(isUnfinished))
-      stop();
+    if (loaded.status === "ok" && !unfinished(loaded.data)) stop();
     else schedule();
   }
 
