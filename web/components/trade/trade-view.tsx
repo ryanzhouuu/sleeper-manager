@@ -7,6 +7,7 @@ import type { SavedReport } from "@/lib/league-trades";
 import Link from "next/link";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { ExplainDialog } from "./explain-dialog";
+import { GameLogs } from "./game-log";
 import { FaceOff } from "./headshots";
 import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
@@ -87,44 +88,46 @@ export function TradeView({
           League trades
         </button>
       </div>
-      {league ? (
-        <LeagueHistory setup={setup} onReport={handlers.onReport} />
-      ) : (
-        <div className="trade-columns">
-          <div className="column">
-            <OfferBlock
-              setup={setup}
-              draft={draft}
-              message={state.message}
-              submitting={state.submitting}
-              onReport={handlers.onReport}
-              onDraft={handlers.onDraft}
-              onAnalyze={handlers.onAnalyze}
-            />
-          </div>
-          <div className="column">
-            {selected ? (
-              <AnalysisBlock
-                analysis={selected}
-                edited={
-                  ("sides" in draft || "sides" in selected.request) &&
-                  !findAnalysis([selected], draft)
-                }
+      <GameLogs teams={setup.teams}>
+        {league ? (
+          <LeagueHistory setup={setup} onReport={handlers.onReport} />
+        ) : (
+          <div className="trade-columns">
+            <div className="column">
+              <OfferBlock
                 setup={setup}
+                draft={draft}
+                message={state.message}
                 submitting={state.submitting}
-                onReload={handlers.onReload}
+                onReport={handlers.onReport}
+                onDraft={handlers.onDraft}
                 onAnalyze={handlers.onAnalyze}
               />
-            ) : null}
-            <RecentOffers
-              analyses={state.analyses}
-              setup={setup}
-              selectedId={state.selectedId}
-              onSelect={handlers.onSelect}
-            />
+            </div>
+            <div className="column">
+              {selected ? (
+                <AnalysisBlock
+                  analysis={selected}
+                  edited={
+                    ("sides" in draft || "sides" in selected.request) &&
+                    !findAnalysis([selected], draft)
+                  }
+                  setup={setup}
+                  submitting={state.submitting}
+                  onReload={handlers.onReload}
+                  onAnalyze={handlers.onAnalyze}
+                />
+              ) : null}
+              <RecentOffers
+                analyses={state.analyses}
+                setup={setup}
+                selectedId={state.selectedId}
+                onSelect={handlers.onSelect}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </GameLogs>
     </main>
   );
 }

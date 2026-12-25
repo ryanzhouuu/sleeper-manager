@@ -1,6 +1,7 @@
 import { packageValue, type PlayerPrices } from "@/lib/league-trades";
 import type { NamedPlayer } from "@/lib/trade";
 import { Delta } from "./delta";
+import { LogButton } from "./game-log";
 import { Headshot } from "./headshots";
 
 /** One package with each player's projection and, given a benchmark, his value above it. */
@@ -41,6 +42,7 @@ export function PlayerValues({
                     : `${score.toFixed(1)} projected`}
                 </span>
               </span>
+              <LogButton player={{ id, name }} />
               {prices.replacement === null ? null : (
                 <Delta value={packageValue([id], prices)} />
               )}

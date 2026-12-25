@@ -1,0 +1,154 @@
+.trade-page .log-button {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.picker-players > li {
+  display: flex;
+  align-items: stretch;
+}
+
+.picker-players > li .log-button {
+  border-left: 0;
+}
+
+.player-value .log-button {
+  align-self: center;
+  min-height: 2rem;
+  padding-block: 0;
+}
+
+/* Equal widths keep the buttons in one column. */
+.player-value > .delta {
+  min-width: 6ch;
+  text-align: right;
+}
+
+.game-log {
+  width: min(44rem, calc(100vw - 1rem));
+}
+
+.game-log header {
+  gap: 0.75rem;
+}
+
+.game-log [data-tone="great"] {
+  --tone: #4ade80;
+}
+
+.game-log [data-tone="good"] {
+  --tone: #facc15;
+}
+
+.game-log [data-tone="fair"] {
+  --tone: #fb923c;
+}
+
+.game-log [data-tone="poor"] {
+  --tone: #f87171;
+}
+
+.game-log .log-form {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.game-log .log-form dt {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.game-log .log-form dd {
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+/* Gaps between the colored cells are what separate the columns. */
+.log-grid {
+  --gap: 6px;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: var(--gap) 2px;
+}
+
+.log-grid :is(th, td) {
+  padding: 0.3rem 0.5rem;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.log-grid tr > :first-child,
+.log-grid tr > :nth-child(2) {
+  text-align: left;
+}
+
+/* Stays in view while a long season scrolls under it. */
+.log-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 0 0 0 var(--gap) var(--surface);
+  color: var(--accent);
+}
+
+.log-grid thead th:nth-child(3) {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.log-week th {
+  padding-top: 0.75rem;
+  color: var(--accent);
+}
+
+.log-week span {
+  float: right;
+}
+
+.log-grid .game[data-tone] > :nth-child(n + 3) {
+  background: color-mix(in srgb, var(--tone) 36%, var(--surface));
+}
+
+.log-grid .game:not([data-tone]) td:nth-child(n + 3) {
+  color: var(--accent);
+}
+
+/* Fantasy points decide the row's color, so they stand out from the box score. */
+.log-grid .game[data-tone] td:nth-child(3) {
+  font-size: 1.25em;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+@media (max-width: 34rem) {
+  /* Beside the card, the button would leave too little room for names. */
+  .picker-players > li {
+    flex-direction: column;
+  }
+
+  .picker-players > li .log-button {
+    min-height: 2rem;
+    border: 1px solid var(--rule);
+    border-top: 0;
+  }
+
+  .game-log > div {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .log-grid {
+    --gap: 3px;
+    font-size: 13px;
+  }
+
+  .log-grid :is(th, td) {
+    padding: 0.25rem 0.125rem;
+  }
+}

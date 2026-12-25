@@ -3,6 +3,7 @@ import { packageValue, type Report } from "@/lib/league-trades";
 import { SORTS, sortPlayers, type Sort } from "@/lib/roster-sort";
 import type { TradeTeam } from "@/lib/trade";
 import { ReportAmount } from "./delta";
+import { LogButton } from "./game-log";
 import { Headshot } from "./headshots";
 import { PlayerDetail } from "./player-detail";
 
@@ -44,6 +45,7 @@ export function PlayerPicker({
                 />
               ) : null}
             </button>
+            <LogButton player={player} />
           </li>
         ))}
       </ul>

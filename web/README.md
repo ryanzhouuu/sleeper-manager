@@ -27,6 +27,11 @@ player value. Offers start next week unless you change it under the analyze butt
 Analyses run on the server. The page checks every second at first and then every three
 while one is unfinished, and a finished one stays under "recent offers".
 
+The **log** button beside a player opens this season's games, oldest first and grouped by
+fantasy week with each week's best score. Stats are colored by fantasy points under the
+league's scoring: red under 20, orange from 20, yellow from 30, green from 40.
+Missed games show dashes and have no color.
+
 Use **+ add team** under the analyze button to bring more teams into the same offer. Choose the players each
 team sends and select a destination beside every player. Each team must send and
 receive one to eight players, and all teams must be connected. **Analyze all teams**

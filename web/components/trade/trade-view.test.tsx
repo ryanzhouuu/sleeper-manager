@@ -84,6 +84,16 @@ describe("picking", () => {
     expect(html).toContain('aria-pressed="false"');
   });
 
+  it("offers a game log beside every rostered player", () => {
+    const players = setup.teams
+      .filter(({ roster_id }) => [6, 3].includes(roster_id))
+      .flatMap((team) => team.players);
+    const html = render({});
+
+    for (const { name } of players)
+      expect(html).toContain(`aria-label="game log for ${name}"`);
+  });
+
   it("needs a player on each side before analyzing", () => {
     const analyze = /<button[^>]*class="analyze"[^>]*>/;
     const draft = emptyDraft(setup);

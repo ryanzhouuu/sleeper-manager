@@ -43,7 +43,7 @@
   display: grid;
   align-items: center;
   gap: 0.5rem;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
 }
 
 .route-player select,
@@ -68,11 +68,11 @@
 
 @media (max-width: 34rem) {
   .route-player {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
   }
   .route-player select {
     grid-row: 2;
-    grid-column: 1/4;
+    grid-column: 1/-1;
   }
 }
 

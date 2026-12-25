@@ -12,6 +12,7 @@ import { sortPlayers, type Sort } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
 import { signed } from "@/lib/trade-draft";
 import { ReportAmount } from "./delta";
+import { LogButton } from "./game-log";
 import { Headshot } from "./headshots";
 import { SortSelect } from "./player-picker";
 
@@ -99,6 +100,7 @@ export function MultiBuilder({
                       </span>
                     ) : null}
                   </span>
+                  <LogButton player={{ id: player, name: label }} />
                   <select
                     aria-label={`send ${label} to`}
                     value={recipient?.roster_id ?? ""}
