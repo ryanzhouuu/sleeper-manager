@@ -21,7 +21,8 @@ SAMPLED_SLACK = 2.5
 POOL_SIZE = 600
 POOL_VARIANTS = 40
 GROUP_VARIANTS = 8
-SAMPLED_SEASONS = 100
+PROJECTED_WEEKS = 5
+SAMPLED_SEASONS = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +69,13 @@ def shortlist(
     """
     screened = eligible = 0
     out_of_time = False
-    projected = _Scorer(request, inputs, LineupEstimator(inputs), weight, settings.team_scale)
+    projected = _Scorer(
+        request,
+        inputs,
+        LineupEstimator(inputs, most_weeks=PROJECTED_WEEKS),
+        weight,
+        settings.team_scale,
+    )
     pool = _Groups(request, inputs, POOL_VARIANTS)
     for batch in candidates(request, inputs):
         if clock() > deadline:

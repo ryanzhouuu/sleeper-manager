@@ -85,6 +85,27 @@ def test_players_without_an_estimate_score_nothing() -> None:
     assert LineupEstimator(inputs).weekly_average(("a", "ghost")) == pytest.approx(30.0)
 
 
+def test_estimate_can_use_evenly_spread_weeks() -> None:
+    """Weeks 11 and 18 of 11 to 24; the player is back for the second only."""
+    inputs = league(
+        {6: ("a",), 3: ("x",)},
+        {"a": 30.0, "x": 10.0},
+        returns={"a": WEEK_11 + timedelta(weeks=5)},
+    )
+
+    assert len(inputs.league.weeks) == 14
+    assert LineupEstimator(inputs, most_weeks=2).weekly_average(("a",)) == pytest.approx(15.0)
+
+
+def test_estimate_uses_every_week_when_few_are_left() -> None:
+    inputs = league({6: ("a", "b", "c"), 3: ("x",)}, {"a": 30.0, "b": 9.0, "c": 5.0, "x": 10.0})
+    weeks = len(inputs.league.weeks)
+
+    limited = LineupEstimator(inputs, most_weeks=weeks).weekly_average(("a", "b", "c"))
+
+    assert limited == LineupEstimator(inputs).weekly_average(("a", "b", "c"))
+
+
 # Team 6 has two strong guards and one slot between them; opponents need a starter.
 TEAMS = {
     6: ("a", "b", "c"),

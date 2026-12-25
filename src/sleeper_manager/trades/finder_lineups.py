@@ -1,6 +1,7 @@
 """Score many rosters quickly by the same best legal lineup the analyzer uses."""
 
 from collections.abc import Sequence
+from math import ceil
 from statistics import fmean
 
 from sleeper_manager.trades.finder_inputs import FinderInputs
@@ -12,8 +13,19 @@ from sleeper_manager.trades.outlook import LevelSource
 class LineupEstimator:
     """Look up each player's weekly scores once, then total any roster from them."""
 
-    def __init__(self, inputs: FinderInputs, futures: Sequence[Future] = ()) -> None:
-        """Without futures every player hits his projection and never misses a week."""
+    def __init__(
+        self,
+        inputs: FinderInputs,
+        futures: Sequence[Future] = (),
+        *,
+        most_weeks: int | None = None,
+    ) -> None:
+        """Without futures every player hits his projection and never misses a week.
+
+        ``most_weeks`` trades accuracy for speed by using only evenly spread weeks.
+        """
+        weeks = inputs.league.weeks
+        step = ceil(len(weeks) / most_weeks) if most_weeks else 1
         self._lineups = shared_lineups(inputs.league.slots)
         self._masks = {
             player: self._lineups.mask(outlook.positions)
@@ -22,7 +34,7 @@ class LineupEstimator:
         blend = inputs.weekly[LevelSource.BLEND]
         projected = [
             {player: finishes[index].mean for player, finishes in blend.items()}
-            for index in range(len(inputs.league.weeks))
+            for index in range(0, len(weeks), step)
         ]
         self._weeks = (
             projected
@@ -36,7 +48,7 @@ class LineupEstimator:
                     if player in future.level_factor
                 }
                 for future in futures
-                for week, means in zip(inputs.league.weeks, projected, strict=True)
+                for week, means in zip(weeks[::step], projected, strict=True)
             ]
         )
 
