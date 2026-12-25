@@ -16,6 +16,12 @@ max_batch_size = 1
 max_batch_timeout = 0
 max_concurrency = 1
 
+[[queues.consumers]]
+queue = "trade-finder"
+max_batch_size = 1
+max_batch_timeout = 0
+max_concurrency = 1
+
 [[d1_databases]]
 binding = "sleeper_manager_state"
 database_name = "sleeper-manager-state"

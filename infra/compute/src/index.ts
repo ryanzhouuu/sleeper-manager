@@ -88,17 +88,18 @@ async function latestSave(saves: D1SaveStore): Promise<string | null> {
   }
 }
 
-function tradeContainer(env: Env) {
-  return env.ANALYSIS_CONTAINER.getByName("trade-analysis");
+/** Each queue has its own container, so a long search never delays a manual offer. */
+function tradeContainer(env: Env, queue = "trade-analysis") {
+  return env.ANALYSIS_CONTAINER.getByName(queue);
 }
 
-async function analyze(id: string, env: Env): Promise<void> {
+async function analyze(id: string, env: Env, queue?: string): Promise<void> {
   const saves = new D1SaveStore(env.sleeper_manager_state);
   await runAnalysis(
     id,
     new D1AnalysisStore(env.sleeper_manager_state),
     async (request) =>
-      tradeContainer(env).run(
+      tradeContainer(env, queue).run(
         "analysis",
         jobInput(request, await latestSave(saves)),
       ),
@@ -110,7 +111,7 @@ export default {
     for (const message of batch.messages) {
       try {
         if (message.body === WARM_SIGNAL) await tradeContainer(env).warm();
-        else await analyze(message.body, env);
+        else await analyze(message.body, env, batch.queue);
       } catch (error) {
         console.error("Message was not handled", withoutIds(String(error)));
       }

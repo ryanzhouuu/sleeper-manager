@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, test } from "vitest";
+import { runAnalysis } from "../src/run-analysis";
 import { D1AnalysisStore, D1PricingStore, D1SaveStore } from "../src/store";
 
 const MIGRATIONS = ["0009_trade_analyses.sql", "0010_trade_snapshots.sql"].map(
@@ -133,4 +134,37 @@ test("offers alone give nothing to price", async () => {
   expect(
     await new D1PricingStore(asD1(database)).queueUnlessPriced("daily", TRY),
   ).toBe(false);
+});
+
+const SEARCH = '{"schema": 1, "mode": "finder", "league_id": "L"}';
+const FOUND = '{"schema": 1, "verified": 2, "incomplete": true, "offers": []}';
+
+test("a search is claimed once, stored whole and never repriced", async () => {
+  database
+    .prepare(
+      `UPDATE trade_analyses SET request_json = ? WHERE analysis_id = 'one'`,
+    )
+    .run(SEARCH);
+  await new D1SaveStore(asD1(database)).save("2026-12-23", "{}", SAVED);
+
+  await runAnalysis("one", store, async (request) => {
+    expect(request).toBe(SEARCH);
+    return { exitCode: 0, stdout: FOUND };
+  });
+  await runAnalysis("one", store, async () => {
+    throw new Error("A redelivered message must not run again");
+  });
+
+  expect(row()).toMatchObject({ status: "done", result_json: FOUND });
+  expect(
+    await new D1PricingStore(asD1(database)).queueUnlessPriced("daily", TRY),
+  ).toBe(false);
+});
+
+test("a search that finishes after it failed keeps the failure", async () => {
+  await store.claim("one", NOW);
+  await store.fail("one", "timed_out", NOW);
+  await store.finish("one", FOUND, TRY);
+
+  expect(row()).toMatchObject({ status: "failed", result_json: null });
 });
