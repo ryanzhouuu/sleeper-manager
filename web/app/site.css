@@ -102,6 +102,27 @@
   text-decoration: none;
 }
 
+.trade-page .welcome button {
+  margin-top: 1.25rem;
+  padding-inline: 1.25rem;
+}
+
+.welcome .pick-detail {
+  font-size: 13px;
+}
+
+.claims {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+}
+
+.trade-page .claims button {
+  padding: 0.6rem 0.75rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .doors {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));

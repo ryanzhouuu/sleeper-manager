@@ -28,7 +28,10 @@ export function explain(document: ControlDocument): string {
     : "Could not save. Try again.";
 }
 
-async function request(path: string, body?: URLSearchParams): Promise<unknown> {
+export async function request(
+  path: string,
+  body?: URLSearchParams,
+): Promise<unknown> {
   const response = await fetch(path, {
     method: body ? "POST" : "GET",
     body,

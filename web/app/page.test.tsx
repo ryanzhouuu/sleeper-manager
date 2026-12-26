@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Viewer } from "@/lib/viewer";
-import { commissioner, member } from "@/test/viewers";
+import { commissioner, member, newcomer } from "@/test/viewers";
 import HomePage from "./page";
 
 const loadViewer = vi.hoisted(() =>
@@ -9,7 +9,10 @@ const loadViewer = vi.hoisted(() =>
 );
 
 vi.mock("@/lib/viewer-server", () => ({ loadViewer }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ refresh: () => undefined }),
+}));
 
 async function render(
   viewer: Viewer | "unavailable",
@@ -90,6 +93,16 @@ describe("HomePage", () => {
       "Everyone who has joined.",
     );
   });
+
+  it.each(["new", "pending", "declined", "removed"] as const)(
+    "asks %s people for a team instead of opening tools",
+    async (member_status) => {
+      const html = await render({ ...newcomer, member_status, team: "geeg" });
+
+      expect(html).toContain("signed in as sam@example.com");
+      expect(html).not.toContain("doors");
+    },
+  );
 
   it("reports an outage instead of asking people to sign in", async () => {
     const html = await render("unavailable");

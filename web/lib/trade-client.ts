@@ -3,7 +3,9 @@ import { finderForm, type FinderDraft } from "./finder-draft";
 import type { Offer } from "./multi-offer";
 import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
 import { parseGameLog, type GameLog } from "./game-log";
+import { request } from "./control-client";
 import { parseControlDocument } from "./control-document";
+import { interpret, read, UNREACHABLE, type Loaded } from "./loaded";
 import {
   isUnfinished,
   parseTrades,
@@ -18,8 +20,7 @@ const FAST_POLL_MS = 1000;
 const FAST_POLLS = 10;
 export const POLL_MS = 3000;
 
-export type Loaded<T> =
-  { status: "ok"; data: T } | { status: "error"; message: string };
+export type { Loaded };
 
 /** Searches need the owner's session; ``rejected`` means a key was tried. */
 export interface Locked {
@@ -28,66 +29,17 @@ export interface Locked {
 }
 export type FinderAnswer = Loaded<FinderJob> | Locked;
 
-const UNREACHABLE = {
-  status: "error",
-  message: "Could not reach your league.",
-} as const;
-
-async function request(path: string, body?: URLSearchParams): Promise<unknown> {
-  const response = await fetch(path, {
-    method: body ? "POST" : "GET",
-    body,
-    cache: "no-store",
-    credentials: "same-origin",
-    signal: AbortSignal.timeout(25_000),
-  });
-  return response.json();
+export function fetchSetup(): Promise<Loaded<TradeSetup>> {
+  return read("/manage/api/trade-setup", "trade_setup", parseTradeSetup);
 }
 
-/** Anything other than the expected document is a message or unusable. */
-function interpret<T>(
-  value: unknown,
-  status: string,
-  parse: (value: unknown) => T,
-): Loaded<T> {
-  if ((value as { status?: unknown } | null)?.status === status)
-    return { status: "ok", data: parse(value) };
-  const document = parseControlDocument(value);
-  if (document.status !== "message") return UNREACHABLE;
-  return {
-    status: "error",
-    message: document.message
-      ? `${document.title}. ${document.message}`
-      : document.title,
-  };
+export function fetchTrades(): Promise<Loaded<Trades>> {
+  return read("/manage/api/trades", "trades", parseTrades);
 }
 
-export async function fetchSetup(): Promise<Loaded<TradeSetup>> {
-  try {
-    const value = await request("/manage/api/trade-setup");
-    return interpret(value, "trade_setup", parseTradeSetup);
-  } catch {
-    return UNREACHABLE;
-  }
-}
-
-export async function fetchTrades(): Promise<Loaded<Trades>> {
-  try {
-    const value = await request("/manage/api/trades");
-    return interpret(value, "trades", parseTrades);
-  } catch {
-    return UNREACHABLE;
-  }
-}
-
-export async function fetchGameLog(player: string): Promise<Loaded<GameLog>> {
-  try {
-    const query = new URLSearchParams({ player });
-    const value = await request(`/manage/api/game-log?${query}`);
-    return interpret(value, "game_log", parseGameLog);
-  } catch {
-    return UNREACHABLE;
-  }
+export function fetchGameLog(player: string): Promise<Loaded<GameLog>> {
+  const query = new URLSearchParams({ player });
+  return read(`/manage/api/game-log?${query}`, "game_log", parseGameLog);
 }
 
 /** Only the opening request queues work. Polls read the existing report. */

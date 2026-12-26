@@ -1,3 +1,4 @@
+import { Claim } from "@/components/home/claim";
 import { Doors } from "@/components/home/doors";
 import { Welcome } from "@/components/home/welcome";
 import { SiteNav } from "@/components/site-nav";
@@ -31,7 +32,11 @@ export default async function HomePage({
       <SiteNav viewer={viewer} />
       <main className="page trade-page">
         {viewer.signed_in ? (
-          <Doors viewer={viewer} />
+          viewer.member_status === "approved" ? (
+            <Doors viewer={viewer} />
+          ) : (
+            <Claim viewer={viewer} />
+          )
         ) : (
           <Welcome problem={problem((await searchParams)["sign-in"])} />
         )}

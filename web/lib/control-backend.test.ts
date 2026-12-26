@@ -67,6 +67,20 @@ describe("server-to-Worker controls", () => {
     expect(headers.get("accept")).toBe("application/json");
   });
 
+  it("passes on open teams without extra fields", async () => {
+    const team = { roster_id: 2, name: "Free Agency", manager: "sam" };
+    fetchMock.mockResolvedValue(
+      Response.json({ status: "teams", teams: [{ ...team, owner_id: "77" }] }),
+    );
+
+    const response = await ownerGet(
+      new Request("https://app.test/manage/api/teams"),
+      { params: Promise.resolve({ operation: "teams" }) },
+    );
+
+    expect(await response.json()).toEqual({ status: "teams", teams: [team] });
+  });
+
   it("passes a refusal through with its status", async () => {
     const denied = { status: "denied", signed_in: false };
     fetchMock.mockResolvedValue(Response.json(denied, { status: 401 }));
