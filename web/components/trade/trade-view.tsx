@@ -208,11 +208,11 @@ function YourTeam({
 function Heading({ children }: { children?: ReactNode }) {
   return (
     <header className="trade-heading">
-      <h1 className="label">trade analyzer</h1>
-      {children}
       <Link className="nav-link" href="/">
         ← dashboard
       </Link>
+      <h1 className="label">trade analyzer</h1>
+      {children}
     </header>
   );
 }

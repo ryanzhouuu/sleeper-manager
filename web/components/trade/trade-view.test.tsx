@@ -385,7 +385,7 @@ describe("analyses", () => {
   it("keeps definitions in the dialog and out of the results", () => {
     const html = select("done1");
 
-    expect(html).toContain("how to read this</button>");
+    expect(html).toContain('aria-label="how to read this"');
     expect(html).toContain("middle 90%");
     expect(html).toContain("no other roster moves");
     for (const definition of ["middle 90%", "minus value sent"])

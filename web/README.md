@@ -11,7 +11,7 @@ The trade page (`/trade`) is open to anyone with the link and has up to three ta
 choices on the left and a result on the right. Every visitor shares the same rosters
 and "recent offers". **Your team** sets who "you" and "my trades" refer to and which
 roster a new offer starts from. The browser remembers it. Player photos come from Sleeper's CDN.
-Signed numbers are green, red, or white at zero. "How to read this" holds the
+Signed numbers are green, red, or white at zero. The info icon holds the
 definitions.
 
 **Build an offer** starts with two teams, including yours once picked. Pick players from each

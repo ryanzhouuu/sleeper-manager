@@ -12,8 +12,8 @@ export function ExplainDialog({
   return (
     <PopUp
       title="how to read this"
-      button="how to read this"
-      className="text-button"
+      button={<InfoIcon />}
+      className="icon-button"
     >
       <dl>
         <dt>projected Lock-In score</dt>
@@ -83,6 +83,15 @@ export function ExplainDialog({
         </dd>
       </dl>
     </PopUp>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.25" />
+      <path d="M12 11v6M12 7v.5" />
+    </svg>
   );
 }
 
