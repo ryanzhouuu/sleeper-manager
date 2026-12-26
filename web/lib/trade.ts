@@ -305,29 +305,31 @@ export function ranByList(value: unknown): RanBy[] {
   });
 }
 
+export function parseAnalysis(value: unknown): Analysis {
+  const analysis = row(value);
+  const state = oneOf(analysis.state, STATES);
+  const request = parseDraft(analysis.request);
+  const result = nullable(analysis.result, (value) =>
+    parseResult(value, request),
+  );
+  if (state === "done" && result === null) throw new Error("No result");
+  return {
+    id: text(analysis.id),
+    state,
+    created_at: text(analysis.created_at),
+    request,
+    result,
+    error: nullable(analysis.error, text),
+    by: ranByList(analysis.by),
+  };
+}
+
 export function parseTrades(value: unknown): Trades {
   const document = row(value);
   if (document.status !== "trades") throw new Error("Unknown document");
   return {
     status: "trades",
-    analyses: list(document.analyses, (item) => {
-      const analysis = row(item);
-      const state = oneOf(analysis.state, STATES);
-      const request = parseDraft(analysis.request);
-      const result = nullable(analysis.result, (value) =>
-        parseResult(value, request),
-      );
-      if (state === "done" && result === null) throw new Error("No result");
-      return {
-        id: text(analysis.id),
-        state,
-        created_at: text(analysis.created_at),
-        request,
-        result,
-        error: nullable(analysis.error, text),
-        by: ranByList(analysis.by),
-      };
-    }),
+    analyses: list(document.analyses, parseAnalysis),
     ...(document.people === undefined
       ? {}
       : { people: list(document.people, named) }),

@@ -14,15 +14,22 @@ export const metadata: Metadata = { title: "Trades · Locksmith" };
 export default async function TradePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const viewer = await requirePage("/trade");
   if (viewer === "unavailable") return <Unreachable />;
-  const { tab } = await searchParams;
+  const given = await searchParams;
+  const tab = typeof given.tab === "string" ? given.tab : undefined;
+  const run =
+    viewer.signed_in &&
+    viewer.role === "commissioner" &&
+    typeof given.run === "string"
+      ? given.run
+      : undefined;
   return (
     <>
       <SiteNav viewer={viewer} />
-      <TradeApp tab={typeof tab === "string" ? tab : undefined} />
+      <TradeApp key={run} tab={tab} run={run} />
     </>
   );
 }

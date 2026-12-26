@@ -6,7 +6,9 @@ import tradesFixture from "@/test/fixtures/trades.json";
 import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
 import { idleFinder } from "@/test/finder-controls";
-import type { TradeState } from "@/lib/trade-session";
+import { openRun, parseRun } from "@/lib/opened-run";
+import { LOADING, type TradeState } from "@/lib/trade-session";
+import { OPENED_OFFER } from "@/test/runs";
 import { TradeView } from "./trade-view";
 
 const setup = parseTradeSetup(setupFixture);
@@ -15,6 +17,7 @@ const handlers = {
   onReport: vi.fn(),
   onReload: vi.fn(),
   onDraft: vi.fn(),
+  onTab: vi.fn(),
   onMember: vi.fn(),
   onSelect: vi.fn(),
   onAnalyze: vi.fn(),
@@ -456,6 +459,30 @@ describe("who ran each offer", () => {
     expect(html.match(/<br\/>by /g)).toHaveLength(3);
     expect(html).toContain('<option value="">everyone</option>');
     expect(html).toContain('<option value="m1" selected="">Free Agency');
+  });
+});
+
+describe("an opened run", () => {
+  it("names the run above whichever tab is open", () => {
+    const run = {
+      status: "ok",
+      data: openRun(parseRun(OPENED_OFFER)),
+    } as const;
+    const html = renderToStaticMarkup(
+      <TradeView
+        state={{
+          ...LOADING,
+          phase: "ready",
+          setup,
+          draft: emptyDraft(setup),
+        }}
+        run={run}
+        {...handlers}
+      />,
+    );
+
+    expect(html).toContain("back to analytics");
+    expect(render({})).not.toContain("back to analytics");
   });
 });
 

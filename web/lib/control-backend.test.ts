@@ -14,8 +14,10 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { RUNS, SUMMARY } from "@/test/analytics";
 import { MEMBERS } from "@/test/members";
+import { OPENED_SEARCH } from "@/test/runs";
 import { member } from "@/test/viewers";
 import { forwardControl } from "./control-backend";
+import { parseRun } from "./opened-run";
 import { parseFinder } from "./trade-finder";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -113,6 +115,23 @@ describe("server-to-Worker controls", () => {
     );
 
     expect(await response.json()).toEqual({ status: operation, ...document });
+  });
+
+  it("passes on a saved run in the shape the browser reads", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ ...OPENED_SEARCH, league_id: "private" }),
+    );
+
+    const response = await ownerGet(
+      new Request("https://app.test/manage/api/run?id=x"),
+      { params: Promise.resolve({ operation: "run" }) },
+    );
+    const document = await response.json();
+
+    expect(document).toEqual(
+      JSON.parse(JSON.stringify(parseRun(OPENED_SEARCH))),
+    );
+    expect(document).not.toHaveProperty("league_id");
   });
 
   it("passes a refusal through with its status", async () => {

@@ -203,6 +203,18 @@
   padding-block: 0.25rem;
 }
 
+.trade-page .viewing {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.viewing a {
+  flex: none;
+  color: var(--accent);
+}
+
 .offers-head {
   display: flex;
   align-items: center;

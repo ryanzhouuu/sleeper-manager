@@ -28,6 +28,14 @@ export const EMPTY_SESSION: FinderSession = {
   choice: null,
 };
 
+/** Someone's saved search, shown as if it had been started here. */
+export function openedSession(
+  job: FinderJob,
+  draft: FinderDraft,
+): FinderSession {
+  return { ...EMPTY_SESSION, job, draft, searched: draft };
+}
+
 export function isSearching({ starting, job }: FinderSession): boolean {
   return starting !== null || (job !== null && isUnfinished(job));
 }

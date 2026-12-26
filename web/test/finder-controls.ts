@@ -7,6 +7,7 @@ export const idleFinder: FinderControls = {
   session: EMPTY_SESSION,
   onDraft: vi.fn(),
   onFind: vi.fn(),
+  onOpen: vi.fn(),
   onFilter: vi.fn(),
   onChoose: vi.fn(),
 };

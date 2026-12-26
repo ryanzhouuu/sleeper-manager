@@ -1,5 +1,4 @@
 /** The offer builder, the finder and league history share one league report. */
-import { useState } from "react";
 import { LeagueHistory } from "./league-trades";
 import { findAnalysis } from "@/lib/trade-draft";
 import { emptyFinder } from "@/lib/finder-draft";
@@ -8,6 +7,8 @@ import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { selectedAnalysis, type TradeState } from "@/lib/trade-session";
+import type { Loaded } from "@/lib/loaded";
+import type { OpenedRun } from "@/lib/opened-run";
 import { Notice } from "../notice";
 import { ExplainDialog } from "./explain-dialog";
 import { FinderForm } from "./finder-form";
@@ -19,6 +20,7 @@ import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
 import { MultiGrades } from "./multi-grades";
 import { failure, Problem } from "./problem";
+import { RunBanner } from "./run-banner";
 import { ResultBlock } from "./trade-result";
 import type { FinderControls } from "./use-trade-finder";
 
@@ -28,9 +30,9 @@ const VIEWS = {
   league: "League trades",
 } as const;
 type View = keyof typeof VIEWS;
-const isView = (tab = ""): tab is View => Object.hasOwn(VIEWS, tab);
 
 export interface TradeHandlers {
+  onTab: (tab: string) => void;
   onReport: (report: SavedReport) => void;
   onReload: () => void;
   onDraft: (draft: Offer) => void;
@@ -45,15 +47,17 @@ export interface TradeHandlers {
 export function TradeView({
   state,
   tab,
+  run,
   finder,
   ...handlers
 }: {
   state: TradeState;
-  /** The tab a link asked for, which this person may not have. */
+  /** The chosen tab. A link can name one this person does not have. */
   tab?: string;
+  /** Someone's saved run, while it is what the page shows. */
+  run?: Loaded<OpenedRun> | null;
   finder: FinderControls;
 } & TradeHandlers) {
-  const [chosen, setView] = useState<View>(isView(tab) ? tab : "offer");
   const { phase, setup, draft } = state;
   if (phase !== "ready" || setup === null || draft === null)
     return (
@@ -75,7 +79,7 @@ export function TradeView({
   const views: View[] = setup.finder_enabled
     ? ["offer", "finder", "league"]
     : ["offer", "league"];
-  const view = views.includes(chosen) ? chosen : "offer";
+  const view = views.find((key) => key === tab) ?? "offer";
   const search = finder.session.draft ?? emptyFinder(setup);
   const selected = selectedAnalysis(state);
   return (
@@ -92,7 +96,7 @@ export function TradeView({
               key={key}
               type="button"
               aria-pressed={view === key}
-              onClick={() => setView(key)}
+              onClick={() => handlers.onTab(key)}
             >
               {VIEWS[key]}
             </button>
@@ -111,6 +115,7 @@ export function TradeView({
           finder={setup.finder_enabled}
         />
       </div>
+      {run ? <RunBanner run={run} setup={setup} /> : null}
       <GameLogs teams={setup.teams}>
         {view === "league" ? (
           <LeagueHistory setup={setup} onReport={handlers.onReport} />
@@ -136,7 +141,7 @@ export function TradeView({
                 onChoose={finder.onChoose}
                 onEdit={(draft) => {
                   handlers.onEdit(draft);
-                  setView("offer");
+                  handlers.onTab("offer");
                 }}
                 onFind={finder.onFind}
                 onReload={handlers.onReload}

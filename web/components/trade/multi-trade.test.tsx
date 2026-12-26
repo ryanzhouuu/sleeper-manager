@@ -99,6 +99,7 @@ function render(offer: MultiDraft) {
       }}
       onReload={vi.fn()}
       onDraft={vi.fn()}
+      onTab={vi.fn()}
       onMember={vi.fn()}
       onAnalyze={vi.fn()}
       onSelect={vi.fn()}

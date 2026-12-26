@@ -1,6 +1,7 @@
 /** Saved offers, newest first; choosing one loads it back into the builder. Only the
  *  commissioner is told who ran them. */
 import { ranBy } from "@/lib/format";
+import { playerNames, savedPlayers } from "@/lib/opened-run";
 import type { Analysis, TradeSetup } from "@/lib/trade";
 import type { TradeState } from "@/lib/trade-session";
 import { Delta } from "./delta";
@@ -87,24 +88,13 @@ export function RecentOffers({
   );
 }
 
-/** A finished result keeps its own names, since traded players may have moved since. */
 export function packageNames(
-  { request, result }: Analysis,
+  analysis: Analysis,
   setup: TradeSetup,
 ): { give: string; get: string } {
-  const saved =
-    result === null || "error" in result
-      ? []
-      : "grades" in result
-        ? result.grades.flatMap((g) => g.give)
-        : [...result.give, ...result.get];
-  const known = new Map(
-    [...setup.teams.flatMap((team) => team.players), ...saved].map(
-      ({ id, name }) => [id, name],
-    ),
-  );
-  const list = (ids: string[]) =>
-    ids.map((id) => known.get(id) ?? `player ${id}`).join(", ");
+  const { request } = analysis;
+  const name = playerNames(setup, savedPlayers(analysis));
+  const list = (ids: string[]) => ids.map(name).join(", ");
   if ("sides" in request)
     return { give: list(request.sides.flatMap((s) => s.give)), get: "" };
   return { give: list(request.give), get: list(request.get) };

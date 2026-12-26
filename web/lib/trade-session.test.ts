@@ -6,6 +6,8 @@ import { parseTrades, parseTradeSetup, type Trades } from "./trade";
 import {
   LOADING,
   selectedAnalysis,
+  unlisted,
+  withOpened,
   withChosen,
   withLoaded,
   withMember,
@@ -122,5 +124,25 @@ describe("a trade session", () => {
         data: trades,
       }),
     ).toMatchObject({ member: "", analyses: trades.analyses });
+  });
+
+  it("opens someone's saved offer with its draft, wherever it is listed", () => {
+    const analysis = { ...trades.analyses[1], id: "elsewhere" };
+    const open = withOpened(ready, analysis);
+
+    expect(selectedAnalysis(open)).toBe(analysis);
+    expect(open.draft).toEqual(analysis.request);
+    expect(unlisted(open)).toBeNull();
+  });
+
+  it("follows an open analysis itself only while no list does", () => {
+    const [running] = trades.analyses;
+    const open = withOpened(ready, { ...running, id: "elsewhere" });
+
+    expect(unlisted(withOpened(ready, running))).toBeNull();
+    expect(unlisted(open)).toBe("elsewhere");
+    expect(
+      unlisted(withOpened(open, { ...trades.analyses[1], id: "elsewhere" })),
+    ).toBeNull();
   });
 });

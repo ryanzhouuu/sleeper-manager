@@ -2,50 +2,66 @@
 
 /** Owns the offer being built and follows its analysis until it finishes. */
 import { useCallback, useEffect, useState } from "react";
+import type { Loaded } from "@/lib/loaded";
 import type { Offer } from "@/lib/multi-offer";
+import { fetchRun, type OpenedRun } from "@/lib/opened-run";
 import type { SavedReport } from "@/lib/league-trades";
 import { isUnfinished, type Analysis } from "@/lib/trade";
 import {
   fetchSetup,
   fetchTrades,
   submitTrade,
+  watchRun,
   watchTrades,
 } from "@/lib/trade-client";
-import { currentDraft } from "@/lib/trade-draft";
 import {
   LOADING,
+  unlisted,
   withChosen,
   withLoaded,
   withMember,
+  withOpened,
   withSubmitted,
   withTrades,
 } from "@/lib/trade-session";
 import { TradeView } from "./trade-view";
 import { useTradeFinder } from "./use-trade-finder";
 
-export function TradeApp({ tab }: { tab?: string }) {
+export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
   const [state, setState] = useState(LOADING);
+  const [view, setView] = useState(tab);
+  const [opened, setOpened] = useState<Loaded<OpenedRun> | null>(null);
+  /** Replaced to load everything again. */
+  const [request, setRequest] = useState({ run });
   const finder = useTradeFinder();
+  const { onOpen } = finder;
   // An answer already on its way when a trade is submitted would hide the new one.
   const waiting =
     state.phase === "ready" &&
     !state.submitting &&
     state.analyses.some(isUnfinished);
 
-  const load = useCallback(async () => {
-    const [setup, trades] = await Promise.all([fetchSetup(), fetchTrades()]);
-    setState((current) => withLoaded(current, setup, trades));
-  }, []);
-
   useEffect(() => {
     let left = false;
-    void Promise.all([fetchSetup(), fetchTrades()]).then(([setup, trades]) => {
-      if (!left) setState((current) => withLoaded(current, setup, trades));
+    void Promise.all([
+      fetchSetup(),
+      fetchTrades(),
+      request.run === undefined ? null : fetchRun(request.run),
+    ]).then(([setup, trades, saved]) => {
+      if (left) return;
+      setState((current) => withLoaded(current, setup, trades));
+      setOpened(saved);
+      if (saved?.status !== "ok") return;
+      const { data } = saved;
+      if (data.tool === "offer")
+        setState((current) => withOpened(current, data.analysis));
+      else onOpen(data.job, data.draft);
+      setView(data.tool === "offer" ? "offer" : "finder");
     });
     return () => {
       left = true;
     };
-  }, []);
+  }, [request, onOpen]);
 
   const { member } = state;
   useEffect(() => {
@@ -57,9 +73,33 @@ export function TradeApp({ tab }: { tab?: string }) {
     );
   }, [waiting, member]);
 
+  const following = unlisted(state);
+  useEffect(() => {
+    if (following === null) return;
+    return watchRun(
+      following,
+      (loaded) => {
+        if (loaded.status === "error")
+          setState((current) => withTrades(current, loaded));
+        else if (loaded.data.tool === "offer") {
+          const { analysis } = loaded.data;
+          setState((current) => ({ ...current, opened: analysis }));
+        }
+      },
+      document,
+    );
+  }, [following]);
+
+  /** From here on the page shows this person's own work. */
+  function leaveRun() {
+    if (opened === null) return;
+    setOpened(null);
+    window.history.replaceState(null, "", "/trade");
+  }
+
   function reload() {
     setState((current) => ({ ...current, phase: "loading" }));
-    void load();
+    setRequest({ run: opened ? run : undefined });
   }
 
   async function onMember(chosen: string) {
@@ -69,6 +109,7 @@ export function TradeApp({ tab }: { tab?: string }) {
   }
 
   async function onAnalyze(draft: Offer) {
+    leaveRun();
     setState((current) => ({
       ...current,
       draft,
@@ -81,14 +122,8 @@ export function TradeApp({ tab }: { tab?: string }) {
   }
 
   function onSelect(analysis: Analysis) {
-    setState((current) => ({
-      ...current,
-      selectedId: analysis.id,
-      message: null,
-      draft: current.setup
-        ? currentDraft(analysis.request, current.setup)
-        : current.draft,
-    }));
+    leaveRun();
+    setState((current) => withOpened(current, analysis));
     show("analysis");
   }
 
@@ -102,7 +137,9 @@ export function TradeApp({ tab }: { tab?: string }) {
   return (
     <TradeView
       state={state}
-      tab={tab}
+      tab={view}
+      run={opened}
+      onTab={setView}
       onReport={onReport}
       onReload={reload}
       onDraft={(draft) =>
@@ -122,6 +159,7 @@ export function TradeApp({ tab }: { tab?: string }) {
       finder={{
         ...finder,
         onFind: (draft) => {
+          leaveRun();
           finder.onFind(draft);
           show("finder-results");
         },

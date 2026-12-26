@@ -5,6 +5,7 @@ import { emptyFinder } from "./finder-draft";
 import {
   EMPTY_SESSION,
   isSearching,
+  openedSession,
   withDraft,
   withPoll,
   withSearch,
@@ -127,5 +128,13 @@ describe("a search session", () => {
       filter: "all",
       choice: null,
     });
+  });
+
+  it("opens someone's saved search without starting one", () => {
+    const opened = openedSession(done, draft);
+
+    expect(opened).toMatchObject({ job: done, draft, searched: draft });
+    expect(isSearching(opened)).toBe(false);
+    expect(isSearching(openedSession(queued, draft))).toBe(true);
   });
 });

@@ -1,11 +1,12 @@
 "use client";
 
 /** Runs one search at a time and keeps it while the visitor looks at other tabs. */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FinderDraft } from "@/lib/finder-draft";
 import type { Choice, FitFilter } from "@/lib/finder-groups";
 import {
   EMPTY_SESSION,
+  openedSession,
   withDraft,
   withPoll,
   withSearch,
@@ -14,11 +15,14 @@ import {
 } from "@/lib/finder-session";
 import { isUnfinished } from "@/lib/trade";
 import { startFinder, watchFinder } from "@/lib/trade-client";
+import type { FinderJob } from "@/lib/trade-finder";
 
 export interface FinderControls {
   session: FinderSession;
   onDraft: (draft: FinderDraft) => void;
   onFind: (draft: FinderDraft) => void;
+  /** Show a saved search without starting one. */
+  onOpen: (job: FinderJob, draft: FinderDraft) => void;
   onFilter: (filter: FitFilter) => void;
   onChoose: (choice: Choice) => void;
 }
@@ -59,9 +63,16 @@ export function useTradeFinder(): FinderControls {
     setSession((current) => withDraft(current, draft));
   }
 
+  const onOpen = useCallback(
+    (job: FinderJob, draft: FinderDraft) =>
+      setSession(openedSession(job, draft)),
+    [],
+  );
+
   return {
     session,
     onDraft,
+    onOpen,
     onFind: (draft) => void onFind(draft),
     onFilter: (filter) => setSession((current) => ({ ...current, filter })),
     onChoose: (choice) => setSession((current) => ({ ...current, choice })),

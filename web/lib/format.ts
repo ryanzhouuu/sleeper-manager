@@ -150,11 +150,14 @@ export interface RanBy {
 
 const NAMES = new Intl.ListFormat("en-US");
 
+export function runnerNames(by: readonly Omit<RanBy, "ran_at">[]): string {
+  return NAMES.format(by.map(({ name, you }) => (you ? "you" : name)));
+}
+
 /** Who ran something, earliest first, and when it was last run. */
 export function ranBy(by: readonly RanBy[], timeZone?: string): string {
-  const names = by.map(({ name, you }) => (you ? "you" : name));
   const last = by.at(-1);
   return last
-    ? `${NAMES.format(names)}, ${formatMoment(last.ran_at, timeZone)}`
+    ? `${runnerNames(by)}, ${formatMoment(last.ran_at, timeZone)}`
     : "";
 }

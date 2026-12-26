@@ -22,7 +22,7 @@ export interface TradeState {
   people: NamedPerson[] | null;
   /** Whose offers are listed; empty means everyone's. */
   member: string;
-  /** The selected analysis, kept when a filter leaves it out of the list. */
+  /** The selected analysis, kept when the list does not hold it. */
   opened: Analysis | null;
   /** Why unfinished analyses can no longer be followed. */
   stopped: string | null;
@@ -70,6 +70,29 @@ export function selectedAnalysis(state: TradeState): Analysis | undefined {
   return [...analyses, ...(opened ? [opened] : [])].find(
     ({ id }) => id === selectedId,
   );
+}
+
+/** Someone's saved offer, which the list may not hold. */
+export function withOpened(state: TradeState, analysis: Analysis): TradeState {
+  return {
+    ...state,
+    opened: analysis,
+    selectedId: analysis.id,
+    message: null,
+    draft: state.setup
+      ? currentDraft(analysis.request, state.setup)
+      : state.draft,
+  };
+}
+
+/** The open analysis when it is unfinished and no list will bring its result. */
+export function unlisted(state: TradeState): string | null {
+  const open = selectedAnalysis(state);
+  return open &&
+    isUnfinished(open) &&
+    !state.analyses.some(({ id }) => id === open.id)
+    ? open.id
+    : null;
 }
 
 export function withMember(state: TradeState, member: string): TradeState {

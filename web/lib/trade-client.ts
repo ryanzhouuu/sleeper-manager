@@ -5,6 +5,7 @@ import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
 import { parseGameLog, type GameLog } from "./game-log";
 import { request } from "./control-client";
 import { load, read, type Loaded } from "./loaded";
+import { fetchRun, type OpenedRun } from "./opened-run";
 import {
   isUnfinished,
   parseTrades,
@@ -106,6 +107,22 @@ export function watchTrades(
     load,
     (loaded) =>
       loaded.status === "ok" && !loaded.data.analyses.some(isUnfinished),
+    onUpdate,
+    page,
+  );
+}
+
+/** Follow one saved offer that the list does not hold. */
+export function watchRun(
+  id: string,
+  onUpdate: (loaded: Loaded<OpenedRun>) => void,
+  page: VisiblePage,
+): () => void {
+  return watch(
+    () => fetchRun(id),
+    (loaded) =>
+      loaded.status === "ok" &&
+      !(loaded.data.tool === "offer" && isUnfinished(loaded.data.analysis)),
     onUpdate,
     page,
   );
