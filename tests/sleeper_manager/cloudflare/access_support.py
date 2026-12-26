@@ -34,7 +34,7 @@ def add_member(
             name if team else None,
             int(finder),
             moment,
-            moment if team else None,
+            moment if team and role == "member" else None,
             moment,
         ),
     )

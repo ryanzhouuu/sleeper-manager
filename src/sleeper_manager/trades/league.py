@@ -1,6 +1,7 @@
 """Read team names, player names, and rosters from Sleeper payloads."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from sleeper_manager.trades.models import TeamRoster, TradeSide
@@ -29,6 +30,40 @@ def team_rosters(
             reserve=reserve,
         )
     return teams
+
+
+@dataclass(frozen=True, slots=True)
+class TeamOwner:
+    user_id: str
+    team: str
+    manager: str
+
+
+def team_owners(
+    rosters: Sequence[Mapping[str, Any]], users: Sequence[Mapping[str, Any]]
+) -> dict[int, TeamOwner]:
+    """Every team with an owner, by roster id."""
+    managers = {user["user_id"]: user.get("display_name") for user in users}
+    teams = team_rosters(rosters, users)
+    owners = {}
+    for raw in rosters:
+        user, team = raw.get("owner_id"), teams[raw["roster_id"]].name
+        if user:
+            owners[raw["roster_id"]] = TeamOwner(user, team, managers.get(user) or team)
+    return owners
+
+
+def team_names(
+    rosters: Sequence[Mapping[str, Any]], users: Sequence[Mapping[str, Any]]
+) -> dict[str, str]:
+    """Team names by Sleeper user, including co-owners."""
+    teams = team_rosters(rosters, users)
+    return {
+        user: teams[raw["roster_id"]].name
+        for raw in rosters
+        for user in (raw.get("owner_id"), *(raw.get("co_owners") or ()))
+        if user
+    }
 
 
 def owned_roster_id(rosters: Sequence[Mapping[str, Any]], user_id: str) -> int | None:
@@ -62,4 +97,12 @@ def pickup_order(
     ), "Pickups use current Sleeper waiver order."
 
 
-__all__ = ("owned_roster_id", "player_name", "team_rosters", "pickup_order")
+__all__ = (
+    "TeamOwner",
+    "owned_roster_id",
+    "pickup_order",
+    "player_name",
+    "team_names",
+    "team_owners",
+    "team_rosters",
+)

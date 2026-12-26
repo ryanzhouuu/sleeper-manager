@@ -19,6 +19,7 @@ from sleeper_manager.cloudflare.access import (
 )
 from sleeper_manager.cloudflare.form_pages import FormPage, message_page, page
 from sleeper_manager.cloudflare.manager_context import load_manager_context
+from sleeper_manager.cloudflare.member_routes import MEMBER_PATHS, member_page
 from sleeper_manager.cloudflare.planning_signal import publish_planning_wake
 from sleeper_manager.cloudflare.trade_routes import TRADE_POST, TRADE_READS, trades
 from sleeper_manager.persistence.lock_in_opportunities import LockInOpportunityKey
@@ -42,9 +43,9 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
     """GET describes the viewer. Every write needs permission and the session's CSRF proof."""
     path = urlparse(str(request.url)).path
     trade = path in TRADE_READS or path == TRADE_POST
-    if not trade and path not in _PATHS:
+    if not trade and path not in _PATHS | MEMBER_PATHS:
         return page("Not found", "", status=404)
-    if not trade and request.method != ("GET" if path == "/manage" else "POST"):
+    if path in _PATHS and request.method != ("GET" if path == "/manage" else "POST"):
         return page("Method not allowed", "", status=405)
     try:
         viewer = await load_viewer(request, env, now)
@@ -53,6 +54,8 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
         return message_page("Accounts unavailable", 503, "Try again shortly.")
     if trade:
         return await trades(request, path, env, fetcher, viewer, now=now)
+    if path in MEMBER_PATHS:
+        return await member_page(request, env, fetcher, viewer, now=now)
     if path == "/manage":
         return page("Viewer", "", data=await _describe(viewer, env))
     if viewer.member is None or not (viewer.commissioner or path == "/manage/logout"):
