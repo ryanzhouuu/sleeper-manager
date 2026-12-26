@@ -12,6 +12,7 @@ import logFixture from "@/test/fixtures/game-log.json";
 import finderFixture from "@/test/fixtures/trade-finder.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
+import { RUNS, SUMMARY } from "@/test/analytics";
 import { MEMBERS } from "@/test/members";
 import { member } from "@/test/viewers";
 import { forwardControl } from "./control-backend";
@@ -96,6 +97,22 @@ describe("server-to-Worker controls", () => {
     );
 
     expect(await response.json()).toEqual(document);
+  });
+
+  it.each([
+    ["analytics", SUMMARY],
+    ["runs", RUNS],
+  ])("passes on %s without extra fields", async (operation, document) => {
+    fetchMock.mockResolvedValue(
+      Response.json({ status: operation, ...document, sub: "private" }),
+    );
+
+    const response = await ownerGet(
+      new Request(`https://app.test/manage/api/${operation}`),
+      { params: Promise.resolve({ operation }) },
+    );
+
+    expect(await response.json()).toEqual({ status: operation, ...document });
   });
 
   it("passes a refusal through with its status", async () => {

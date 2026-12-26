@@ -1,4 +1,5 @@
 /** Server pages and fixed route handlers are the only callers of the private Worker. */
+import { parseAnalytics, parseRuns } from "./analytics";
 import { parseControlDocument } from "./control-document";
 import type { ControlDocument } from "./control-types";
 import { parseGameLog } from "./game-log";
@@ -157,6 +158,10 @@ function parseDocument(value: unknown) {
       return { status: "teams", teams: parseTeams(value) };
     case "members":
       return { status: "members", ...parseMembers(value) };
+    case "analytics":
+      return { status: "analytics", ...parseAnalytics(value) };
+    case "runs":
+      return { status: "runs", ...parseRuns(value) };
     case "viewer":
       return { status: "viewer", ...parseViewer(value) };
     default:
