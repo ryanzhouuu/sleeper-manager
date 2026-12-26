@@ -1,37 +1,43 @@
 /** Search options that outlast any one trade; each change applies to the next search. */
 import { MAX_PICKS } from "@/lib/finder-draft";
-import { changedSettings, type FinderSettings } from "@/lib/finder-settings";
+import { saveSettings, type FinderSettings } from "@/lib/finder-settings";
 import { PopUp } from "./pop-up";
 import { Toggle } from "./toggle";
 
-export function FinderSettingsBar({
-  settings,
+export function FinderSettingsButton({
+  settings: { expand, favor_recent },
   onSettings,
 }: {
   settings: FinderSettings;
   onSettings: (settings: FinderSettings) => void;
 }) {
-  const { expand, favor_recent } = settings;
-  const changed = changedSettings(settings);
+  const change = (settings: FinderSettings) => {
+    saveSettings(settings);
+    onSettings(settings);
+  };
   return (
-    <div className="finder-settings">
-      <PopUp title="settings" button="settings" className="text-button">
-        <Toggle
-          label="allow adding players"
-          hint={`The finder may add players around the ones you pick, up to ${MAX_PICKS} a side.`}
-          checked={expand}
-          onChange={(expand) => onSettings({ expand, favor_recent })}
-        />
-        <Toggle
-          label="favor recent games"
-          hint="The last 8 games count for about half of a player’s average."
-          checked={favor_recent}
-          onChange={(favor_recent) => onSettings({ expand, favor_recent })}
-        />
-      </PopUp>
-      {changed.length > 0 ? (
-        <span className="pick-detail">{changed.join(" · ")}</span>
-      ) : null}
-    </div>
+    <PopUp title="settings" button={<GearIcon />} className="icon-button">
+      <Toggle
+        label="allow adding players"
+        hint={`The finder may add players around the ones you pick, up to ${MAX_PICKS} a side.`}
+        checked={expand}
+        onChange={(expand) => change({ expand, favor_recent })}
+      />
+      <Toggle
+        label="favor recent games"
+        hint="The last 8 games count for about half of a player’s average."
+        checked={favor_recent}
+        onChange={(favor_recent) => change({ expand, favor_recent })}
+      />
+    </PopUp>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M10.3 5.1L10.5 2.4L13.5 2.4L13.7 5.1L15.7 5.9L17.7 4.1L19.9 6.3L18.1 8.3L18.9 10.3L21.6 10.5L21.6 13.5L18.9 13.7L18.1 15.7L19.9 17.7L17.7 19.9L15.7 18.1L13.7 18.9L13.5 21.6L10.5 21.6L10.3 18.9L8.3 18.1L6.3 19.9L4.1 17.7L5.9 15.7L5.1 13.7L2.4 13.5L2.4 10.5L5.1 10.3L5.9 8.3L4.1 6.3L6.3 4.1L8.3 5.9Z" />
+    </svg>
   );
 }

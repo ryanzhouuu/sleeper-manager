@@ -43,7 +43,8 @@ priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
 **Trade Finder** searches for offers around the players you pick to send, or to receive
-from one team. **Settings** opens two switches, remembered in the browser. **Allow
+from one team. The gear icon at the top right opens two
+settings, remembered in the browser. **Allow
 adding players**, on by default, lets the finder add players around your picks on both
 sides. **Favor recent games** weights newer games more in that search's projections and
 values. The builder never does, so its numbers differ for those offers.

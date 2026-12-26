@@ -12,11 +12,10 @@ import {
   withoutPlayers,
   type FinderDraft,
 } from "@/lib/finder-draft";
-import { saveSettings } from "@/lib/finder-settings";
+import { changedSettings } from "@/lib/finder-settings";
 import type { SavedReport } from "@/lib/league-trades";
 import { needsValues } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
-import { FinderSettingsBar } from "./finder-settings";
 import { FaceOff } from "./headshots";
 import { StartWeek, TeamSelect, ValuesStatus } from "./offer-fields";
 import { PlayerPicker } from "./player-picker";
@@ -53,6 +52,7 @@ export function FinderForm({
     setup.teams.find((team) => team.roster_id === id);
   const yours = first === setup.you;
   const issue = findIssue(draft, setup);
+  const changed = changedSettings(draft);
   const picker = (side: "give" | "get", team: TradeTeam) => (
     <div>
       <p className="pick-detail side-rule">{sideRule(draft, side)}</p>
@@ -69,13 +69,9 @@ export function FinderForm({
   const theirs = roster(second);
   return (
     <section className="block">
-      <FinderSettingsBar
-        settings={draft}
-        onSettings={(settings) => {
-          saveSettings(settings);
-          onDraft({ ...draft, ...settings });
-        }}
-      />
+      {changed.length > 0 ? (
+        <p className="pick-detail">{changed.join(" · ")}</p>
+      ) : null}
       <div className="team-choice finder-teams">
         <TeamSelect
           label={yours ? "you send" : "sends"}

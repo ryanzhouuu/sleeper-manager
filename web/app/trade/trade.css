@@ -69,6 +69,11 @@
   stroke: currentColor;
   stroke-width: 1.75;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-button + dialog + .icon-button {
+  margin-left: -1rem;
 }
 
 .trade-switch {

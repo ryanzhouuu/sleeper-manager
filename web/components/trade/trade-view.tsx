@@ -11,6 +11,7 @@ import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { ExplainDialog } from "./explain-dialog";
 import { FinderForm } from "./finder-form";
 import { FinderResults } from "./finder-results";
+import { FinderSettingsButton } from "./finder-settings";
 import { GameLogs } from "./game-log";
 import { FaceOff } from "./headshots";
 import { OfferBlock } from "./offer-block";
@@ -77,10 +78,19 @@ export function TradeView({
     ? ["offer", "finder", "league"]
     : ["offer", "league"];
   const view = views.includes(chosen) ? chosen : "offer";
+  const search = finder.session.draft ?? emptyFinder(setup);
   const selected = state.analyses.find(({ id }) => id === state.selectedId);
   return (
     <main className="page trade-page">
       <Heading>
+        {view === "finder" ? (
+          <FinderSettingsButton
+            settings={search}
+            onSettings={(settings) =>
+              finder.onDraft({ ...search, ...settings })
+            }
+          />
+        ) : null}
         <ExplainDialog
           replacement={setup.league_report?.result.replacement}
           finder={setup.finder_enabled}
@@ -111,7 +121,7 @@ export function TradeView({
             <div className="column">
               <FinderForm
                 setup={setup}
-                draft={finder.session.draft ?? emptyFinder(setup)}
+                draft={search}
                 message={finder.session.message}
                 searching={isSearching(finder.session)}
                 onReport={handlers.onReport}

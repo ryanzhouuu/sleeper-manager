@@ -83,14 +83,7 @@ describe("the search form", () => {
     }
   });
 
-  it("keeps its options as switches that start with adding players on", () => {
-    const [adding, recent] = render().match(/<input[^>]*role="switch"[^>]*>/g)!;
-
-    expect(adding).toContain('checked=""');
-    expect(recent).not.toContain('checked=""');
-  });
-
-  it("names changed settings beside the button and stays quiet otherwise", () => {
+  it("names changed settings and stays quiet otherwise", () => {
     const changed = render({ expand: false, favor_recent: true });
 
     expect(changed).toContain("favoring recent games · not adding players");

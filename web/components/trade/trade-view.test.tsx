@@ -404,6 +404,12 @@ describe("the finder tab", () => {
     expect(render({ setup: { ...setup, finder_enabled: true } })).toMatch(tab);
   });
 
+  it("keeps its settings off the other tabs", () => {
+    expect(render({ setup: { ...setup, finder_enabled: true } })).not.toContain(
+      'aria-label="settings"',
+    );
+  });
+
   it("explains its fits only where they can appear", () => {
     const enabled = render({ setup: { ...setup, finder_enabled: true } });
 
