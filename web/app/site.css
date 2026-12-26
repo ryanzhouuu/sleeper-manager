@@ -160,3 +160,41 @@
     font-size: 2rem;
   }
 }
+
+/* Corners. Toggles, headshots and game log cells keep their own. */
+.block,
+.help,
+.info-tab,
+.game-box,
+.explain,
+.picker-players > li,
+.deal,
+.welcome .sign-in,
+.doors a,
+.site-nav :is(a, button),
+.override :is(button, input),
+.trade-page
+  :is(button, select, input):not(
+    [role="switch"],
+    [type="checkbox"],
+    .text-button,
+    .icon-button,
+    .trade-switch *,
+    .ranking *
+  ) {
+  border-radius: var(--round);
+}
+
+.trade-page .trade-switch button {
+  border-radius: var(--round) var(--round) 0 0;
+}
+
+.game-box,
+.picker-players > li {
+  overflow: hidden;
+}
+
+/* The card around a photo and its player is what gets the corners. */
+.trade-page .picker-players :is(.pick, .log-photo) {
+  border-radius: 0;
+}
