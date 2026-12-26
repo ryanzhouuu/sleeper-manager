@@ -187,6 +187,20 @@ describe("browsing offers", () => {
   });
 });
 
+describe("results that favor recent games", () => {
+  const recent = { ...searched, favor_recent: true };
+
+  it("follow the search that ran, not the switch", () => {
+    const html = render({ searched: recent });
+
+    expect(html).toContain("Favoring recent games in every projection");
+    expect(html).toContain("The builder does not favor recent games");
+    expect(html).toContain("These offers are for an earlier search");
+    expect(render({ draft: recent })).not.toContain("Favoring recent games");
+    expect(render({ draft: recent })).not.toContain("The builder does not");
+  });
+});
+
 describe("results that need care", () => {
   it("never claims that no trade exists", () => {
     const html = render(finished({ offers: [], verified: 5 }));

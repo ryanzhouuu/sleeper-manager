@@ -95,7 +95,7 @@ function Outcome(props: FinderResultsProps) {
   if (job.result.incomplete && job.result.verified === 0)
     return (
       <Problem
-        text="The search ran out of time before simulating any offers. Choosing one team or fewer added players makes it faster."
+        text="The search ran out of time before simulating any offers. Choosing one team or turning off “allow adding players” in settings makes it faster."
         action="try again"
         onAction={retry}
       />
@@ -115,6 +115,11 @@ function Offers({
         <p role="status">
           These offers are for an earlier search. Find trades again to update
           them.
+        </p>
+      ) : null}
+      {searched?.favor_recent ? (
+        <p className="pick-detail">
+          Favoring recent games in every projection and value.
         </p>
       ) : null}
       {result.incomplete ? (
@@ -218,6 +223,7 @@ function Browser({
       <EditOffer
         setup={setup}
         draft={offer.draft}
+        favorRecent={session.searched?.favor_recent ?? false}
         onEdit={onEdit}
         onReload={onReload}
       />
@@ -228,10 +234,12 @@ function Browser({
 function EditOffer({
   setup,
   draft,
+  favorRecent,
   onEdit,
   onReload,
 }: Pick<FinderResultsProps, "setup" | "onEdit" | "onReload"> & {
   draft: TradeDraft;
+  favorRecent: boolean;
 }) {
   if (draft.start_week <= setup.week)
     return (
@@ -252,6 +260,11 @@ function EditOffer({
       <button type="button" className="analyze" onClick={() => onEdit(draft)}>
         edit this offer
       </button>
+      {favorRecent ? (
+        <p className="pick-detail">
+          The builder does not favor recent games, so its numbers will differ.
+        </p>
+      ) : null}
       <p className="pick-detail">Nothing is shared until you analyze it.</p>
     </div>
   );
