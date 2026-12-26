@@ -58,7 +58,7 @@ describe("a search session", () => {
 
   it("keeps earlier results when a new search cannot start", () => {
     const finished = withPoll(started, queued.id, { status: "ok", data: done });
-    const other = { ...draft, expand_give: true };
+    const other = { ...draft, favor_recent: true };
     const failed = withStarted(withSearch(finished, other), {
       status: "error",
       message: "Trade not analyzed.",
@@ -76,7 +76,7 @@ describe("a search session", () => {
 
   it("asks for the owner key without losing the search or earlier results", () => {
     const finished = withPoll(started, queued.id, { status: "ok", data: done });
-    const other = { ...draft, expand_give: true };
+    const other = { ...draft, favor_recent: true };
     const locked = withStarted(withSearch(finished, other), {
       status: "locked",
       rejected: true,

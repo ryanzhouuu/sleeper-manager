@@ -4,6 +4,7 @@ import {
   chooseSearcher,
   findIssue,
   MAX_PICKS,
+  mayGrow,
   movedPlayers,
   searchingTeam,
   togglePick,
@@ -11,9 +12,11 @@ import {
   withoutPlayers,
   type FinderDraft,
 } from "@/lib/finder-draft";
+import { saveSettings } from "@/lib/finder-settings";
 import type { SavedReport } from "@/lib/league-trades";
 import { needsValues } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
+import { FinderSettingsBar } from "./finder-settings";
 import { FaceOff } from "./headshots";
 import { StartWeek, TeamSelect, ValuesStatus } from "./offer-fields";
 import { PlayerPicker } from "./player-picker";
@@ -52,7 +55,7 @@ export function FinderForm({
   const issue = findIssue(draft, setup);
   const picker = (side: "give" | "get", team: TradeTeam) => (
     <div>
-      <ExpandChoice draft={draft} side={side} onDraft={onDraft} />
+      <p className="pick-detail side-rule">{sideRule(draft, side)}</p>
       <PlayerPicker
         team={team}
         report={setup.league_report?.result}
@@ -66,6 +69,13 @@ export function FinderForm({
   const theirs = roster(second);
   return (
     <section className="block">
+      <FinderSettingsBar
+        settings={draft}
+        onSettings={(settings) => {
+          saveSettings(settings);
+          onDraft({ ...draft, ...settings });
+        }}
+      />
       <div className="team-choice finder-teams">
         <TeamSelect
           label={yours ? "you send" : "sends"}
@@ -129,32 +139,12 @@ export function FinderForm({
 /** Sleeper numbers rosters from one, so zero never names a team. */
 const ANY_TEAM = 0;
 
-/** Chosen players are the whole package until the finder may add to them. */
-function ExpandChoice({
-  draft,
-  side,
-  onDraft,
-}: {
-  draft: FinderDraft;
-  side: "give" | "get";
-  onDraft: (draft: FinderDraft) => void;
-}) {
-  if (draft[side].length === 0)
-    return <p className="pick-detail side-rule">the finder picks this side</p>;
-  const field = side === "give" ? "expand_give" : "expand_get";
-  return (
-    <label className="pick-detail side-rule">
-      <input
-        type="checkbox"
-        checked={draft[field]}
-        disabled={draft[side].length >= MAX_PICKS}
-        onChange={(event) =>
-          onDraft({ ...draft, [field]: event.target.checked })
-        }
-      />
-      let the finder add players
-    </label>
-  );
+/** What the finder may do with a side, since that setting is out of sight. */
+function sideRule(draft: FinderDraft, side: "give" | "get"): string {
+  if (draft[side].length === 0) return "the finder picks this side";
+  return mayGrow(draft, side)
+    ? "the finder may add players"
+    : "only these players";
 }
 
 function KeepList({

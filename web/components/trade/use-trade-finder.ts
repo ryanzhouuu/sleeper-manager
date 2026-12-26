@@ -71,7 +71,9 @@ export function useTradeFinder(): FinderControls {
       setSession((current) => {
         const { draft } = current;
         const untouched = !draft || draft.give.length + draft.get.length === 0;
-        return untouched ? { ...current, draft: emptyFinder(setup) } : current;
+        return untouched
+          ? { ...current, draft: emptyFinder(setup, draft ?? undefined) }
+          : current;
       }),
   };
 }

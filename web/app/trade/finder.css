@@ -8,6 +8,64 @@
   accent-color: var(--accent);
 }
 
+.finder-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.toggle {
+  padding-block: 0.5rem;
+}
+
+.toggle label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.trade-page .toggle input {
+  flex: none;
+  appearance: none;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0.125rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 120ms;
+}
+
+.toggle input::before {
+  content: "";
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: translate 120ms;
+}
+
+.trade-page .toggle input:checked {
+  border-color: var(--gain);
+  background: color-mix(in srgb, var(--gain) 35%, var(--background));
+}
+
+.toggle input:checked::before {
+  background: var(--text);
+  translate: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle input,
+  .toggle input::before {
+    transition: none;
+  }
+}
+
 .side-rule {
   display: flex;
   align-items: center;

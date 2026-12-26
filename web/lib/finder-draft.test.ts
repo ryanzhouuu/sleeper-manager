@@ -83,8 +83,8 @@ describe("search edits", () => {
     expect(initial).toMatchObject({
       their_roster_id: null,
       start_week: 11,
-      expand_give: false,
-      expand_get: false,
+      expand: true,
+      favor_recent: false,
     });
   });
 
@@ -94,7 +94,8 @@ describe("search edits", () => {
       their_roster_id: 3,
       give: ["a"],
       get: ["x"],
-      expand_get: true,
+      expand: false,
+      favor_recent: true,
       protected: ["b"],
     };
 
@@ -102,7 +103,8 @@ describe("search edits", () => {
       their_roster_id: 7,
       give: ["a"],
       get: [],
-      expand_get: false,
+      expand: false,
+      favor_recent: true,
       protected: ["b"],
     });
     expect(chooseOpponent(draft, null).get).toEqual([]);
@@ -111,6 +113,8 @@ describe("search edits", () => {
       their_roster_id: 3,
       give: [],
       get: ["x"],
+      expand: false,
+      favor_recent: true,
       protected: [],
     });
   });
@@ -138,10 +142,13 @@ describe("search edits", () => {
     expect(togglePick(picked, "give", "b").give).toEqual(["a", "c"]);
   });
 
-  it("closes a side again when its last pick is removed", () => {
-    const draft = { ...initial, give: ["a"], expand_give: true };
+  it("keeps the settings when the form starts over", () => {
+    const settings = { expand: false, favor_recent: true };
 
-    expect(togglePick(draft, "give", "a").expand_give).toBe(false);
+    expect(emptyFinder(setup, { ...initial, ...settings })).toEqual({
+      ...initial,
+      ...settings,
+    });
   });
 });
 
@@ -151,6 +158,8 @@ describe("finderForm", () => {
       ...initial,
       give: ["a", "b"],
       protected: ["c"],
+      expand: false,
+      favor_recent: true,
     });
 
     expect(Object.fromEntries(form)).toEqual({
@@ -160,6 +169,7 @@ describe("finderForm", () => {
       expand_give: "false",
       expand_get: "true",
       protected: "c",
+      favor_recent: "true",
       start_week: "11",
     });
   });
@@ -170,13 +180,19 @@ describe("finderForm", () => {
       my_roster_id: 7,
       their_roster_id: 3,
       get: ["x"],
-      expand_get: true,
     });
 
     expect(form.get("my_roster_id")).toBe("7");
     expect(form.get("their_roster_id")).toBe("3");
     expect(form.get("expand_get")).toBe("true");
     expect(form.get("expand_give")).toBe("true");
+  });
+
+  it("opens both picked sides from one setting unless a side is full", () => {
+    const form = finderForm({ ...initial, give: ["a", "b", "c"], get: ["x"] });
+
+    expect(form.get("expand_give")).toBe("false");
+    expect(form.get("expand_get")).toBe("true");
   });
 });
 
@@ -186,6 +202,7 @@ it("ignores pick order when comparing searches", () => {
   expect(
     sameSearch(draft, { ...draft, give: ["b", "a"], protected: ["d", "c"] }),
   ).toBe(true);
-  expect(sameSearch(draft, { ...draft, expand_give: true })).toBe(false);
+  expect(sameSearch(draft, { ...draft, expand: false })).toBe(false);
+  expect(sameSearch(draft, { ...draft, favor_recent: true })).toBe(false);
   expect(sameSearch(draft, { ...draft, their_roster_id: 3 })).toBe(false);
 });

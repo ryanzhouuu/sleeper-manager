@@ -43,7 +43,10 @@ priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
 **Trade Finder** searches for offers around the players you pick to send, or to receive
-from one team. Chosen players are the whole package unless you let the finder add to it.
+from one team. **Settings** opens two switches, remembered in the browser. **Allow
+adding players**, on by default, lets the finder add players around your picks on both
+sides. **Favor recent games** weights newer games more in that search's projections and
+values. The builder never does, so its numbers differ for those offers.
 **Players to keep** are never sent or dropped. Offers appear one deal at a time, with
 similar packages as versions of the same deal, and can be filtered by fit. **Edit this
 offer** fills in the builder and returns you to the same offer later. Searches and

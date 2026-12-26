@@ -1,9 +1,10 @@
 /** The search being set up, before any offers exist. */
+import { savedSettings, type FinderSettings } from "./finder-settings";
 import type { TradeSetup } from "./trade";
 
 export const MAX_PICKS = 3;
 
-export interface FinderDraft {
+export interface FinderDraft extends FinderSettings {
   /** The searching team; absent means the owner's own. */
   my_roster_id?: number;
   /** Null searches every other team. */
@@ -11,23 +12,23 @@ export interface FinderDraft {
   start_week: number;
   give: string[];
   get: string[];
-  /** Whether the finder may add players to a side that already has picks. */
-  expand_give: boolean;
-  expand_get: boolean;
   /** Players of the searching team who are never traded or dropped. */
   protected: string[];
 }
 
-export function emptyFinder(setup: TradeSetup): FinderDraft {
+export function emptyFinder(
+  setup: TradeSetup,
+  { expand, favor_recent }: FinderSettings = savedSettings(),
+): FinderDraft {
   return {
     ...searcher(setup, setup.you ?? setup.me),
     their_roster_id: null,
     start_week: setup.week + 1,
     give: [],
     get: [],
-    expand_give: false,
-    expand_get: false,
     protected: [],
+    expand,
+    favor_recent,
   };
 }
 
@@ -44,16 +45,16 @@ export function chooseSearcher(
   setup: TradeSetup,
   id: number,
 ): FinderDraft {
-  const { their_roster_id, start_week, get, expand_get } = draft;
+  const { their_roster_id, start_week, get, expand, favor_recent } = draft;
   const next = {
     ...searcher(setup, id),
     their_roster_id,
     start_week,
     give: [],
     get,
-    expand_give: false,
-    expand_get,
     protected: [],
+    expand,
+    favor_recent,
   };
   return their_roster_id === id ? chooseOpponent(next, null) : next;
 }
@@ -62,7 +63,7 @@ export function chooseOpponent(
   draft: FinderDraft,
   id: number | null,
 ): FinderDraft {
-  return { ...draft, their_roster_id: id, get: [], expand_get: false };
+  return { ...draft, their_roster_id: id, get: [] };
 }
 
 /** Picking a protected player releases him, since the two choices conflict. */
@@ -73,12 +74,9 @@ export function togglePick(
 ): FinderDraft {
   const picks = draft[side];
   if (!picks.includes(player) && picks.length >= MAX_PICKS) return draft;
-  const next = toggled(picks, player);
-  const expand = side === "give" ? "expand_give" : "expand_get";
   return {
     ...draft,
-    [side]: next,
-    [expand]: draft[expand] && next.length > 0,
+    [side]: toggled(picks, player),
     protected: draft.protected.filter((id) => id !== player),
   };
 }
@@ -158,16 +156,18 @@ export function withoutPlayers(
   players: string[],
 ): FinderDraft {
   const kept = (ids: string[]) => ids.filter((id) => !players.includes(id));
-  const give = kept(draft.give);
-  const get = kept(draft.get);
   return {
     ...draft,
-    give,
-    get,
-    expand_give: draft.expand_give && give.length > 0,
-    expand_get: draft.expand_get && get.length > 0,
+    give: kept(draft.give),
+    get: kept(draft.get),
     protected: kept(draft.protected),
   };
+}
+
+/** An empty side is always open, and a full one has no room whatever the setting. */
+export function mayGrow(draft: FinderDraft, side: "give" | "get"): boolean {
+  const { length } = draft[side];
+  return length === 0 || (draft.expand && length < MAX_PICKS);
 }
 
 export function finderForm(draft: FinderDraft): URLSearchParams {
@@ -182,9 +182,10 @@ export function finderForm(draft: FinderDraft): URLSearchParams {
       : { their_roster_id: String(their_roster_id) }),
     give: draft.give.join(),
     get: draft.get.join(),
-    expand_give: String(draft.expand_give || draft.give.length === 0),
-    expand_get: String(draft.expand_get || draft.get.length === 0),
+    expand_give: String(mayGrow(draft, "give")),
+    expand_get: String(mayGrow(draft, "get")),
     protected: draft.protected.join(),
+    favor_recent: String(draft.favor_recent),
     start_week: String(draft.start_week),
   });
 }

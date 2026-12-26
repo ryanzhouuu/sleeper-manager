@@ -29,7 +29,7 @@ const setup = {
     players: ids.map((id) => ({ ...template, id, name: `Player ${id}` })),
   })),
 };
-const searched = { ...emptyFinder(setup), give: ["a"], expand_give: true };
+const searched = { ...emptyFinder(setup), give: ["a"] };
 const done: FinderSession = {
   ...EMPTY_SESSION,
   draft: searched,

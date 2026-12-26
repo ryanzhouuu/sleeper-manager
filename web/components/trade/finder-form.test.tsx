@@ -69,14 +69,32 @@ describe("the search form", () => {
     );
   });
 
-  it("fills an empty side and fixes a chosen one until told otherwise", () => {
-    const html = render({ their_roster_id: 3, give: ["a"], expand_give: true });
+  it("says what the finder may do with each side", () => {
+    const html = render({ their_roster_id: 3, give: ["a"] });
 
-    expect(html).toMatch(
-      /<input[^>]*checked=""[^>]*\/>let the finder add players/,
-    );
+    expect(html).toContain("the finder may add players<");
     expect(html).toContain("the finder picks this side");
-    expect(render({ give: ["a"] })).not.toContain('checked=""');
+    for (const fixed of [
+      render({ give: ["a"], expand: false }),
+      render({ give: ["a", "b", "c"] }),
+    ]) {
+      expect(fixed).toContain("only these players");
+      expect(fixed).not.toContain("the finder may add players<");
+    }
+  });
+
+  it("keeps its options as switches that start with adding players on", () => {
+    const [adding, recent] = render().match(/<input[^>]*role="switch"[^>]*>/g)!;
+
+    expect(adding).toContain('checked=""');
+    expect(recent).not.toContain('checked=""');
+  });
+
+  it("names changed settings beside the button and stays quiet otherwise", () => {
+    const changed = render({ expand: false, favor_recent: true });
+
+    expect(changed).toContain("favoring recent games · not adding players");
+    expect(render()).not.toContain("favoring recent games");
   });
 
   it("stops at three players a side", () => {
