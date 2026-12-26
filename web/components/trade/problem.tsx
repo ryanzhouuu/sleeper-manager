@@ -1,4 +1,7 @@
 /** One thing went wrong, with the one action that may fix it. */
+import { SESSION_ENDED } from "@/lib/control-client";
+import { Notice } from "../notice";
+
 export function failure(
   what: "analysis" | "search",
   error: string | null,
@@ -22,10 +25,12 @@ export function Problem({
 }) {
   return (
     <div className="override">
-      <p role="alert">{text}</p>
-      <button type="button" onClick={onAction} disabled={disabled}>
-        {action}
-      </button>
+      <Notice text={text} />
+      {text === SESSION_ENDED ? null : (
+        <button type="button" onClick={onAction} disabled={disabled}>
+          {action}
+        </button>
+      )}
     </div>
   );
 }

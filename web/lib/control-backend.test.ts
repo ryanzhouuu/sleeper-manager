@@ -14,6 +14,7 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { member } from "@/test/viewers";
 import { forwardControl } from "./control-backend";
+import { parseFinder } from "./trade-finder";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -179,7 +180,7 @@ describe("server-to-Worker controls", () => {
       new Request("https://app.test/manage/api/trade-finder?id=a%26b&league=x"),
     );
 
-    expect(await response.json()).toEqual(finderFixture);
+    expect(await response.json()).toEqual(parseFinder(finderFixture));
     expect(response.headers.get("cache-control")).toBe("no-store");
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe(
@@ -324,10 +325,11 @@ describe("server-to-Worker controls", () => {
       leagueGet,
       "/manage/league-trades",
       { status: "league_trades", state: "queued", result: null },
+      {},
     ],
-    [setupGet, "/manage/trade-setup", setupFixture],
-    [tradesGet, "/manage/trades", tradesFixture],
-  ])("reads owner trade documents: %#", async (get, path, document) => {
+    [setupGet, "/manage/trade-setup", setupFixture, { you: 6 }],
+    [tradesGet, "/manage/trades", tradesFixture, {}],
+  ])("reads trade documents: %#", async (get, path, document, added) => {
     fetchMock.mockResolvedValue(Response.json(document));
 
     const response = await get(
@@ -336,7 +338,7 @@ describe("server-to-Worker controls", () => {
       }),
     );
 
-    expect(await response.json()).toEqual(document);
+    expect(await response.json()).toEqual({ ...document, ...added });
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe(`https://worker.test${path}`);
     expect(new Headers(options?.headers).get("cookie")).toBe(

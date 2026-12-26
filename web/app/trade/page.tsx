@@ -11,13 +11,18 @@ import "./finder.css";
 
 export const metadata: Metadata = { title: "Trades · Locksmith" };
 
-export default async function TradePage() {
+export default async function TradePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
   const viewer = await requirePage("/trade");
   if (viewer === "unavailable") return <Unreachable />;
+  const { tab } = await searchParams;
   return (
     <>
       <SiteNav viewer={viewer} />
-      <TradeApp />
+      <TradeApp tab={typeof tab === "string" ? tab : undefined} />
     </>
   );
 }

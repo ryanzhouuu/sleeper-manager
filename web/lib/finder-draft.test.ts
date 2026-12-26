@@ -77,9 +77,8 @@ describe("canFind", () => {
 });
 
 describe("search edits", () => {
-  it("starts from the visitor's team and leaves out the owner's", () => {
+  it("starts from the signed-in team and leaves it out", () => {
     expect(initial).not.toHaveProperty("my_roster_id");
-    expect(emptyFinder({ ...setup, you: 3 }).my_roster_id).toBe(3);
     expect(initial).toMatchObject({
       their_roster_id: null,
       start_week: 11,

@@ -2,12 +2,11 @@
 import { currentMulti, type Offer } from "./multi-offer";
 import type { Analysis, TradeDraft, TradeSetup } from "./trade";
 
-/** Start from the visitor's team, or the owner's until one is picked. */
+/** Start from the signed-in person's team against the first other one. */
 export function emptyDraft(setup: TradeSetup): TradeDraft {
-  const first = setup.you ?? setup.me;
-  const other = setup.teams.find((team) => team.roster_id !== first);
-  const draft = {
-    their_roster_id: other?.roster_id ?? first,
+  const other = setup.teams.find((team) => team.roster_id !== setup.me);
+  return {
+    their_roster_id: other?.roster_id ?? setup.me,
     give: [],
     get: [],
     my_drops: [],
@@ -15,17 +14,6 @@ export function emptyDraft(setup: TradeSetup): TradeDraft {
     returns: {},
     start_week: Math.min(setup.week + 1, setup.last_start_week),
   };
-  return withFirstTeam(draft, setup, first);
-}
-
-/** A newly picked team moves to the left, unless players are already in the offer. */
-export function draftForTeam(draft: Offer, setup: TradeSetup): Offer {
-  if ("sides" in draft || draft.give.length + draft.get.length > 0)
-    return draft;
-  const next = { ...emptyDraft(setup), start_week: draft.start_week };
-  return draft.their_roster_id === firstTeam(next, setup)
-    ? next
-    : { ...next, their_roster_id: draft.their_roster_id };
 }
 
 function keepReturns(
@@ -42,7 +30,7 @@ export function firstTeam(draft: TradeDraft, setup: TradeSetup): number {
   return draft.my_roster_id ?? setup.me;
 }
 
-/** The owner's own team is left out of the request, as in offers saved without one. */
+/** The signed-in person's team is left out of the request, and the Worker fills it in. */
 function withFirstTeam(
   draft: TradeDraft,
   setup: TradeSetup,
@@ -131,7 +119,7 @@ export function currentDraft(draft: Offer, setup: TradeSetup): Offer {
   };
 }
 
-function comparable(draft: Offer): string {
+function comparable(draft: Offer, setup: TradeSetup): string {
   if ("sides" in draft)
     return JSON.stringify([
       draft.sides.map((s) => [s.roster_id, s.give, s.get, s.drops]),
@@ -139,7 +127,7 @@ function comparable(draft: Offer): string {
       draft.start_week,
     ]);
   return JSON.stringify([
-    draft.my_roster_id ?? null,
+    firstTeam(draft, setup),
     draft.their_roster_id,
     draft.give,
     draft.get,
@@ -152,16 +140,19 @@ function comparable(draft: Offer): string {
 
 /** Whether every player in the offer is still on the team that would send or drop him. */
 export function isCurrent(draft: Offer, setup: TradeSetup): boolean {
-  return comparable(currentDraft(draft, setup)) === comparable(draft);
+  return (
+    comparable(currentDraft(draft, setup), setup) === comparable(draft, setup)
+  );
 }
 
 /** The Worker may answer a repeat with an older saved analysis, so the newest is not enough. */
 export function findAnalysis(
   analyses: Analysis[],
   draft: Offer,
+  setup: TradeSetup,
 ): Analysis | undefined {
-  const wanted = comparable(draft);
-  return analyses.find((analysis) => comparable(analysis.request) === wanted);
+  const wanted = comparable(draft, setup);
+  return analyses.find(({ request }) => comparable(request, setup) === wanted);
 }
 
 /** Match the model's precision and suppress negative zero. */

@@ -22,8 +22,6 @@ export function parseControlDocument(value: unknown): ControlDocument {
   switch (row.status) {
     case "saved":
       return { status: "saved" };
-    case "login":
-      return { status: "login", rejected: boolean(row.rejected) };
     case "message":
       return {
         status: "message",

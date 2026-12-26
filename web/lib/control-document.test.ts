@@ -33,9 +33,5 @@ describe("control documents", () => {
   it("rejects unknown responses and HTML instead of assuming success", () => {
     for (const value of ["<html>Login</html>", null, {}, { status: "ok" }])
       expect(() => parseControlDocument(value)).toThrow();
-    expect(parseControlDocument({ status: "login", rejected: false })).toEqual({
-      status: "login",
-      rejected: false,
-    });
   });
 });

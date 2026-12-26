@@ -135,11 +135,12 @@ describe("parseTradeSetup", () => {
     const setup = parseTradeSetup(setupFixture);
 
     expect(setup.me).toBe(6);
+    expect(setup.you).toBe(6);
     expect(setup.teams[0].players[0].name).toBe("Luka Dončić");
     expect(setup.teams[0].players.at(-1)?.reserve).toBe(true);
   });
 
-  it("rejects a setup whose owner has no team", () => {
+  it("rejects a setup without the signed-in person's team", () => {
     expect(() => parseTradeSetup({ ...setupFixture, me: 99 })).toThrow();
   });
 });

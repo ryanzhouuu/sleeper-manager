@@ -11,6 +11,7 @@ import type { SavedReport } from "@/lib/league-trades";
 import { needsValues } from "@/lib/roster-sort";
 import { AddTeam, MultiBuilder } from "./multi-builder";
 import type { TradeSetup } from "@/lib/trade";
+import { Notice } from "../notice";
 import { FaceOff } from "./headshots";
 import { PlayerPicker } from "./player-picker";
 import { StartWeek, TeamSelect, ValuesStatus } from "./offer-fields";
@@ -45,7 +46,7 @@ export function OfferBlock({
         <MultiBuilder draft={draft} setup={setup} onDraft={onDraft} />
         <ValuesStatus refresh={refresh} />
         <div className="offer-submit">
-          {message ? <p role="alert">{message}</p> : null}
+          {message ? <Notice text={message} /> : null}
           <button
             type="button"
             className="analyze"
@@ -112,7 +113,7 @@ export function OfferBlock({
         {draft.give.length + draft.get.length > 0 ? (
           <FaceOff left={draft.give} right={draft.get} compact />
         ) : null}
-        {message ? <p role="alert">{message}</p> : null}
+        {message ? <Notice text={message} /> : null}
         <button
           type="button"
           className="analyze"

@@ -6,14 +6,14 @@ import tradesFixture from "@/test/fixtures/trades.json";
 import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
 import { idleFinder } from "@/test/finder-controls";
-import { TradeView, type TradeState } from "./trade-view";
+import type { TradeState } from "@/lib/trade-session";
+import { TradeView } from "./trade-view";
 
-const setup = { ...parseTradeSetup(setupFixture), you: 6 };
+const setup = parseTradeSetup(setupFixture);
 const { analyses } = parseTrades(tradesFixture);
 const handlers = {
   onReport: vi.fn(),
   onReload: vi.fn(),
-  onTeam: vi.fn(),
   onDraft: vi.fn(),
   onSelect: vi.fn(),
   onAnalyze: vi.fn(),
@@ -21,7 +21,7 @@ const handlers = {
   finder: idleFinder,
 };
 
-function render(changes: Partial<TradeState>): string {
+function render(changes: Partial<TradeState>, tab?: string): string {
   const state: TradeState = {
     phase: "ready",
     message: null,
@@ -30,10 +30,11 @@ function render(changes: Partial<TradeState>): string {
     draft: emptyDraft(setup),
     selectedId: null,
     submitting: false,
+    stopped: null,
     ...changes,
   };
   return renderToStaticMarkup(
-    <TradeView state={state} {...handlers} />,
+    <TradeView state={state} tab={tab} {...handlers} />,
   ).replaceAll("<!-- -->", "");
 }
 
@@ -75,6 +76,36 @@ describe("before picking", () => {
 
     expect(html).toContain("League unavailable. Try again shortly.");
     expect(html).toContain("try again</button>");
+  });
+});
+
+describe("a session that ended", () => {
+  const link =
+    '<a href="/auth/start?next=/trade">Your session ended. Sign in again.</a>';
+
+  it("links to signing in where the message belongs", () => {
+    const message = "Your session ended. Sign in again.";
+    const closed = render({
+      phase: "unavailable",
+      setup: null,
+      draft: null,
+      message,
+    });
+
+    expect(closed).toContain(link);
+    expect(closed).not.toContain("try again</button>");
+    expect(render({ message })).toContain(link);
+  });
+
+  it("stops the progress bar of an analysis it can no longer follow", () => {
+    const html = render({
+      analyses,
+      selectedId: "run1",
+      stopped: "Your session ended. Sign in again.",
+    });
+
+    expect(html).toContain(link);
+    expect(html).not.toContain("progressbar");
   });
 });
 
@@ -146,8 +177,8 @@ describe("picking", () => {
     );
   });
 
-  it("starts from the owner's team and never offers a team to itself", () => {
-    const [, first, second] = render({}).match(/<select.*?<\/select>/gs)!;
+  it("starts from the signed-in team and never offers a team to itself", () => {
+    const [first, second] = render({}).match(/<select.*?<\/select>/gs)!;
 
     expect(first).toContain('<option value="6" selected="">My Team (you)');
     expect(first).not.toContain('value="3"');
@@ -155,24 +186,19 @@ describe("picking", () => {
     expect(second).not.toContain('value="6"');
   });
 
-  it('calls nobody "you" until the visitor picks a team', () => {
-    const html = withoutDialog(
-      render({
-        setup: { ...setup, you: undefined },
-        analyses,
-        selectedId: "done1",
-      }),
-    );
-
-    expect(html).toContain("which team are you?");
-    expect(html).toContain("My Team and them, week 11");
-    expect(html.replace("which team are you?", "")).not.toMatch(/\byou\b/);
+  it("takes the team from the account instead of asking", () => {
+    expect(render({})).not.toContain("your team <");
+    expect(render({})).not.toContain("which team are you?");
   });
 
-  it('calls the picked team "you", even when it is not the owner\'s', () => {
+  it('calls the signed-in team "you", whoever it is', () => {
+    const done = finishedPair();
+    done.request.my_roster_id = 6;
+    const theirs = parseTradeSetup({ ...setupFixture, me: 3 });
     const html = render({
-      setup: { ...setup, you: 3 },
-      analyses,
+      setup: theirs,
+      draft: emptyDraft(theirs),
+      analyses: [done],
       selectedId: "done1",
     });
 
@@ -390,6 +416,33 @@ describe("analyses", () => {
     expect(html).toContain("no other roster moves");
     for (const definition of ["middle 90%", "minus value sent"])
       expect(withoutDialog(html)).not.toContain(definition);
+  });
+});
+
+describe("tabs", () => {
+  const open = (html: string) =>
+    html.match(/aria-pressed="true"[^>]*>([^<]*)<\/button>/)?.[1];
+  const enabled = { setup: { ...setup, finder_enabled: true } };
+
+  it("opens the one a link names, when this person has it", () => {
+    expect(open(render({}))).toBe("Build an offer");
+    expect(open(render({}, "league"))).toBe("League trades");
+    expect(open(render(enabled, "finder"))).toBe("Trade Finder");
+    expect(open(render({}, "finder"))).toBe("Build an offer");
+    expect(open(render({}, "constructor"))).toBe("Build an offer");
+  });
+
+  it("puts the icons beside the tabs and keeps a heading for screen readers", () => {
+    const html = render(enabled, "finder");
+    const row = html.slice(html.indexOf('class="tabs-row"'));
+
+    expect(html).toContain('<h1 class="visually-hidden">trades</h1>');
+    expect(row.indexOf("League trades")).toBeLessThan(
+      row.indexOf('aria-label="settings"'),
+    );
+    expect(row.indexOf('aria-label="settings"')).toBeLessThan(
+      row.indexOf('aria-label="how to read this"'),
+    );
   });
 });
 

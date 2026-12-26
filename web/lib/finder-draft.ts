@@ -5,7 +5,7 @@ import type { TradeSetup } from "./trade";
 export const MAX_PICKS = 3;
 
 export interface FinderDraft extends FinderSettings {
-  /** The searching team; absent means the owner's own. */
+  /** The searching team; absent means the signed-in person's own. */
   my_roster_id?: number;
   /** Null searches every other team. */
   their_roster_id: number | null;
@@ -21,7 +21,6 @@ export function emptyFinder(
   { expand, favor_recent }: FinderSettings = savedSettings(),
 ): FinderDraft {
   return {
-    ...searcher(setup, setup.you ?? setup.me),
     their_roster_id: null,
     start_week: setup.week + 1,
     give: [],
@@ -203,5 +202,5 @@ export function sameSearch(a: FinderDraft, b: FinderDraft): boolean {
 
 /** The two sides a search is about; other choices only narrow it. */
 export function searchTeams(draft: FinderDraft): string {
-  return `${draft.my_roster_id ?? "owner"}:${draft.their_roster_id ?? "any"}`;
+  return `${draft.my_roster_id ?? "mine"}:${draft.their_roster_id ?? "any"}`;
 }

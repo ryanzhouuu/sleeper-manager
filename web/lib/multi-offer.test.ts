@@ -12,6 +12,7 @@ import type { TradeDraft } from "./trade";
 const setup = {
   ...fixture,
   status: "trade_setup" as const,
+  you: fixture.me,
   teams: [
     ...fixture.teams,
     {

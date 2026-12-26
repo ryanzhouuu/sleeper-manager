@@ -29,6 +29,13 @@ const DRAFT: TradeDraft = {
 };
 const fetchMock = vi.fn();
 
+function denied(signed_in: boolean): Response {
+  return Response.json(
+    { status: "denied", signed_in },
+    { status: signed_in ? 403 : 401 },
+  );
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -62,14 +69,20 @@ describe("reads", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/manage/api/game-log?player=1308");
   });
 
-  it("treats a sign-in request from an older server as unreachable", async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({ status: "login", rejected: false }, { status: 403 }),
-    );
+  it("says when the session ended or the account lost access", async () => {
+    fetchMock
+      .mockResolvedValueOnce(denied(false))
+      .mockResolvedValueOnce(denied(true));
 
     expect(await fetchSetup()).toEqual({
       status: "error",
-      message: "Could not reach your league.",
+      message: "Your session ended. Sign in again.",
+      ended: true,
+    });
+    expect(await fetchTrades()).toEqual({
+      status: "error",
+      message: "Your account cannot do this.",
+      refused: true,
     });
   });
 
@@ -95,7 +108,7 @@ describe("reads", () => {
 });
 
 describe("submitTrade", () => {
-  it("posts the draft without asking for a session", async () => {
+  it("posts the draft from the signed-in team", async () => {
     fetchMock.mockResolvedValueOnce(Response.json(tradesFixture));
 
     expect(await submitTrade(DRAFT)).toMatchObject({ status: "ok" });
@@ -113,7 +126,7 @@ describe("submitTrade", () => {
     });
   });
 
-  it("names the first team only when it is not the owner's", async () => {
+  it("names the first team only when it is someone else's", async () => {
     fetchMock.mockResolvedValueOnce(Response.json(tradesFixture));
 
     await submitTrade({ ...DRAFT, my_roster_id: 4 });
@@ -184,6 +197,18 @@ describe("watchTrades", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it("stops when the session ends", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async () => denied(false));
+    const update = vi.fn();
+    watchTrades(fetchTrades, update, fakePage().page);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0][0]).toMatchObject({ ended: true });
+  });
+
   it("keeps trying after a failed read", async () => {
     vi.useFakeTimers();
     const load = vi
@@ -246,59 +271,16 @@ describe("trade searches", () => {
     ]);
   });
 
-  it("asks for the owner key when the search is refused", async () => {
-    fetchMock.mockImplementation(async () =>
-      Response.json({ status: "login", rejected: false }, { status: 403 }),
-    );
-
-    expect(await startFinder(search)).toEqual({
-      status: "locked",
-      rejected: false,
-    });
-    expect(await fetchFinder(queued.id)).toEqual({
-      status: "locked",
-      rejected: false,
-    });
-  });
-
-  it("signs in with the key before starting the search", async () => {
-    fetchMock
-      .mockResolvedValueOnce(Response.json({ status: "saved" }))
-      .mockResolvedValueOnce(Response.json(queued));
-
-    expect(await startFinder(search, "key")).toEqual({
-      status: "ok",
-      data: queued,
-    });
-
-    const [login, start] = fetchMock.mock.calls;
-    expect(login[0]).toBe("/manage/api/login");
-    expect(login[1].body.toString()).toBe("password=key");
-    expect(start[0]).toBe("/manage/api/trade");
-    expect(start[1].body.has("password")).toBe(false);
-  });
-
-  it("starts nothing when the key is wrong or cannot be checked", async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        Response.json({ status: "login", rejected: true }, { status: 403 }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          status: "message",
-          title: "Owner controls unavailable",
-        }),
-      );
-
-    expect(await startFinder(search, "bad")).toEqual({
-      status: "locked",
-      rejected: true,
-    });
-    expect(await startFinder(search, "key")).toEqual({
+  it("says when this account cannot search", async () => {
+    fetchMock.mockImplementation(async () => denied(true));
+    const refused = {
       status: "error",
-      message: "Owner controls unavailable",
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+      message: "Trade Finder is off for your account.",
+      refused: true,
+    };
+
+    expect(await startFinder(search)).toEqual(refused);
+    expect(await fetchFinder(queued.id)).toEqual(refused);
   });
 
   it("passes on a refusal in the Worker's words", async () => {
@@ -335,21 +317,19 @@ describe("trade searches", () => {
     expect(new Set(fetchMock.mock.calls.map(([url]) => url)).size).toBe(1);
   });
 
-  it("stops following when the owner's session ends", async () => {
-    vi.useFakeTimers();
-    fetchMock.mockImplementation(async () =>
-      Response.json({ status: "login", rejected: false }, { status: 403 }),
-    );
-    const update = vi.fn();
-    watchFinder(queued.id, update, visible);
+  it.each([true, false])(
+    "stops following a search it may not read (signed in: %s)",
+    async (signedIn) => {
+      vi.useFakeTimers();
+      fetchMock.mockImplementation(async () => denied(signedIn));
+      const update = vi.fn();
+      watchFinder(queued.id, update, visible);
 
-    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+      await vi.advanceTimersByTimeAsync(POLL_MS * 5);
 
-    expect(update).toHaveBeenCalledExactlyOnceWith({
-      status: "locked",
-      rejected: false,
-    });
-  });
+      expect(update).toHaveBeenCalledOnce();
+    },
+  );
 
   it("reports nothing after it is stopped", async () => {
     vi.useFakeTimers();

@@ -1,4 +1,4 @@
-/** A saved multi-team trade passes through both the owner proxy and the browser parser. */
+/** A saved multi-team trade passes through both the proxy and the browser parser. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import fixture from "@/test/fixtures/trade-setup.json";
@@ -92,9 +92,9 @@ function render(offer: MultiDraft) {
         selectedId: "three",
         message: null,
         submitting: false,
+        stopped: null,
       }}
       onReload={vi.fn()}
-      onTeam={vi.fn()}
       onDraft={vi.fn()}
       onAnalyze={vi.fn()}
       onSelect={vi.fn()}
@@ -134,9 +134,9 @@ it("round trips next to two-team offers and matches by destination", () => {
   const mixed = { ...data, analyses: [...trades.analyses, ...data.analyses] };
   const parsed = parseTrades(mixed);
   expect(parseTrades(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
-  expect(findAnalysis(parsed.analyses, draft)?.id).toBe("three");
+  expect(findAnalysis(parsed.analyses, draft, setup)?.id).toBe("three");
   expect(
-    findAnalysis(parsed.analyses, routePlayer(draft, "z", 7, 6)),
+    findAnalysis(parsed.analyses, routePlayer(draft, "z", 7, 6), setup),
   ).toBeUndefined();
 });
 

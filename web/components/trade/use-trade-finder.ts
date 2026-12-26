@@ -2,7 +2,7 @@
 
 /** Runs one search at a time and keeps it while the visitor looks at other tabs. */
 import { useEffect, useRef, useState } from "react";
-import { emptyFinder, type FinderDraft } from "@/lib/finder-draft";
+import type { FinderDraft } from "@/lib/finder-draft";
 import type { Choice, FitFilter } from "@/lib/finder-groups";
 import {
   EMPTY_SESSION,
@@ -12,17 +12,15 @@ import {
   withStarted,
   type FinderSession,
 } from "@/lib/finder-session";
-import { isUnfinished, type TradeSetup } from "@/lib/trade";
+import { isUnfinished } from "@/lib/trade";
 import { startFinder, watchFinder } from "@/lib/trade-client";
 
 export interface FinderControls {
   session: FinderSession;
   onDraft: (draft: FinderDraft) => void;
-  onFind: (draft: FinderDraft, password?: string) => void;
+  onFind: (draft: FinderDraft) => void;
   onFilter: (filter: FitFilter) => void;
   onChoose: (choice: Choice) => void;
-  /** An untouched form follows the visitor's newly picked team. */
-  onTeam: (setup: TradeSetup) => void;
 }
 
 export function useTradeFinder(): FinderControls {
@@ -41,12 +39,12 @@ export function useTradeFinder(): FinderControls {
     );
   }, [following]);
 
-  async function onFind(draft: FinderDraft, password?: string) {
+  async function onFind(draft: FinderDraft) {
     if (starting.current) return;
     starting.current = true;
     const request = ++latest.current;
     setSession((current) => withSearch(current, draft));
-    const loaded = await startFinder(draft, password);
+    const loaded = await startFinder(draft);
     if (request !== latest.current) return;
     starting.current = false;
     setSession((current) => withStarted(current, loaded));
@@ -64,16 +62,8 @@ export function useTradeFinder(): FinderControls {
   return {
     session,
     onDraft,
-    onFind: (draft, password) => void onFind(draft, password),
+    onFind: (draft) => void onFind(draft),
     onFilter: (filter) => setSession((current) => ({ ...current, filter })),
     onChoose: (choice) => setSession((current) => ({ ...current, choice })),
-    onTeam: (setup) =>
-      setSession((current) => {
-        const { draft } = current;
-        const untouched = !draft || draft.give.length + draft.get.length === 0;
-        return untouched
-          ? { ...current, draft: emptyFinder(setup, draft ?? undefined) }
-          : current;
-      }),
   };
 }

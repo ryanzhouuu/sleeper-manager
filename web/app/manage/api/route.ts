@@ -1,4 +1,4 @@
-/** Private reads share the browser's owner cookie and are never cached. */
+/** Who is signed in, which writes need for their proof. */
 import { forwardControl } from "@/lib/control-backend";
 
 export async function GET(request: Request) {

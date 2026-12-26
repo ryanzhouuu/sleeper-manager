@@ -1,11 +1,11 @@
 /** What a browser read or write gives back: the expected document, or why not. */
-import { explain, request, SESSION_ENDED } from "./control-client";
+import { explain, request } from "./control-client";
 import { parseControlDocument } from "./control-document";
 
 export type Loaded<T> =
   | { status: "ok"; data: T }
-  /** `ended` means only signing in again can help. */
-  | { status: "error"; message: string; ended?: true };
+  /** `ended` means only signing in again can help; `refused`, that this account may not ask. */
+  | { status: "error"; message: string; ended?: true; refused?: true };
 
 export const UNREACHABLE = {
   status: "error",
@@ -21,9 +21,13 @@ export function interpret<T>(
   if ((value as { status?: unknown } | null)?.status === status)
     return { status: "ok", data: parse(value) };
   const document = parseControlDocument(value);
-  if (document.status === "denied" && !document.signed_in)
-    return { status: "error", message: SESSION_ENDED, ended: true };
-  if (document.status === "denied" || document.status === "message")
+  if (document.status === "denied")
+    return {
+      status: "error",
+      message: explain(document),
+      ...(document.signed_in ? { refused: true } : { ended: true }),
+    };
+  if (document.status === "message")
     return { status: "error", message: explain(document) };
   return UNREACHABLE;
 }

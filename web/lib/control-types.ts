@@ -6,6 +6,5 @@ export type OverrideAction = "lockable" | "not_lockable";
 export type ControlDocument =
   /** Signing in helps only when there is no session. */
   | { status: "denied"; signed_in: boolean }
-  | { status: "login"; rejected: boolean }
   | { status: "message"; title: string; message?: string }
   | { status: "saved" };

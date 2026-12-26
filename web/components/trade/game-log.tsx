@@ -18,7 +18,9 @@ import {
   type LoggedGame,
 } from "@/lib/game-log";
 import type { NamedPlayer, TradeTeam } from "@/lib/trade";
-import { fetchGameLog, type Loaded } from "@/lib/trade-client";
+import type { Loaded } from "@/lib/loaded";
+import { fetchGameLog } from "@/lib/trade-client";
+import { Notice } from "../notice";
 import { Headshot } from "./headshots";
 import { PlayerDetail } from "./player-detail";
 
@@ -117,7 +119,7 @@ function LogDialog({
           <p role="status">loading games…</p>
         ) : log.status === "error" ? (
           <div className="override">
-            <p role="alert">{log.message}</p>
+            <Notice text={log.message} />
             <button
               type="button"
               onClick={() => {

@@ -9,5 +9,4 @@ export const idleFinder: FinderControls = {
   onFind: vi.fn(),
   onFilter: vi.fn(),
   onChoose: vi.fn(),
-  onTeam: vi.fn(),
 };

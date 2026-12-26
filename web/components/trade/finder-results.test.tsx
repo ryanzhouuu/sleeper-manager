@@ -18,7 +18,6 @@ const result = job.result as FinderResult;
 const [template] = parseTradeSetup(setupFixture).teams[0].players;
 const setup = {
   ...parseTradeSetup(setupFixture),
-  you: 6,
   teams: [
     [6, "a", "b", "c", "d"] as const,
     [3, "w", "x", "y", "z"] as const,
@@ -68,17 +67,6 @@ describe("before and during a search", () => {
 
     expect(html).toContain("find trades");
     expect(html).not.toContain("offer 1");
-  });
-
-  it("asks for the owner key in place of offers", () => {
-    const html = render({ locked: { rejected: false } });
-    const refused = render({ locked: { rejected: true } });
-
-    expect(html).toContain('type="password"');
-    expect(html).toContain("Only the owner can run searches");
-    expect(html).not.toContain("not accepted");
-    expect(html).not.toContain("Player w");
-    expect(refused).toContain("Access key not accepted.");
   });
 
   it("shows progress instead of the previous offers", () => {

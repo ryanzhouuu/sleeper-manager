@@ -30,11 +30,11 @@ export function LeagueReport({
   const names = new Map(setup.teams.map((t) => [t.roster_id, t.name]));
   const team = (id: number) => names.get(id) ?? `Team ${id}`;
   const label: TeamLabel = (id) => (id === setup.you ? "you" : team(id));
-  const has = (deal: Deal, id: number | undefined) =>
+  const has = (deal: Deal, id: number) =>
     deal.sides.some((side) => side.roster_id === id);
   const matches = report.trades.filter(
     (deal) =>
-      (!mine || setup.you === undefined || has(deal, setup.you)) &&
+      (!mine || has(deal, setup.you)) &&
       (teamId === null || has(deal, teamId)) &&
       searchable(
         [
@@ -75,16 +75,14 @@ export function LeagueReport({
                 </option>
               ))}
             </select>
-            {setup.you === undefined ? null : (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={mine}
-                  onChange={(event) => setMine(event.target.checked)}
-                />
-                my trades
-              </label>
-            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={mine}
+                onChange={(event) => setMine(event.target.checked)}
+              />
+              my trades
+            </label>
           </div>
           <p className="pick-detail" role="status">
             {matches.length} of {report.trades.length} trades, newest first

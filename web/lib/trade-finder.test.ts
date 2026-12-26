@@ -39,6 +39,15 @@ describe("parseFinder", () => {
     expect(result.player_values.trade_values?.a).toBe(36);
   });
 
+  it("names the searching team when an offer leaves it out", () => {
+    const [offer] = (parseFinder(finderFixture).result as FinderResult).offers;
+
+    expect(finderFixture.result.offers[0].draft).not.toHaveProperty(
+      "my_roster_id",
+    );
+    expect(offer.draft.my_roster_id).toBe(6);
+  });
+
   it("reads a result saved before IR moves were listed", () => {
     const job = damaged((job) => {
       for (const { changes } of job.result.offers[0].grades)

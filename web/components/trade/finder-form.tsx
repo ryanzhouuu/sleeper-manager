@@ -16,6 +16,7 @@ import { changedSettings } from "@/lib/finder-settings";
 import type { SavedReport } from "@/lib/league-trades";
 import { needsValues } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
+import { Notice } from "../notice";
 import { FaceOff } from "./headshots";
 import { StartWeek, TeamSelect, ValuesStatus } from "./offer-fields";
 import { PlayerPicker } from "./player-picker";
@@ -113,7 +114,7 @@ export function FinderForm({
         {draft.give.length + draft.get.length > 0 ? (
           <FaceOff left={draft.give} right={draft.get} compact />
         ) : null}
-        {message ? <p role="alert">{message}</p> : null}
+        {message ? <Notice text={message} /> : null}
         <button
           type="button"
           className="analyze"

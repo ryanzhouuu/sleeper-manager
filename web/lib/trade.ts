@@ -71,18 +71,18 @@ export interface TradeSetup {
   league_report?: SavedReport;
   week: number;
   last_start_week: number;
-  /** The configured owner's team, which saved offers mean when they name no first team. */
+  /** The signed-in person's team, which offers mean when they name no first team. */
   me: number;
-  /** The visitor's own team, once picked in this browser. Never sent by the Worker. */
-  you?: number;
-  /** Absent from a Worker that predates searches, which must not receive one. */
+  /** The team shown as "you", which is always `me`. */
+  you: number;
+  /** Whether this person can search. */
   finder_enabled?: boolean;
   teams: TradeTeam[];
 }
 
 /** Field names match the Worker's form and the saved request. */
 export interface TradeDraft {
-  /** The team the result is about; absent means the owner's own. */
+  /** The team the result is about; absent means the signed-in person's own. */
   my_roster_id?: number;
   their_roster_id: number;
   give: string[];
@@ -330,13 +330,14 @@ export function parseTradeSetup(value: unknown): TradeSetup {
     };
   });
   if (!teams.some((team) => team.roster_id === me))
-    throw new Error("Unknown owner");
+    throw new Error("Unknown team");
   return {
     status: "trade_setup",
     league_report: savedReport(document.league_report),
     week: number(document.week),
     last_start_week: number(document.last_start_week),
     me,
+    you: me,
     ...(document.finder_enabled === undefined
       ? {}
       : { finder_enabled: boolean(document.finder_enabled) }),

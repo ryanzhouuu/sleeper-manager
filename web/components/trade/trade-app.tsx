@@ -4,71 +4,25 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
-import {
-  isUnfinished,
-  type Analysis,
-  type Trades,
-  type TradeSetup,
-} from "@/lib/trade";
+import { isUnfinished, type Analysis } from "@/lib/trade";
 import {
   fetchSetup,
   fetchTrades,
   submitTrade,
   watchTrades,
-  type Loaded,
 } from "@/lib/trade-client";
+import { currentDraft } from "@/lib/trade-draft";
 import {
-  currentDraft,
-  draftForTeam,
-  emptyDraft,
-  findAnalysis,
-} from "@/lib/trade-draft";
-import { saveTeam, withSavedTeam } from "@/lib/your-team";
-import { TradeView, type TradeState } from "./trade-view";
+  LOADING,
+  withLoaded,
+  withSubmitted,
+  withTrades,
+} from "@/lib/trade-session";
+import { TradeView } from "./trade-view";
 import { useTradeFinder } from "./use-trade-finder";
 
-const INITIAL: TradeState = {
-  phase: "loading",
-  message: null,
-  setup: null,
-  analyses: [],
-  draft: null,
-  selectedId: null,
-  submitting: false,
-};
-
-function withLoaded(
-  state: TradeState,
-  setup: Loaded<TradeSetup>,
-  trades: Loaded<Trades>,
-): TradeState {
-  const failed = [setup, trades].find((loaded) => loaded.status !== "ok");
-  if (setup.status !== "ok" || trades.status !== "ok")
-    return {
-      ...state,
-      phase: "unavailable",
-      message: failed?.status === "error" ? failed.message : null,
-    };
-  const { analyses } = trades.data;
-  const league = withSavedTeam(setup.data);
-  return {
-    ...INITIAL,
-    phase: "ready",
-    setup: league,
-    analyses,
-    draft: state.draft ? currentDraft(state.draft, league) : emptyDraft(league),
-    selectedId: analyses.find(isUnfinished)?.id ?? null,
-  };
-}
-
-function withTrades(state: TradeState, trades: Loaded<Trades>): TradeState {
-  if (trades.status === "ok")
-    return { ...state, analyses: trades.data.analyses };
-  return state;
-}
-
-export function TradeApp() {
-  const [state, setState] = useState<TradeState>(INITIAL);
+export function TradeApp({ tab }: { tab?: string }) {
+  const [state, setState] = useState(LOADING);
   const finder = useTradeFinder();
   // An answer already on its way when a trade is submitted would hide the new one.
   const waiting =
@@ -113,19 +67,7 @@ export function TradeApp() {
       submitting: true,
     }));
     const trades = await submitTrade(draft);
-    setState((current) => {
-      const next = { ...withTrades(current, trades), submitting: false };
-      if (trades.status === "error")
-        return { ...next, message: trades.message };
-      const match = findAnalysis(trades.data.analyses, draft);
-      return {
-        ...next,
-        selectedId: match?.id ?? null,
-        message: match
-          ? null
-          : "This offer is outside recent offers. Try again in a few minutes.",
-      };
-    });
+    setState((current) => withSubmitted(current, draft, trades));
     show("analysis");
   }
 
@@ -141,16 +83,6 @@ export function TradeApp() {
     show("analysis");
   }
 
-  function onTeam(you: number | undefined) {
-    saveTeam(you);
-    if (state.setup) finder.onTeam({ ...state.setup, you });
-    setState((current) => {
-      if (!current.setup || !current.draft) return current;
-      const setup = { ...current.setup, you };
-      return { ...current, setup, draft: draftForTeam(current.draft, setup) };
-    });
-  }
-
   const onReport = useCallback((report: SavedReport) => {
     setState((current) => {
       if (!current.setup || current.phase !== "ready") return current;
@@ -161,8 +93,8 @@ export function TradeApp() {
   return (
     <TradeView
       state={state}
+      tab={tab}
       onReport={onReport}
-      onTeam={onTeam}
       onReload={reload}
       onDraft={(draft) =>
         setState((current) => ({ ...current, draft, message: null }))
@@ -179,8 +111,8 @@ export function TradeApp() {
       }
       finder={{
         ...finder,
-        onFind: (draft, password) => {
-          finder.onFind(draft, password);
+        onFind: (draft) => {
+          finder.onFind(draft);
           show("finder-results");
         },
       }}

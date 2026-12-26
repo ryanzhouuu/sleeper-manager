@@ -4,8 +4,7 @@ import type { Offer } from "./multi-offer";
 import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
 import { parseGameLog, type GameLog } from "./game-log";
 import { request } from "./control-client";
-import { parseControlDocument } from "./control-document";
-import { interpret, read, UNREACHABLE, type Loaded } from "./loaded";
+import { load, read, type Loaded } from "./loaded";
 import {
   isUnfinished,
   parseTrades,
@@ -19,15 +18,6 @@ import { parseFinder, type FinderJob } from "./trade-finder";
 const FAST_POLL_MS = 1000;
 const FAST_POLLS = 10;
 export const POLL_MS = 3000;
-
-export type { Loaded };
-
-/** Searches need the owner's session; ``rejected`` means a key was tried. */
-export interface Locked {
-  status: "locked";
-  rejected: boolean;
-}
-export type FinderAnswer = Loaded<FinderJob> | Locked;
 
 export function fetchSetup(): Promise<Loaded<TradeSetup>> {
   return read("/manage/api/trade-setup", "trade_setup", parseTradeSetup);
@@ -43,86 +33,60 @@ export function fetchGameLog(player: string): Promise<Loaded<GameLog>> {
 }
 
 /** Only the opening request queues work. Polls read the existing report. */
-export async function leagueTrades(
-  start: boolean,
-): Promise<Loaded<LeagueTrades>> {
-  try {
-    const value = start
-      ? await request(
-          "/manage/api/trade",
-          new URLSearchParams({ mode: "league_values" }),
-        )
-      : await request("/manage/api/league-trades");
-    return interpret(value, "league_trades", parseLeagueTrades);
-  } catch {
-    return UNREACHABLE;
-  }
+export function leagueTrades(start: boolean): Promise<Loaded<LeagueTrades>> {
+  return load(
+    () =>
+      start
+        ? request(
+            "/manage/api/trade",
+            new URLSearchParams({ mode: "league_values" }),
+          )
+        : request("/manage/api/league-trades"),
+    "league_trades",
+    parseLeagueTrades,
+  );
 }
 
-export async function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
-  try {
-    const value = await request(
-      "/manage/api/trade",
-      new URLSearchParams({
-        ...("sides" in draft
-          ? { mode: draft.mode, sides: JSON.stringify(draft.sides) }
-          : {
-              ...(draft.my_roster_id === undefined
-                ? {}
-                : { my_roster_id: String(draft.my_roster_id) }),
-              their_roster_id: String(draft.their_roster_id),
-              give: draft.give.join(),
-              get: draft.get.join(),
-              my_drops: draft.my_drops.join(),
-              their_drops: draft.their_drops.join(),
-            }),
-        returns: Object.entries(draft.returns)
-          .map(([player, date]) => `${player}:${date}`)
-          .join(),
-        start_week: String(draft.start_week),
-      }),
-    );
-    return interpret(value, "trades", parseTrades);
-  } catch {
-    return UNREACHABLE;
-  }
+export function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
+  const form = new URLSearchParams({
+    ...("sides" in draft
+      ? { mode: draft.mode, sides: JSON.stringify(draft.sides) }
+      : {
+          ...(draft.my_roster_id === undefined
+            ? {}
+            : { my_roster_id: String(draft.my_roster_id) }),
+          their_roster_id: String(draft.their_roster_id),
+          give: draft.give.join(),
+          get: draft.get.join(),
+          my_drops: draft.my_drops.join(),
+          their_drops: draft.their_drops.join(),
+        }),
+    returns: Object.entries(draft.returns)
+      .map(([player, date]) => `${player}:${date}`)
+      .join(),
+    start_week: String(draft.start_week),
+  });
+  return load(() => request("/manage/api/trade", form), "trades", parseTrades);
 }
 
-function interpretFinder(value: unknown): FinderAnswer {
-  return (value as { status?: unknown } | null)?.status === "login"
-    ? { status: "locked", rejected: false }
-    : interpret(value, "trade_finder", parseFinder);
+/** Only searches can be refused to someone who may still use the rest of the page. */
+async function askFinder(
+  answer: () => Promise<unknown>,
+): Promise<Loaded<FinderJob>> {
+  const loaded = await load(answer, "trade_finder", parseFinder);
+  return loaded.status === "error" && loaded.refused
+    ? { ...loaded, message: "Trade Finder is off for your account." }
+    : loaded;
 }
 
 /** The answer carries the id to poll, and the result when an equal search just finished. */
-export async function startFinder(
-  draft: FinderDraft,
-  password?: string,
-): Promise<FinderAnswer> {
-  try {
-    if (password !== undefined) {
-      const login = parseControlDocument(
-        await request("/manage/api/login", new URLSearchParams({ password })),
-      );
-      if (login.status === "login") return { status: "locked", rejected: true };
-      if (login.status !== "saved")
-        return interpret(login, "trade_finder", parseFinder);
-    }
-    return interpretFinder(
-      await request("/manage/api/trade", finderForm(draft)),
-    );
-  } catch {
-    return UNREACHABLE;
-  }
+export function startFinder(draft: FinderDraft): Promise<Loaded<FinderJob>> {
+  return askFinder(() => request("/manage/api/trade", finderForm(draft)));
 }
 
-export async function fetchFinder(id: string): Promise<FinderAnswer> {
-  try {
-    const query = new URLSearchParams({ id });
-    return interpretFinder(await request(`/manage/api/trade-finder?${query}`));
-  } catch {
-    return UNREACHABLE;
-  }
+export function fetchFinder(id: string): Promise<Loaded<FinderJob>> {
+  const query = new URLSearchParams({ id });
+  return askFinder(() => request(`/manage/api/trade-finder?${query}`));
 }
 
 type VisiblePage = Pick<
@@ -145,26 +109,25 @@ export function watchTrades(
   );
 }
 
-/** Follow one search by its id; a failed read asks again until the owner is signed out. */
+/** Follow one search by its id. */
 export function watchFinder(
   id: string,
-  onUpdate: (answer: FinderAnswer) => void,
+  onUpdate: (loaded: Loaded<FinderJob>) => void,
   page: VisiblePage,
 ): () => void {
   return watch(
     () => fetchFinder(id),
-    (answer) =>
-      answer.status === "locked" ||
-      (answer.status === "ok" && !isUnfinished(answer.data)),
+    (loaded) => loaded.status === "ok" && !isUnfinished(loaded.data),
     onUpdate,
     page,
   );
 }
 
+/** A failed read asks again, unless this person can no longer read it. */
 function watch<T>(
-  load: () => Promise<T>,
-  finished: (loaded: T) => boolean,
-  onUpdate: (loaded: T) => void,
+  load: () => Promise<Loaded<T>>,
+  finished: (loaded: Loaded<T>) => boolean,
+  onUpdate: (loaded: Loaded<T>) => void,
   page: VisiblePage,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -180,7 +143,9 @@ function watch<T>(
     loading = false;
     if (stopped) return;
     onUpdate(loaded);
-    if (finished(loaded)) stop();
+    const barred =
+      loaded.status === "error" && (loaded.ended || loaded.refused);
+    if (barred || finished(loaded)) stop();
     else schedule();
   }
 

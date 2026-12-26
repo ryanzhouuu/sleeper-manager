@@ -95,10 +95,10 @@ it("drops players who left when rosters are reloaded", () => {
 });
 
 it("finds the saved analysis for a draft", () => {
-  expect(findAnalysis(analyses, analyses[2].request)?.id).toBe("gone1");
-  expect(findAnalysis(analyses, full)).toBeUndefined();
+  expect(findAnalysis(analyses, analyses[2].request, setup)?.id).toBe("gone1");
+  expect(findAnalysis(analyses, full, setup)).toBeUndefined();
   expect(
-    findAnalysis(analyses, { ...analyses[2].request, my_roster_id: 4 }),
+    findAnalysis(analyses, { ...analyses[2].request, my_roster_id: 4 }, setup),
   ).toBeUndefined();
 });
 
@@ -112,4 +112,12 @@ it("keeps small projected changes visible without signing zero", () => {
     "0.0",
     "+3.0",
   ]);
+});
+
+it("matches a saved offer that names the signed-in person's team", () => {
+  const saved = [
+    { ...analyses[2], request: { ...analyses[2].request, my_roster_id: 6 } },
+  ];
+
+  expect(findAnalysis(saved, analyses[2].request, setup)?.id).toBe("gone1");
 });

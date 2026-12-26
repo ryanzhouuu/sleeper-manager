@@ -23,6 +23,7 @@ export interface FinderOffer extends Pick<
   TradeResult,
   "assumptions" | "warnings"
 > {
+  /** Always names the searching team, which the Worker leaves out for the commissioner's. */
   draft: TradeDraft;
   /** The searching team first. */
   grades: [TeamGrade, TeamGrade];
@@ -137,7 +138,7 @@ function parseOffer(value: unknown, startWeek: number): FinderOffer {
   if (give <= 0 || get <= 0 || disparity < 0 || disparity > 25 || !group)
     throw new Error("Invalid package values");
   return {
-    draft,
+    draft: { ...draft, my_roster_id: mine.roster_id },
     grades: [mine, theirs],
     fit: oneOf(found.fit, FITS),
     group,

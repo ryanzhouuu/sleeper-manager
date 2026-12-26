@@ -9,7 +9,6 @@ const parsed = parseTradeSetup(fixture);
 const [template] = parsed.teams[0].players;
 const setup = {
   ...parsed,
-  you: 6,
   teams: parsed.teams.map((team) => ({
     ...team,
     players: [

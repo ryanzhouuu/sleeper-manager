@@ -1,4 +1,4 @@
-/** Check values and unavailable states against the documents relayed by the owner proxy. */
+/** Check values and unavailable states against the documents relayed by the proxy. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
@@ -8,7 +8,7 @@ import { parseLeagueTrades, type Report } from "@/lib/league-trades";
 import { LeagueReport } from "./league-report";
 import { LeagueHistory } from "./league-trades";
 
-const setup = { ...parseTradeSetup(setupFixture), you: 6 };
+const setup = parseTradeSetup(setupFixture);
 const report = parseLeagueTrades(fixture).result as Report;
 const render = (data: Report) =>
   renderToStaticMarkup(<LeagueReport setup={setup} report={data} />).replaceAll(
@@ -16,7 +16,7 @@ const render = (data: Report) =>
     "",
   );
 
-it("shows each side's net above replacement and marks the owner's deal", () => {
+it("shows each side's net above replacement and marks your deal", () => {
   const html = render(report);
   expect(html.match(/your trade/g)).toHaveLength(1);
   expect(html).toContain('data-sign="-1">−2.8');
@@ -26,15 +26,7 @@ it("shows each side's net above replacement and marks the owner's deal", () => {
   expect(html).toContain("n/a");
   expect(html).toContain("Team 5");
   expect(html).toContain("Team 4");
-});
-
-it('offers no "my trades" filter until a team is picked', () => {
-  const html = renderToStaticMarkup(
-    <LeagueReport setup={{ ...setup, you: undefined }} report={report} />,
-  );
-  expect(html).not.toContain("my trades");
-  expect(html).not.toContain("your trade");
-  expect(render(report)).toContain("my trades");
+  expect(html).toContain("my trades");
 });
 
 it("prices the newest trade in the side panel until another is chosen", () => {

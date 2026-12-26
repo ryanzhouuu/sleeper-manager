@@ -1,5 +1,5 @@
 /** The offer builder, the finder and league history share one league report. */
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { LeagueHistory } from "./league-trades";
 import { findAnalysis } from "@/lib/trade-draft";
 import { emptyFinder } from "@/lib/finder-draft";
@@ -7,6 +7,8 @@ import { isSearching } from "@/lib/finder-session";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
+import type { TradeState } from "@/lib/trade-session";
+import { Notice } from "../notice";
 import { ExplainDialog } from "./explain-dialog";
 import { FinderForm } from "./finder-form";
 import { FinderResults } from "./finder-results";
@@ -26,21 +28,10 @@ const VIEWS = {
   league: "League trades",
 } as const;
 type View = keyof typeof VIEWS;
-
-export interface TradeState {
-  phase: "loading" | "unavailable" | "ready";
-  message: string | null;
-  setup: TradeSetup | null;
-  analyses: Analysis[];
-  draft: Offer | null;
-  selectedId: string | null;
-  submitting: boolean;
-}
+const isView = (tab = ""): tab is View => Object.hasOwn(VIEWS, tab);
 
 export interface TradeHandlers {
   onReport: (report: SavedReport) => void;
-  /** Undefined clears the visitor's team. */
-  onTeam: (rosterId: number | undefined) => void;
   onReload: () => void;
   onDraft: (draft: Offer) => void;
   onSelect: (analysis: Analysis) => void;
@@ -51,15 +42,21 @@ export interface TradeHandlers {
 
 export function TradeView({
   state,
+  tab,
   finder,
   ...handlers
-}: { state: TradeState; finder: FinderControls } & TradeHandlers) {
-  const [chosen, setView] = useState<View>("offer");
+}: {
+  state: TradeState;
+  /** The tab a link asked for, which this person may not have. */
+  tab?: string;
+  finder: FinderControls;
+} & TradeHandlers) {
+  const [chosen, setView] = useState<View>(isView(tab) ? tab : "offer");
   const { phase, setup, draft } = state;
   if (phase !== "ready" || setup === null || draft === null)
     return (
       <main className="page trade-page">
-        <Heading />
+        <h1 className="visually-hidden">trades</h1>
         <section className="block">
           {phase === "unavailable" ? (
             <Problem
@@ -81,7 +78,24 @@ export function TradeView({
   const selected = state.analyses.find(({ id }) => id === state.selectedId);
   return (
     <main className="page trade-page">
-      <Heading>
+      <h1 className="visually-hidden">trades</h1>
+      <div className="tabs-row">
+        <div
+          className="trade-switch"
+          role="group"
+          aria-label="Trade analyzer view"
+        >
+          {views.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => setView(key)}
+            >
+              {VIEWS[key]}
+            </button>
+          ))}
+        </div>
         {view === "finder" ? (
           <FinderSettingsButton
             settings={search}
@@ -94,23 +108,6 @@ export function TradeView({
           replacement={setup.league_report?.result.replacement}
           finder={setup.finder_enabled}
         />
-      </Heading>
-      <YourTeam setup={setup} onTeam={handlers.onTeam} />
-      <div
-        className="trade-switch"
-        role="group"
-        aria-label="Trade analyzer view"
-      >
-        {views.map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={view === key}
-            onClick={() => setView(key)}
-          >
-            {VIEWS[key]}
-          </button>
-        ))}
       </div>
       <GameLogs teams={setup.teams}>
         {view === "league" ? (
@@ -163,10 +160,11 @@ export function TradeView({
                   analysis={selected}
                   edited={
                     ("sides" in draft || "sides" in selected.request) &&
-                    !findAnalysis([selected], draft)
+                    !findAnalysis([selected], draft, setup)
                   }
                   setup={setup}
                   submitting={state.submitting}
+                  stopped={state.stopped}
                   onReload={handlers.onReload}
                   onAnalyze={handlers.onAnalyze}
                 />
@@ -185,49 +183,12 @@ export function TradeView({
   );
 }
 
-function YourTeam({
-  setup,
-  onTeam,
-}: {
-  setup: TradeSetup;
-  onTeam: (rosterId: number | undefined) => void;
-}) {
-  return (
-    <label className="quiet-choice your-team">
-      your team
-      <select
-        value={setup.you ?? ""}
-        onChange={(event) =>
-          onTeam(event.target.value ? Number(event.target.value) : undefined)
-        }
-      >
-        <option value="">
-          {setup.you === undefined ? "which team are you?" : "none"}
-        </option>
-        {setup.teams.map((team) => (
-          <option key={team.roster_id} value={team.roster_id}>
-            {team.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function Heading({ children }: { children?: ReactNode }) {
-  return (
-    <header className="trade-heading">
-      <h1 className="label">trade analyzer</h1>
-      {children}
-    </header>
-  );
-}
-
 function AnalysisBlock({
   analysis,
   edited,
   setup,
   submitting,
+  stopped,
   onReload,
   onAnalyze,
 }: {
@@ -235,6 +196,7 @@ function AnalysisBlock({
   edited: boolean;
   setup: TradeSetup;
   submitting: boolean;
+  stopped: string | null;
   onReload: () => void;
   onAnalyze: (draft: Offer) => void;
 }) {
@@ -267,7 +229,9 @@ function AnalysisBlock({
           </p>
         </div>
       )}
-      {isUnfinished(analysis) ? (
+      {isUnfinished(analysis) && stopped ? (
+        <Notice text={stopped} />
+      ) : isUnfinished(analysis) ? (
         <div>
           <p role="status">analyzing…</p>
           <div
