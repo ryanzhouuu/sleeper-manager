@@ -159,6 +159,7 @@ async def _find(values: dict[str, str], env: Any, fetcher: Any, *, now: datetime
                 "start_week": _integer(values, "start_week"),
                 **{side: _listed(values, side) for side in ("give", "get", "protected")},
                 **{side: _flag(values, side) for side in ("expand_give", "expand_get")},
+                "favor_recent": _flag({"favor_recent": "false", **values}, "favor_recent"),
                 **{field: values.get(field) for field in ("my_drops", "their_drops", "returns")},
             }
         )

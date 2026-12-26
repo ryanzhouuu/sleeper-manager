@@ -2,10 +2,11 @@
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
 from itertools import groupby
+from statistics import fmean
 from typing import Any
 
 from sleeper_manager.domain.scoring import ScoringPolicy, calculate_score_breakdown
@@ -25,6 +26,8 @@ class OutlookSettings:
 
     ``blend_games`` is where the season average matches the forecast's weight,
     ``level_error_sd`` is in points per game, and the absence chances are weekly.
+    ``recent_half_life`` is not fitted: when set, a game's weight in the season average
+    halves for every that many games played since.
     """
 
     blend_games: float
@@ -36,6 +39,7 @@ class OutlookSettings:
     absence_start: float
     absence_end: float
     team_scale: float
+    recent_half_life: float | None = None
 
 
 DEFAULT_SETTINGS = OutlookSettings(
@@ -50,6 +54,8 @@ DEFAULT_SETTINGS = OutlookSettings(
     team_scale=0.937,
 )
 """Fitted on 2026-27 weeks 1-9; refit with ``python -m sleeper_manager.backtesting.trade_weeks``."""
+RECENT_SETTINGS = replace(DEFAULT_SETTINGS, recent_half_life=8.0)
+"""For searches that favor recent games; the last eight carry about half the average."""
 
 
 class LevelSource(StrEnum):
@@ -64,6 +70,11 @@ class PlayerHistory:
 
     rows: tuple[GameRow, ...]
     extras: float
+
+    def scores(self) -> list[float]:
+        """Points in every game played, oldest first."""
+        ordered = sorted(self.rows, key=lambda row: row.played_on)
+        return [row.points for row in ordered if row.points is not None]
 
 
 def forecast_level(stats: Mapping[str, float], policy: ScoringPolicy) -> float:
@@ -99,9 +110,12 @@ def player_level(
     source: LevelSource,
     settings: OutlookSettings,
 ) -> float | None:
-    """Points per game played, or None when neither source covers the player."""
+    """Points per game played, or None when neither source covers the player.
+
+    ``games`` run from oldest to newest.
+    """
     projected = None if forecast is None else forecast + extras
-    average = sum(games) / len(games) if games else None
+    average = _average(games, settings.recent_half_life) if games else None
     if projected is None or average is None:
         return average if projected is None else projected
     if source is LevelSource.FORECAST:
@@ -110,6 +124,13 @@ def player_level(
         return average
     weight = len(games) / (len(games) + settings.blend_games)
     return weight * average + (1 - weight) * projected
+
+
+def _average(games: Sequence[float], half_life: float | None) -> float:
+    if half_life is None:
+        return sum(games) / len(games)
+    weights = [0.5 ** (age / half_life) for age in reversed(range(len(games)))]
+    return fmean(games, weights=weights)
 
 
 def game_spread(level: float, settings: OutlookSettings) -> float:
@@ -150,8 +171,7 @@ def player_outlook(
     return_source: str | None = None,
 ) -> PlayerOutlook | None:
     """One recipe for live analyses and the backtest, so calibration covers what runs."""
-    scores = [row.points for row in history.rows if row.points is not None]
-    level = player_level(forecast, scores, history.extras, source, settings)
+    level = player_level(forecast, history.scores(), history.extras, source, settings)
     if level is None:
         return None
     return PlayerOutlook(
@@ -169,6 +189,7 @@ def player_outlook(
 
 __all__ = (
     "DEFAULT_SETTINGS",
+    "RECENT_SETTINGS",
     "LevelSource",
     "OutlookSettings",
     "PlayerHistory",
@@ -216,6 +237,7 @@ def free_agent_pool(
     histories: Mapping[str, PlayerHistory],
     forecasts: Mapping[str, float],
     limit: int,
+    settings: OutlookSettings = DEFAULT_SETTINGS,
 ) -> tuple[str, ...]:
     """The best unrostered players, without those ruled out since before the season.
 
@@ -226,12 +248,12 @@ def free_agent_pool(
         if player in taken:
             continue
         history = histories.get(player, PlayerHistory((), 0.0))
-        scores = [row.points for row in history.rows if row.points is not None]
+        scores = history.scores()
         injury = catalog[player].get("injury_status")
         if not scores and injury and injury not in {"DTD", "GTD"}:
             continue
         level = player_level(
-            forecasts.get(player), scores, history.extras, LevelSource.BLEND, DEFAULT_SETTINGS
+            forecasts.get(player), scores, history.extras, LevelSource.BLEND, settings
         )
         if level is not None:
             levels[player] = level

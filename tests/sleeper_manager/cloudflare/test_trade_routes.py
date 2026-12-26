@@ -429,6 +429,14 @@ def test_finished_search_is_returned_from_the_same_envelope(finder: SimpleNamesp
     assert not {"league_id", "user_id", "request"} & set(reply)
 
 
+def test_favoring_recent_games_starts_its_own_search(finder: SimpleNamespace) -> None:
+    """A page loaded before the setting existed leaves it out."""
+    older = _find(finder).data["id"]
+
+    assert _find(finder, favor_recent="false").data["id"] == older
+    assert _find(finder, favor_recent="true").data["id"] != older
+
+
 def test_search_scope_comes_from_the_environment(finder: SimpleNamespace) -> None:
     _find(finder, league_id="other", user_id="other")
 
@@ -445,6 +453,7 @@ def test_search_scope_comes_from_the_environment(finder: SimpleNamespace) -> Non
         {"give": None},
         {"expand_give": "yes"},
         {"expand_get": None},
+        {"favor_recent": "yes"},
         {"start_week": "soon"},
         {"start_week": "10"},
         {"start_week": "22"},

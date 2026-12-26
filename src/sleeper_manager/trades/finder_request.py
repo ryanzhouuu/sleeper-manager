@@ -14,6 +14,7 @@ class FinderRequest:
 
     ``my_roster_id`` of None means the owner's own team; ``their_roster_id`` of None
     searches every opponent. ``protected`` players are never traded or dropped.
+    ``favor_recent`` weights newer games more in every estimate and player value.
     """
 
     league_id: str
@@ -26,6 +27,7 @@ class FinderRequest:
     expand_give: bool
     expand_get: bool
     protected: tuple[str, ...]
+    favor_recent: bool = False
 
 
 def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
@@ -48,6 +50,9 @@ def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
     start_week = payload.get("start_week")
     if type(start_week) is not int:
         raise ValueError("The search is missing a start week.")
+    favor_recent = payload.get("favor_recent", False)
+    if type(favor_recent) is not bool:
+        raise ValueError("Say whether to favor recent games.")
     return FinderRequest(
         league_id=_text(payload, "league_id"),
         user_id=_text(payload, "user_id"),
@@ -59,6 +64,7 @@ def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
         expand_give=_expands(payload, "expand_give", give),
         expand_get=_expands(payload, "expand_get", get),
         protected=protected,
+        favor_recent=favor_recent,
     )
 
 
@@ -77,6 +83,7 @@ def finder_payload(request: FinderRequest) -> dict[str, object]:
         "expand_give": request.expand_give,
         "expand_get": request.expand_get,
         "protected": list(request.protected),
+        "favor_recent": request.favor_recent,
     }
 
 

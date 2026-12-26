@@ -10,7 +10,7 @@ from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.grading import WeeklyBySource, average_scores, weekly_by_source
 from sleeper_manager.trades.league import owned_roster_id, player_name
 from sleeper_manager.trades.models import TeamRoster, TradeRefusal, TradeSide
-from sleeper_manager.trades.outlook import LevelSource
+from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, RECENT_SETTINGS, LevelSource
 from sleeper_manager.trades.pricing import displayed
 from sleeper_manager.trades.sources import (
     Sources,
@@ -88,7 +88,8 @@ def _normalize(request: FinderRequest, sources: Sources, now: datetime) -> Finde
     names = {player: player_name(player, sources.catalog) for player in named}
     check_rosters(_selections(request, mine), teams, names)
 
-    projected = projections(sources, now, rostered, {}, tuple(LevelSource))
+    settings = RECENT_SETTINGS if request.favor_recent else DEFAULT_SETTINGS
+    projected = projections(sources, now, rostered, {}, tuple(LevelSource), settings)
     league = trade_inputs(
         sources, (mine, *opponents.values()), projected, now=now, weeks=weeks, names=names
     )

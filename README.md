@@ -194,6 +194,11 @@ Missing or tied priority among participants triggers a visible fallback to
 ascending roster ID. This models priority without predicting bids or other claims.
 Two-team offers retain the other team's first choice of pickups.
 
+When a trade puts a team over its active limit, an open injured reserve spot is used before
+anyone is dropped. `changes.reserve` gives the `count` of players who must move there and
+the `options` whose current status allows it. The choice is left to the manager and does not
+affect the grade, since team totals include reserve players.
+
 The result counts how often your team's average weekly score goes up, stays the
 same or goes down across 200 paired simulations. Each pair uses the same player
 performance and absence draws before and after the offer. These are scoring
@@ -240,14 +245,22 @@ A request with `mode=finder` searches for two-team offers instead of grading one
 needs at least one player to send (`give`) or receive (`get`, with `their_roster_id`).
 Those players appear in every offer. `expand_give` and `expand_get` let the search add
 players to a side, up to three each, and an empty side is always open. `protected`
-players are never sent, and an offer that would drop one is left out.
+players are never sent, and an offer that would drop one is left out. So is an even swap
+that forces either team to drop anyone.
+
+`favor_recent` halves a game's weight in the season average for every eight games the player
+has played since, so the last eight count for about half. It replaces the recent-minutes
+adjustment and changes projections, player values and the free agent benchmark for that
+search only. In backtests its error stayed within about 1% of the usual estimate, so treat
+it as another view rather than a better forecast.
 
 The search checks package values first. The gap is the difference between the two
 displayed totals divided by the larger one. Gaps through 10% carry no penalty, gaps up to
 25% rank lower, and larger gaps are left out, as are packages whose total is missing or
 not positive. It then estimates both teams' weekly change for the rest and simulates
 the 48 most promising with the same 200 paired simulations and seed as the offer
-builder. Opening an offer in the builder therefore gives the same grades until the data changes.
+builder. Opening an offer in the builder therefore gives the same grades until the data changes,
+unless the search favored recent games.
 
 | Fit | Weekly change over the rest of the season |
 | --- | --- |

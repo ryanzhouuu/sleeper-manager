@@ -85,6 +85,23 @@ def test_pair_view_grades_like_a_manual_load(opponent: int, get: str, cached: bo
     assert {p: search.values[p] for p in values} == values
 
 
+def test_favoring_recent_games_moves_projections_and_values_together() -> None:
+    def improving() -> FakeSources:
+        sources = _three_teams()
+        days = [f"2026-12-{day:02}" for day in range(1, 15)]
+        sources.stats[8] = [
+            sources.game("a", 8, day, points)
+            for day, points in zip(days, [10.0] * 7 + [60.0] * 7, strict=True)
+        ]
+        return sources
+
+    plain, recent = (_load(improving(), favor_recent=flag) for flag in (False, True))
+
+    assert recent.scores["a"] > plain.scores["a"]
+    assert (recent.values["a"] or 0) > (plain.values["a"] or 0)
+    assert recent.scores["x"] == plain.scores["x"]
+
+
 def test_opponent_filter_limits_the_search() -> None:
     assert list(_load(_three_teams(), their_roster_id=7).opponents) == [7]
 

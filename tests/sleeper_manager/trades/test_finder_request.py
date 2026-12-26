@@ -20,6 +20,14 @@ def test_search_round_trips_through_the_job_format() -> None:
     assert trade_payload(parse_trade_request(FINDER)) == FINDER
 
 
+def test_favoring_recent_games_is_optional_and_part_of_the_search() -> None:
+    older = {key: value for key, value in FINDER.items() if key != "favor_recent"}
+
+    assert parse_trade_request(older) == _parse()
+    assert _parse(favor_recent=True) != _parse()
+    assert trade_payload(_parse(favor_recent=True)) == {**FINDER, "favor_recent": True}
+
+
 def test_owner_and_opponent_are_optional_when_shopping() -> None:
     search = _parse(my_roster_id=None, their_roster_id=None)
 
@@ -66,6 +74,8 @@ def test_each_side_expands_independently() -> None:
         {"my_roster_id": -1},
         {"expand_give": "false"},
         {"expand_get": None},
+        {"favor_recent": "true"},
+        {"favor_recent": None},
         {"start_week": "11"},
         {"start_week": True},
         {"league_id": ""},

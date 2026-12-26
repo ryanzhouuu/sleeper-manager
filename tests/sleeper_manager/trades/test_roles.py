@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from sleeper_manager.trades.models import GameRow
-from sleeper_manager.trades.outlook import LevelSource, PlayerHistory
+from sleeper_manager.trades.outlook import RECENT_SETTINGS, LevelSource, PlayerHistory
 from sleeper_manager.trades.roles import Rotation, Teammate, adjust_role, rotations
 from sleeper_manager.trades.weeks import player_week
 from tests.sleeper_manager.trades.support import outlook
@@ -64,6 +64,21 @@ def test_recent_minutes_move_both_ways_and_use_individual_scoring_rate() -> None
             outlook("a", 30), PlayerHistory(own, 0), rotations(own)["a"], TEAMS, {}
         )
         assert result.level == pytest.approx(30 + sign * 4)
+
+
+def test_recent_minutes_are_not_counted_twice_when_the_level_favors_recent_games() -> None:
+    own = _rows("a", [12] * 5 + [28] * 5)
+    history, base = PlayerHistory(own, 0), outlook("a", 20)
+    profile = Rotation("den", 20, 4, (Teammate("b", 10, 0.5),))
+
+    alone = adjust_role(
+        base, history, replace(profile, links=()), TEAMS, {}, settings=RECENT_SETTINGS
+    )
+    linked = adjust_role(base, history, profile, TEAMS, {}, settings=RECENT_SETTINGS)
+    trending = adjust_role(base, history, profile, TEAMS, {})
+
+    assert alone.level == base.level
+    assert linked.level < min(base.level, trending.level)
 
 
 def test_three_largest_effects_are_deterministic_and_joint_shift_is_capped() -> None:

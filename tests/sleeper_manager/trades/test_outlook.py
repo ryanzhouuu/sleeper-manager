@@ -1,5 +1,6 @@
 """Levels, spread, and availability are estimated from forecasts and played games."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -7,6 +8,8 @@ import pytest
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.trades.models import GameRow
 from sleeper_manager.trades.outlook import (
+    DEFAULT_SETTINGS,
+    RECENT_SETTINGS,
     LevelSource,
     OutlookSettings,
     PlayerHistory,
@@ -51,6 +54,36 @@ def test_blend_weighs_season_average_by_games_played() -> None:
     level = player_level(40.0, [30.0] * 10, 0.0, LevelSource.BLEND, SETTINGS)
 
     assert level == pytest.approx(35.0)
+
+
+def test_recent_games_can_weigh_more_in_the_season_average() -> None:
+    """A half-life of one game gives weights of 1/4, 1/2 and 1."""
+    recent = replace(SETTINGS, recent_half_life=1.0)
+    games = [10.0, 20.0, 40.0]
+    average = (10 / 4 + 20 / 2 + 40) / 1.75
+
+    assert player_level(None, games, 0.0, LevelSource.BLEND, recent) == pytest.approx(average)
+    assert player_level(9.0, games, 0.0, LevelSource.SEASON, recent) == pytest.approx(average)
+    assert player_level(9.0, games, 0.0, LevelSource.FORECAST, recent) == 9.0
+    blended = player_level(9.0, games, 0.0, LevelSource.BLEND, recent)
+    assert blended == pytest.approx((3 * average + 10 * 9) / 13)
+
+
+def test_recent_settings_give_the_last_eight_games_about_half() -> None:
+    changed = replace(RECENT_SETTINGS, recent_half_life=None)
+    share = player_level(None, [0.0] * 20 + [1.0] * 8, 0.0, LevelSource.BLEND, RECENT_SETTINGS)
+
+    assert changed == DEFAULT_SETTINGS
+    assert share == pytest.approx(0.55, abs=0.01)
+
+
+def test_games_are_weighed_by_date_not_by_the_order_they_arrive() -> None:
+    rows = [
+        replace(row, points=points)
+        for row, points in zip(_rows("PPmP"), (10.0, 20.0, None, 40.0), strict=True)
+    ]
+
+    assert PlayerHistory(tuple(reversed(rows)), 0.0).scores() == [10.0, 20.0, 40.0]
 
 
 def test_level_falls_back_to_the_source_that_exists() -> None:

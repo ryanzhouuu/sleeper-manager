@@ -38,6 +38,7 @@ from sleeper_manager.trades.models import (
 from sleeper_manager.trades.outlook import (
     DEFAULT_SETTINGS,
     LevelSource,
+    OutlookSettings,
     PlayerHistory,
     forecast_level,
     free_agent_pool,
@@ -213,6 +214,7 @@ def projections(
     rostered: Sequence[str],
     overrides: Mapping[str, date],
     levels: Sequence[LevelSource],
+    settings: OutlookSettings = DEFAULT_SETTINGS,
 ) -> tuple[tuple[str, ...], dict[LevelSource, dict[str, PlayerOutlook]], Market]:
     """Share the same projected free-agent pool and injury assumptions across both views."""
     league, catalog = sources.league, sources.catalog
@@ -226,7 +228,7 @@ def projections(
     }
     rosters = [roster_players(t) for t in sources.teams.values()]
     taken = {p for team in rosters for p in team}
-    free_agents = free_agent_pool(catalog, taken, histories, forecasts, FREE_AGENT_COUNT)
+    free_agents = free_agent_pool(catalog, taken, histories, forecasts, FREE_AGENT_COUNT, settings)
     players = tuple(dict.fromkeys((*rostered, *free_agents)))
     profiles = sources.slow.profiles or {}
     universe = sorted(taken.union(players, nba_players(catalog)))
@@ -250,7 +252,7 @@ def projections(
                 histories.get(player, PlayerHistory((), 0.0)),
                 forecasts.get(player),
                 source=source,
-                settings=DEFAULT_SETTINGS,
+                settings=settings,
                 returns_on=returns.get(player, (None, None))[0],
                 return_source=returns.get(player, (None, None))[1],
             )
@@ -259,7 +261,9 @@ def projections(
         if source == LevelSource.BLEND:
             base = {p: o.level for p, o in found.items() if o is not None}
         outlooks[source] = {
-            player: adjust_role(outlook, histories[player], profiles[player], teams, dates, source)
+            player: adjust_role(
+                outlook, histories[player], profiles[player], teams, dates, source, settings
+            )
             if player in profiles and player in histories
             else outlook
             for player, outlook in found.items()

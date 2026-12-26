@@ -8,7 +8,13 @@ from datetime import date
 from statistics import fmean
 
 from sleeper_manager.trades.models import GameRow, PlayerOutlook
-from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, LevelSource, PlayerHistory, game_spread
+from sleeper_manager.trades.outlook import (
+    DEFAULT_SETTINGS,
+    LevelSource,
+    OutlookSettings,
+    PlayerHistory,
+    game_spread,
+)
 
 _RECENT_GAMES = 5
 _RECENT_WEIGHT = 0.5
@@ -114,8 +120,12 @@ def adjust_role(
     teams: Mapping[str, str | None],
     returns: Mapping[str, date],
     source: LevelSource = LevelSource.BLEND,
+    settings: OutlookSettings = DEFAULT_SETTINGS,
 ) -> PlayerOutlook:
-    """Adjust only observed production. Keep the independent forecast estimate intact."""
+    """Adjust only observed production. Keep the independent forecast estimate intact.
+
+    A level that already favors recent games skips the recent-minutes trend.
+    """
     if rotation is None or rotation.team != outlook.team or source is LevelSource.FORECAST:
         return outlook
     scores = [r.points for r in history.rows if r.team == outlook.team and r.points is not None]
@@ -123,19 +133,19 @@ def adjust_role(
         return outlook
     rate = max(0.0, fmean(scores) / rotation.average)
     if source is LevelSource.BLEND:
-        rate *= len(scores) / (len(scores) + DEFAULT_SETTINGS.blend_games)
+        rate *= len(scores) / (len(scores) + settings.blend_games)
     links = [link for link in rotation.links if teams.get(link.player) == outlook.team]
     boundaries = sorted({returns[link.player] for link in links if link.player in returns})
 
     def parameters(until: date | None) -> tuple[float, float]:
         """Center each split on historical exposure to avoid counting the same boost twice."""
-        shift = rotation.trend
+        shift = rotation.trend if settings.recent_half_life is None else 0.0
         for link in links:
             absent = until is not None and returns.get(link.player, date.min) >= until
             shift += link.extra * (float(absent) - link.share)
         limit = min(10.0, rotation.average * 0.5)
         level = max(0.0, outlook.level + rate * max(-limit, min(shift, limit)))
-        return level, game_spread(level, DEFAULT_SETTINGS)
+        return level, game_spread(level, settings)
 
     level, spread = parameters(None)
     return replace(
