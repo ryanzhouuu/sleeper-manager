@@ -23,7 +23,7 @@ _TIMEOUT_SECONDS = 15
 
 
 class SignInError(Exception):
-    """`reason` is "expired", "unavailable" or "unverified"."""
+    """`reason` is "expired", "unavailable", "unverified" or "cancelled"."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)

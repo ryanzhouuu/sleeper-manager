@@ -1,4 +1,4 @@
-"""Serve public reads, owner controls, Cron, and planning queues.
+"""Serve sign-in, gated reads and controls, Cron, and planning queues.
 
 Cron captures forecasts and publishes wakes; queue consumers execute durable due work.
 Bindings and secrets come from the Worker environment.
@@ -8,6 +8,7 @@ import json
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
+from sleeper_manager.cloudflare.auth_routes import sign_in
 from sleeper_manager.cloudflare.form_pages import json_page
 from sleeper_manager.cloudflare.home import build_home
 from sleeper_manager.cloudflare.manager_routes import manage
@@ -57,6 +58,9 @@ class Default(_WorkerEntrypoint):  # type: ignore[misc]
         parsed = urlparse(request.url)
         if parsed.path == "/health":
             return Response.json({"status": "ok"})
+        if parsed.path.startswith("/auth/"):
+            reply = await sign_in(request, self.env, fetch, now=datetime.now(UTC))
+            return Response(reply.body, status=reply.status, headers=reply.headers)
         if parsed.path.startswith("/manage"):
             form = await manage(request, self.env, fetch, now=datetime.now(UTC))
             if request.headers.get("accept") == "application/json":
