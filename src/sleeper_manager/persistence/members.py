@@ -1,0 +1,158 @@
+"""League members, the teams they claim, and their browser sessions.
+
+A Google account is identified by its permanent `sub`; name and email only describe it.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from hashlib import sha256
+from secrets import token_urlsafe
+from typing import Any, Self
+from uuid import uuid4
+
+from sleeper_manager.persistence.d1 import D1StateRepository
+
+SESSION_LENGTH = timedelta(days=30)
+_ACTIVITY_STEP = timedelta(hours=1)
+
+
+@dataclass(frozen=True, slots=True)
+class GoogleProfile:
+    sub: str
+    email: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class Member:
+    """`team_name` is the claimed team, which may still be waiting or declined."""
+
+    member_id: str
+    email: str
+    name: str
+    role: str
+    status: str
+    sleeper_user_id: str | None
+    team_name: str | None
+    finder: bool
+    claimed_at: str | None
+    last_active_at: str
+
+    @classmethod
+    def from_row(cls, row: Mapping[str, Any]) -> Self:
+        return cls(
+            member_id=row["member_id"],
+            email=row["email"],
+            name=row["name"],
+            role=row["role"],
+            status=row["status"],
+            sleeper_user_id=row["sleeper_user_id"],
+            team_name=row["team_name"],
+            finder=bool(row["finder"]),
+            claimed_at=row["claimed_at"],
+            last_active_at=row["last_active_at"],
+        )
+
+    @property
+    def approved(self) -> bool:
+        return self.status == "approved"
+
+    @property
+    def commissioner(self) -> bool:
+        return self.role == "commissioner"
+
+    @property
+    def can_search(self) -> bool:
+        return self.commissioner or (self.approved and self.finder)
+
+    @property
+    def label(self) -> str:
+        return self.team_name or self.name
+
+
+class D1Members(D1StateRepository):
+    """Every permission change is one statement or batch, so a request never sees half of it."""
+
+    async def sign_in(
+        self,
+        profile: GoogleProfile,
+        *,
+        commissioner_email: str,
+        owner_user_id: str,
+        now: datetime,
+    ) -> Member:
+        """Find or create the member. The configured email becomes commissioner once."""
+        await self._run(
+            "INSERT INTO members (member_id,google_sub,email,name,created_at,last_active_at) "
+            "VALUES (?,?,?,?,?,?) ON CONFLICT (google_sub) DO UPDATE SET "
+            "email=excluded.email,name=excluded.name,last_active_at=excluded.last_active_at",
+            uuid4().hex,
+            profile.sub,
+            profile.email,
+            profile.name,
+            now.isoformat(),
+            now.isoformat(),
+        )
+        configured = commissioner_email.strip().casefold()
+        if configured and profile.email.casefold() == configured:
+            await self._run(
+                "UPDATE members SET role='commissioner',status='approved',sleeper_user_id=?,"
+                "team_name=NULL,approved_at=? WHERE google_sub=? "
+                "AND NOT EXISTS (SELECT 1 FROM members WHERE role='commissioner')",
+                owner_user_id,
+                now.isoformat(),
+                profile.sub,
+            )
+        row = await self._first("SELECT * FROM members WHERE google_sub=?", profile.sub)
+        return Member.from_row(self._mapping(row))
+
+    async def start_session(self, member_id: str, now: datetime) -> str:
+        token = token_urlsafe(32)
+        await self._database.batch(
+            [
+                self._statement(
+                    "DELETE FROM member_sessions WHERE expires_at<=?", (now.isoformat(),)
+                ),
+                self._statement(
+                    "INSERT INTO member_sessions (token_hash,member_id,created_at,expires_at) "
+                    "VALUES (?,?,?,?)",
+                    (
+                        _hashed(token),
+                        member_id,
+                        now.isoformat(),
+                        (now + SESSION_LENGTH).isoformat(),
+                    ),
+                ),
+            ]
+        )
+        return token
+
+    async def viewer(self, token: str, now: datetime) -> Member | None:
+        """The member behind a live session, noting their activity at most once an hour."""
+        row = await self._first(
+            "SELECT members.* FROM member_sessions JOIN members USING (member_id) "
+            "WHERE token_hash=? AND expires_at>?",
+            _hashed(token),
+            now.isoformat(),
+        )
+        if row is None:
+            return None
+        if now - datetime.fromisoformat(row["last_active_at"]) >= _ACTIVITY_STEP:
+            row["last_active_at"] = now.isoformat()
+            await self._run(
+                "UPDATE members SET last_active_at=? WHERE member_id=?",
+                row["last_active_at"],
+                row["member_id"],
+            )
+        return Member.from_row(row)
+
+    async def end_session(self, token: str) -> None:
+        await self._run("DELETE FROM member_sessions WHERE token_hash=?", _hashed(token))
+
+
+def _hashed(token: str) -> str:
+    return sha256(token.encode()).hexdigest()
+
+
+__all__ = ("SESSION_LENGTH", "D1Members", "GoogleProfile", "Member")
