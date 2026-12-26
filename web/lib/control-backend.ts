@@ -3,7 +3,7 @@ import { parseControlDocument } from "./control-document";
 import type { ControlDocument } from "./control-types";
 import { parseGameLog } from "./game-log";
 import { parseLeagueTrades } from "./league-trades";
-import { parseTeams } from "./members";
+import { parseMembers, parseTeams } from "./members";
 import { parseTrades, parseTradeSetup } from "./trade";
 import { parseFinder } from "./trade-finder";
 import { parseViewer } from "./viewer";
@@ -155,6 +155,8 @@ function parseDocument(value: unknown) {
       return parseTradeSetup(value);
     case "teams":
       return { status: "teams", teams: parseTeams(value) };
+    case "members":
+      return { status: "members", ...parseMembers(value) };
     case "viewer":
       return { status: "viewer", ...parseViewer(value) };
     default:

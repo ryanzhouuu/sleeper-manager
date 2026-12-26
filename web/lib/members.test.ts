@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { member } from "@/test/viewers";
-import { claimTeam, fetchTeams, parseTeams } from "./members";
+import { MEMBERS } from "@/test/members";
+import {
+  changeMember,
+  claimTeam,
+  fetchMembers,
+  fetchTeams,
+  parseMembers,
+  parseTeams,
+  type MemberChange,
+} from "./members";
 
 const fetchMock = vi.fn<typeof fetch>();
 const TEAMS = [
@@ -91,5 +100,63 @@ describe("claiming", () => {
       ended: true,
     });
     expect(await claimTeam(7)).toMatchObject({ status: "error" });
+  });
+});
+
+describe("managing members", () => {
+  const document = { status: "members", ...MEMBERS };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists people, and keeps working while open teams are unknown", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ ...document, open: null, extra: 1 }),
+    );
+
+    expect(await fetchMembers()).toEqual({
+      status: "ok",
+      data: { ...MEMBERS, open: null },
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe("/manage/api/members");
+  });
+
+  it.each([
+    { waiting: null },
+    { joined: [{ ...MEMBERS.joined[0], finder: "yes" }] },
+    { waiting: [{ ...MEMBERS.waiting[0], claimed_at: null }] },
+    { open: "all" },
+  ])("rejects unusable members: %#", (damage) => {
+    expect(() => parseMembers({ ...document, ...damage })).toThrow();
+  });
+
+  it.each<[MemberChange, Record<string, string>]>([
+    [
+      { action: "approve", id: "w1", claimed_at: "then" },
+      { action: "approve", id: "w1", claimed_at: "then" },
+    ],
+    [
+      { action: "remove", id: "m1" },
+      { action: "remove", id: "m1" },
+    ],
+    [
+      { action: "finder", id: "m1", allowed: false },
+      { action: "finder", id: "m1", allowed: "false" },
+    ],
+  ])("sends a change with a fresh proof: %#", async (change, fields) => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ status: "viewer", ...member }))
+      .mockResolvedValueOnce(Response.json(document));
+
+    expect(await changeMember(change)).toEqual({ status: "ok", data: MEMBERS });
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("/manage/api/members");
+    expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
+      csrf: "proof",
+      ...fields,
+    });
   });
 });

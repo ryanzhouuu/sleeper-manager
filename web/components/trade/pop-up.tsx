@@ -7,12 +7,15 @@ export function PopUp({
   title,
   button,
   className,
+  disabled = false,
   children,
 }: {
   /** Names the dialog, and the button too when that shows only an icon. */
   title: string;
   button: ReactNode;
   className: string;
+  disabled?: boolean;
+  /** A `method="dialog"` form inside closes the dialog. */
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -25,6 +28,7 @@ export function PopUp({
         className={className}
         aria-label={title}
         title={title}
+        disabled={disabled}
         onClick={() => dialog.current?.showModal()}
       >
         {button}

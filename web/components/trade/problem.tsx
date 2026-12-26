@@ -17,15 +17,17 @@ export function Problem({
   action,
   onAction,
   disabled = false,
+  next,
 }: {
   text: string;
   action: string;
   onAction: () => void;
   disabled?: boolean;
+  next?: string;
 }) {
   return (
     <div className="override">
-      <Notice text={text} />
+      <Notice text={text} next={next} />
       {text === SESSION_ENDED ? null : (
         <button type="button" onClick={onAction} disabled={disabled}>
           {action}
