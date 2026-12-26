@@ -108,6 +108,8 @@ export interface Period extends Change {
 interface RosterMoves {
   dropped: NamedPlayer[];
   added: NamedPlayer[];
+  /** How many of these players must move to IR; absent on older results. */
+  reserve?: { count: number; options: NamedPlayer[] };
 }
 
 export interface ReturnAssumption extends NamedPlayer {

@@ -86,7 +86,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -179,7 +183,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -294,7 +302,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -387,7 +399,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -503,7 +519,11 @@
                   "name": "Player d"
                 }
               ],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -592,7 +612,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -707,7 +731,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -800,7 +828,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -915,7 +947,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1008,7 +1044,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1123,7 +1163,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1216,7 +1260,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1331,7 +1379,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1424,7 +1476,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1539,7 +1595,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,
@@ -1632,7 +1692,11 @@
             ],
             "changes": {
               "dropped": [],
-              "added": []
+              "added": [],
+              "reserve": {
+                "count": 0,
+                "options": []
+              }
             },
             "simulations": {
               "total": 200,

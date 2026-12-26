@@ -117,6 +117,82 @@ def test_arriving_reserve_player_takes_an_active_spot_otherwise(full: bool) -> N
     assert mine.dropped == mine.added == ()
 
 
+def _injured(*players: str) -> Callable[[str], bool]:
+    return lambda player: player in players
+
+
+STASHED = TeamRoster(6, "Mine", ("a", "b", "c", "d"), ("r",))
+
+
+@pytest.mark.parametrize(
+    ("injured", "options"),
+    [(("b",), ("b",)), (("b", "d"), ("b", "d")), (("w",), ("w",)), (("d", "w"), ("d", "w"))],
+)
+def test_sending_a_reserve_player_lets_an_injured_one_take_his_spot(
+    injured: tuple[str, ...], options: tuple[str, ...]
+) -> None:
+    """Players who stayed and players who just arrived can both move."""
+    mine, theirs = _trade(["r"], ["w"], mine=STASHED, reserve_ok=_injured(*injured))
+
+    assert (mine.dropped, mine.added) == ((), ())
+    assert (mine.reserve_moves, mine.reserve_options) == (1, options)
+    assert {*mine.roster.active, *mine.roster.reserve} == {"a", "b", "c", "d", "w"}
+    assert (theirs.reserve_moves, theirs.reserve_options) == (0, ())
+
+
+def test_sending_a_reserve_player_forces_a_drop_when_nobody_can_take_his_spot() -> None:
+    mine, _ = _trade(["r"], ["w"], mine=STASHED)
+
+    assert mine.dropped == ("d",)
+    assert (mine.reserve_moves, mine.reserve_options) == (0, ())
+
+
+def test_occupied_reserve_spot_does_not_prevent_a_drop() -> None:
+    mine, _ = _trade(["a"], ["w", "x"], mine=STASHED, reserve_ok=_injured("b", "d"))
+
+    assert mine.dropped == ("d",)
+    assert mine.reserve_moves == 0
+
+
+def test_even_swap_within_the_limit_needs_no_reserve_move() -> None:
+    mine, _ = _trade(["a"], ["w"], reserve_ok=_injured("b"))
+
+    assert (mine.dropped, mine.reserve_moves, mine.reserve_options) == ((), 0, ())
+
+
+def test_reserve_move_comes_after_a_named_drop() -> None:
+    mine, _ = _trade(["r"], ["w"], mine=STASHED, reserve_ok=_injured("b"), my_drops=["c"])
+
+    assert mine.dropped == ("c",)
+    assert (mine.added, mine.reserve_moves) == ((), 0)
+
+
+@pytest.mark.parametrize(
+    ("injured", "dropped", "options"),
+    [
+        (("d",), ("c",), ("d",)),
+        (("b", "d"), ("d",), ("b",)),
+        (("a", "b", "d"), ("d",), ("a", "b")),
+    ],
+)
+def test_drop_beside_a_reserve_move_leaves_someone_to_move(
+    injured: tuple[str, ...], dropped: tuple[str, ...], options: tuple[str, ...]
+) -> None:
+    mine, _ = _trade(["r"], ["w", "x"], mine=STASHED, reserve_ok=_injured(*injured))
+
+    assert mine.dropped == dropped
+    assert (mine.reserve_moves, mine.reserve_options) == (1, options)
+
+
+def test_every_open_reserve_spot_can_be_filled() -> None:
+    mine, _ = _trade(
+        ["r"], ["w", "x"], mine=STASHED, reserve_ok=_injured("a", "b", "c"), reserve_limit=2
+    )
+
+    assert mine.dropped == ()
+    assert (mine.reserve_moves, mine.reserve_options) == (2, ("a", "b", "c"))
+
+
 def test_trade_does_not_fill_spots_that_were_already_empty() -> None:
     short = TeamRoster(6, "Mine", ("a", "b", "c"), ())
 

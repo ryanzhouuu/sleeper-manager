@@ -16,11 +16,17 @@ class TradeRosterError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class RosterChange:
-    """A team after the trade; ``dropped`` and ``added`` exclude the traded players."""
+    """A team after the trade; ``dropped`` and ``added`` exclude the traded players.
+
+    ``reserve_moves`` of the ``reserve_options`` must still move to reserve. They stay in
+    ``roster.active``, which may exceed the limit by that many, because the manager chooses.
+    """
 
     roster: TeamRoster
     dropped: tuple[str, ...]
     added: tuple[str, ...]
+    reserve_moves: int = 0
+    reserve_options: tuple[str, ...] = ()
 
 
 def apply_trade(
@@ -88,15 +94,24 @@ def apply_exchange(
         active = [player for player in active if player not in drops]
         reserve = [player for player in reserve if player not in drops]
         dropped = list(drops)
-        while len(active) > active_limit:
-            settled = [player for player in active if player not in arriving]
-            worst = min(settled or active, key=lambda player: value.get(player, 0.0))
+        excess = len(active) - active_limit
+        options = [player for player in active if reserve_ok(player)] if excess > 0 else []
+        moves = min(max(excess, 0), max(reserve_limit - len(reserve), 0), len(options))
+        while len(active) > active_limit + moves:
+            spare = active
+            if len(options) == moves:
+                spare = [player for player in active if player not in options]
+            settled = [player for player in spare if player not in arriving]
+            worst = min(settled or spare, key=lambda player: value.get(player, 0.0))
             active.remove(worst)
             dropped.append(worst)
+            options = [player for player in options if player != worst]
         return RosterChange(
             TeamRoster(team.roster_id, team.name, tuple(active), tuple(reserve)),
             tuple(dropped),
             (),
+            moves,
+            tuple(options) if moves else (),
         )
 
     changes = {s.roster_id: settle(teams[s.roster_id], s.give, s.get, s.drops) for s in sides}

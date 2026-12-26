@@ -101,7 +101,17 @@ export function moves(value: unknown): RosterMoves {
   return {
     dropped: list(found.dropped, named),
     added: list(found.added, named),
+    ...(found.reserve === undefined ? {} : { reserve: reserve(found.reserve) }),
   };
+}
+
+function reserve(value: unknown): NonNullable<RosterMoves["reserve"]> {
+  const found = row(value);
+  const count = number(found.count);
+  const options = list(found.options, named);
+  if (!Number.isSafeInteger(count) || count < 0 || count > options.length)
+    throw new Error("Invalid reserve moves");
+  return { count, options };
 }
 
 export function side(value: unknown): { roster_id: number; name: string } {

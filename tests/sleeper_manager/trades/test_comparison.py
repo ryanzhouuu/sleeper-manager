@@ -156,8 +156,30 @@ def test_uneven_trade_lists_drops_and_pickups_by_name() -> None:
     assert document["changes"]["mine"] == {
         "dropped": [{"id": "b", "name": "Player b"}],
         "added": [],
+        "reserve": {"count": 0, "options": []},
     }
     assert document["changes"]["theirs"]["added"] == [{"id": "f", "name": "Player f"}]
+
+
+def test_open_reserve_spot_is_offered_to_every_injured_player_by_name() -> None:
+    levels = {"a": 30.0, "b": 10.0, "c": 5.0, "r": 20.0, "x": 40.0}
+    base = inputs(levels, mine=("a", "b", "c"))
+    trade_inputs = replace(
+        base,
+        mine=replace(base.mine, reserve=("r",)),
+        reserve_eligible=frozenset({"b", "c", "r"}),
+    )
+
+    document = _compare(trade_inputs, trade=request(give=("r",)))
+
+    assert document["changes"]["mine"] == {
+        "dropped": [],
+        "added": [],
+        "reserve": {
+            "count": 1,
+            "options": [{"id": "b", "name": "Player b"}, {"id": "c", "name": "Player c"}],
+        },
+    }
 
 
 def test_return_dates_are_listed_as_assumptions() -> None:

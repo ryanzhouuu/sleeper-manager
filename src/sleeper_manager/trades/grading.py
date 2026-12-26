@@ -314,7 +314,14 @@ def named(players: Sequence[str], inputs: TradeInputs) -> list[dict[str, str]]:
 
 
 def roster_moves(change: RosterChange, inputs: TradeInputs) -> dict[str, Any]:
-    return {"dropped": named(change.dropped, inputs), "added": named(change.added, inputs)}
+    return {
+        "dropped": named(change.dropped, inputs),
+        "added": named(change.added, inputs),
+        "reserve": {
+            "count": change.reserve_moves,
+            "options": named(change.reserve_options, inputs),
+        },
+    }
 
 
 def assumptions(players: Sequence[str], inputs: TradeInputs) -> list[dict[str, object]]:
