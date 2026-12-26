@@ -7,8 +7,10 @@ import json
 from datetime import datetime
 
 from sleeper_manager.persistence.d1 import D1StateRepository
-from sleeper_manager.persistence.trade_analyses import analysis_document
+from sleeper_manager.persistence.trade_analyses import analysis_document, analysis_state
+from sleeper_manager.trades.usage import Run, deal
 
+RUNS_PER_PAGE = 25
 _LIST_LENGTH = 10
 _ANALYSIS = (
     "analysis.analysis_id,analysis.request_json,analysis.status,analysis.result_json,"
@@ -102,13 +104,116 @@ class D1TradeRuns(D1StateRepository):
                 )
         return found
 
-    async def people(self) -> list[dict[str, str]]:
-        """Everyone with an offer, including people who have since been removed."""
+    async def people(self, tool: str | None = "offer") -> list[dict[str, str]]:
+        """Everyone who used a tool, or any tool, including people who were since removed."""
         rows = await self._all(
             f"SELECT member_id AS id,{_LABEL} AS name FROM members WHERE member_id IN "
-            "(SELECT member_id FROM trade_runs WHERE tool='offer') ORDER BY name,id"
+            "(SELECT member_id FROM trade_runs WHERE ?='' OR tool=?) ORDER BY name,id",
+            tool or "",
+            tool or "",
         )
         return [{"id": row["id"], "name": row["name"]} for row in map(self._mapping, rows)]
 
+    async def usage(self, league_id: str, now: datetime, since: datetime | None) -> list[Run]:
+        """Every run since a moment, without its result, which can be large."""
+        rows = await self._all(
+            f"SELECT member_id,{_LABEL} AS name,tool,roster_id,started,ran_at,request_json,"
+            "analysis.status,analysis.error,analysis.created_at,analysis.started_at,"
+            "analysis.finished_at FROM trade_runs JOIN members USING (member_id) "
+            "JOIN trade_analyses AS analysis USING (analysis_id) "
+            "WHERE analysis.league_id=? AND ran_at>=? ORDER BY ran_at",
+            league_id,
+            since.isoformat() if since else "",
+        )
+        runs = []
+        for row in map(self._mapping, rows):
+            state, error = analysis_state(row, now)
+            runs.append(
+                Run(
+                    member_id=row["member_id"],
+                    name=row["name"],
+                    tool=row["tool"],
+                    roster_id=row["roster_id"],
+                    started=bool(row["started"]),
+                    ran_at=datetime.fromisoformat(row["ran_at"]),
+                    state=state,
+                    error=error,
+                    request=json.loads(row["request_json"]),
+                    created_at=datetime.fromisoformat(row["created_at"]),
+                    started_at=_moment(row["started_at"]),
+                    finished_at=_moment(row["finished_at"]),
+                )
+            )
+        return runs
 
-__all__ = ("D1TradeRuns",)
+    async def value_seconds(self, league_id: str, since: datetime | None) -> float:
+        """Compute spent on player values since a moment, or since the first account."""
+        row = await self._first(
+            "SELECT COALESCE(SUM(julianday(finished_at)-julianday(started_at)),0)*86400 AS spent "
+            "FROM trade_analyses WHERE league_id=? "
+            "AND json_extract(request_json,'$.mode')='league_values' "
+            "AND created_at>=MAX(?,(SELECT MIN(created_at) FROM members))",
+            league_id,
+            since.isoformat() if since else "",
+        )
+        return round(float(self._mapping(row)["spent"]), 1)
+
+    async def listed(
+        self, league_id: str, now: datetime, *, viewer_id: str, member_id: str, tool: str, page: int
+    ) -> tuple[list[dict[str, object]], bool]:
+        """One page of runs, newest first, and whether more follow. Empty filters match all."""
+        rows = await self._all(
+            f"SELECT analysis_id,trade_runs.member_id,{_LABEL} AS name,tool,ran_at,request_json,"
+            "analysis.status,analysis.error,analysis.created_at,analysis.started_at,"
+            "json_type(result_json,'$.error') IS NOT NULL AS refused,"
+            "json_array_length(result_json,'$.offers') AS deals,"
+            "COALESCE((SELECT period.value->>'$.change' "
+            "FROM json_each(result_json,'$.periods') AS period "
+            "WHERE period.value->>'$.key'='all'),"
+            "(SELECT period.value->>'$.change' FROM json_each(result_json,'$.grades') AS grade "
+            "JOIN json_each(grade.value,'$.periods') AS period "
+            "WHERE grade.value->>'$.roster_id'=trade_runs.roster_id "
+            "AND period.value->>'$.key'='all')) AS change "
+            "FROM trade_runs JOIN members USING (member_id) "
+            "JOIN trade_analyses AS analysis USING (analysis_id) WHERE analysis.league_id=? "
+            "AND (?='' OR trade_runs.member_id=?) AND (?='' OR tool=?) "
+            "ORDER BY ran_at DESC,trade_runs.rowid DESC LIMIT ? OFFSET ?",
+            league_id,
+            member_id,
+            member_id,
+            tool,
+            tool,
+            RUNS_PER_PAGE + 1,
+            page * RUNS_PER_PAGE,
+        )
+        runs = []
+        for row in map(self._mapping, rows[:RUNS_PER_PAGE]):
+            state, error = analysis_state(row, now)
+            outcome: dict[str, object] | None = None
+            if row["refused"]:
+                outcome = {"refused": True}
+            elif row["deals"] is not None:
+                outcome = {"deals": row["deals"]}
+            elif row["change"] is not None:
+                outcome = {"change": row["change"]}
+            runs.append(
+                {
+                    "id": row["analysis_id"],
+                    "name": row["name"],
+                    "you": row["member_id"] == viewer_id,
+                    "tool": row["tool"],
+                    "ran_at": row["ran_at"],
+                    "state": state,
+                    "error": error,
+                    **deal(json.loads(row["request_json"])),
+                    "outcome": outcome,
+                }
+            )
+        return runs, len(rows) > RUNS_PER_PAGE
+
+
+def _moment(text: str | None) -> datetime | None:
+    return datetime.fromisoformat(text) if text else None
+
+
+__all__ = ("RUNS_PER_PAGE", "D1TradeRuns")

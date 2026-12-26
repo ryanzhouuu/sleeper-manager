@@ -93,6 +93,22 @@ class D1TradeAnalyses(D1StateRepository):
         del document["request"]
         return document
 
+    async def saved_run(
+        self, league_id: str, analysis_id: str, now: datetime
+    ) -> tuple[str, dict[str, object]] | None:
+        """One offer or search with its request, and which tool made it."""
+        row = await self._first(
+            "SELECT analysis_id,request_json,status,result_json,error,created_at,started_at,"
+            "COALESCE(json_extract(request_json,'$.mode'),'offer') AS mode "
+            "FROM trade_analyses WHERE league_id=? AND analysis_id=? "
+            "AND mode IN ('offer','multi','finder')",
+            league_id,
+            analysis_id,
+        )
+        if row is None:
+            return None
+        return "search" if row["mode"] == "finder" else "offer", analysis_document(row, now)
+
     async def league_report(
         self, request: LeagueValues, now: datetime, *, saved_only: bool = False
     ) -> dict[str, object]:
