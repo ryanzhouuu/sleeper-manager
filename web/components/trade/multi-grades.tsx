@@ -3,6 +3,7 @@ import type { MultiDraft, MultiResult } from "@/lib/multi-offer";
 import type { TradeSetup } from "@/lib/trade";
 import { Delta } from "./delta";
 import { Assumed, GradeEvidence, GradeRange } from "./grade-evidence";
+import { reserveMove } from "./sides";
 import { AssumptionsForm } from "./trade-result";
 import { OfferValues } from "./trade-summary";
 
@@ -26,6 +27,7 @@ export function MultiGrades({
         {grades.map((grade) => {
           const overall = grade.periods.find((p) => p.key === "all")!;
           const yours = grade.roster_id === setup.you;
+          const reserve = reserveMove(grade.changes);
           return (
             <section className="team-grade" key={grade.roster_id}>
               <div className="section-head">
@@ -52,6 +54,7 @@ export function MultiGrades({
               {grade.changes.added.length > 0 ? (
                 <p>adds {grade.changes.added.map((p) => p.name).join(", ")}</p>
               ) : null}
+              {reserve ? <p>moves {reserve}</p> : null}
               <details className="day">
                 <summary className="label">
                   grade details · {grade.name}

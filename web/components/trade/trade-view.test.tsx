@@ -318,12 +318,17 @@ describe("analyses", () => {
     ];
     done.result.changes.mine.dropped = [{ id: "b", name: "Bench Guard" }];
     done.result.changes.theirs.added = [{ id: "f", name: "Free Agent" }];
+    done.result.changes.mine.reserve = {
+      count: 2,
+      options: ["Ann", "Bo", "Cy"].map((name) => ({ id: name, name })),
+    };
 
     const html = render({ analyses: [done], selectedId: "done1" });
 
     expect(html).toContain("X plays 60%");
     expect(html).toContain("you drop: Bench Guard");
     expect(html).toContain("them adds: Free Agent");
+    expect(html).toContain("you move 2 of Ann, Bo, or Cy to IR");
   });
 
   it("explains when no tested change reversed the projection", () => {

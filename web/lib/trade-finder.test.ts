@@ -39,6 +39,16 @@ describe("parseFinder", () => {
     expect(result.player_values.trade_values?.a).toBe(36);
   });
 
+  it("reads a result saved before IR moves were listed", () => {
+    const job = damaged((job) => {
+      for (const { changes } of job.result.offers[0].grades)
+        delete (changes as Partial<typeof changes>).reserve;
+    });
+    const [offer] = (parseFinder(job).result as FinderResult).offers;
+
+    expect(offer.grades[0].changes).toEqual({ dropped: [], added: [] });
+  });
+
   it("reads a search without matches", () => {
     const job = damaged((job) => {
       job.result.offers = [];
@@ -88,6 +98,10 @@ describe("parseFinder", () => {
     [
       "named drops",
       (job) => (job.result.offers[0].draft.my_drops = ["d"] as never),
+    ],
+    [
+      "IR move",
+      (job) => (job.result.offers[0].grades[0].changes.reserve.count = 1),
     ],
     ["disparity", (job) => (job.result.offers[0].disparity = 25.1)],
     ["package total", (job) => (job.result.offers[0].totals.give = 0)],

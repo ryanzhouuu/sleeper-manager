@@ -105,7 +105,7 @@ export interface Period extends Change {
   after: number;
 }
 
-interface RosterMoves {
+export interface RosterMoves {
   dropped: NamedPlayer[];
   added: NamedPlayer[];
   /** How many of these players must move to IR; absent on older results. */

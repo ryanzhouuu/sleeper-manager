@@ -52,7 +52,15 @@ function saved() {
             name: setup.teams[i].name,
             give: s.give.map(named),
             get: s.get.map(named),
-            changes: { dropped: [], added: [] },
+            changes: {
+              dropped: [],
+              added: [],
+              reserve: {
+                count: i === 0 ? 2 : 0,
+                options:
+                  i === 0 ? ["Ann", "Bo"].map((id) => ({ id, name: id })) : [],
+              },
+            },
             periods: result.periods,
             estimates: result.estimates,
             verdict: {
@@ -108,6 +116,7 @@ it("displays each destination, grade, pickup assumption and the saved offer", ()
     "hurts",
     "better in 65%",
     "gets Center",
+    "moves Ann and Bo to IR",
     "3 teams",
     "Pickups use roster ID order.",
   ])

@@ -4,7 +4,7 @@ import type { FinderOffer, FinderResult, Fit } from "@/lib/trade-finder";
 import { Delta } from "./delta";
 import { Assumed, GradeEvidence, GradeRange } from "./grade-evidence";
 import { PlayerValues } from "./player-values";
-import { did, teamName, type NamedSide } from "./sides";
+import { did, reserveMove, teamName, type NamedSide } from "./sides";
 
 export const FIT_LABELS: Record<Fit, string> = {
   strong: "Strong fit",
@@ -81,6 +81,7 @@ function TeamSide({
   result: FinderResult;
 }) {
   const { dropped, added } = grade.changes;
+  const reserve = reserveMove(grade.changes);
   const moves = [
     [did(side, "drop"), dropped],
     [did(side, "add"), added],
@@ -108,6 +109,11 @@ function TeamSide({
           </p>
         ) : null,
       )}
+      {reserve ? (
+        <p className="pick-detail">
+          {did(side, "move")} {reserve}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -151,6 +151,24 @@ describe("browsing offers", () => {
     expect(html).not.toContain("version 1");
   });
 
+  it("lists everyone who could move to IR and picks nobody", () => {
+    const [offer] = structuredClone(result.offers);
+    const options = ["Kyrie", "Luka", "Darryn"].map((name) => ({
+      id: name,
+      name,
+    }));
+    offer.grades[0].changes.reserve = { count: 1, options };
+    offer.grades[1].changes.reserve = {
+      count: 1,
+      options: options.slice(0, 1),
+    };
+    const html = render(finished({ offers: [offer] }));
+
+    expect(html).toContain("you move one of Kyrie, Luka, or Darryn to IR");
+    expect(html).toContain("Team 3 moves Kyrie to IR");
+    expect(render()).not.toContain("to IR");
+  });
+
   it("holds both full grades without another request", () => {
     const html = render();
     const details = html.slice(html.indexOf("full analysis"));

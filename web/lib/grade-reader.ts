@@ -1,7 +1,12 @@
 /** Strict readers for the grades that offers, multi-team trades and searches share. */
 import { tradeValues } from "./league-trades";
 import type { TeamGrade } from "./multi-offer";
-import type { NamedPlayer, ReturnAssumption, TradeResult } from "./trade";
+import type {
+  NamedPlayer,
+  ReturnAssumption,
+  RosterMoves,
+  TradeResult,
+} from "./trade";
 
 export const PERIOD_KEYS = ["next_two", "regular", "playoffs", "all"] as const;
 export const ESTIMATE_KEYS = ["blend", "forecast", "season"] as const;
@@ -15,7 +20,6 @@ export const VERDICT_CODES = [
 export const RETURN_SOURCES = ["yours", "espn", "assumed"] as const;
 
 type Change = TradeResult["their_change"];
-type RosterMoves = TradeResult["changes"]["mine"];
 
 type Row = Record<string, unknown>;
 

@@ -12,7 +12,7 @@ import type {
   TradeSetup,
 } from "@/lib/trade";
 import { Delta } from "./delta";
-import { did, resultSides } from "./sides";
+import { did, reserveMove, resultSides } from "./sides";
 import { OfferValues, TradeSummary } from "./trade-summary";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
@@ -73,6 +73,14 @@ export function ResultBlock({
       {moves.map(([label, players]) =>
         players.length > 0 ? (
           <p key={label}>{`${label}: ${names(players)}`}</p>
+        ) : null,
+      )}
+      {[
+        [sides.first, reserveMove(mine)] as const,
+        [sides.second, reserveMove(theirs)] as const,
+      ].map(([side, reserve]) =>
+        reserve ? (
+          <p key={side.name}>{`${did(side, "move")} ${reserve}`}</p>
         ) : null,
       )}
       <Periods result={result} />
