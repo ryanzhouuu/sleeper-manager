@@ -130,3 +130,31 @@ export function formatTotals(before: number | null, after: number): string {
 export function formatPercent(fraction: number): string {
   return `${Math.round(fraction * 100)}%`;
 }
+
+/** A date and time, in the reader's own zone unless one is given. */
+export function formatMoment(moment: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(moment));
+}
+
+export interface RanBy {
+  name: string;
+  you: boolean;
+  ran_at: string;
+}
+
+const NAMES = new Intl.ListFormat("en-US");
+
+/** Who ran something, earliest first, and when it was last run. */
+export function ranBy(by: readonly RanBy[], timeZone?: string): string {
+  const names = by.map(({ name, you }) => (you ? "you" : name));
+  const last = by.at(-1);
+  return last
+    ? `${NAMES.format(names)}, ${formatMoment(last.ran_at, timeZone)}`
+    : "";
+}

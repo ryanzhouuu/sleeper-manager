@@ -59,6 +59,18 @@ describe("reads", () => {
     ]);
   });
 
+  it("asks for one person's offers", async () => {
+    fetchMock.mockResolvedValue(Response.json(tradesFixture));
+
+    await fetchTrades("m1");
+    await fetchTrades("");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/manage/api/trades?member=m1",
+      "/manage/api/trades",
+    ]);
+  });
+
   it("asks for one player's games", async () => {
     fetchMock.mockResolvedValue(Response.json(logFixture));
 

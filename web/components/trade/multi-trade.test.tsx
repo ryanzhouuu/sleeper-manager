@@ -92,10 +92,14 @@ function render(offer: MultiDraft) {
         selectedId: "three",
         message: null,
         submitting: false,
+        people: null,
+        member: "",
+        opened: null,
         stopped: null,
       }}
       onReload={vi.fn()}
       onDraft={vi.fn()}
+      onMember={vi.fn()}
       onAnalyze={vi.fn()}
       onSelect={vi.fn()}
       onReport={vi.fn()}

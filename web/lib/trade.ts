@@ -1,4 +1,5 @@
 /** Trade documents from the Worker, checked strictly so a bad one never renders as advice. */
+import type { RanBy } from "./format";
 import { exchangeIssue, type Offer, type MultiResult } from "./multi-offer";
 import { savedReport, type SavedReport } from "./league-trades";
 import {
@@ -47,6 +48,11 @@ const FLIP_KINDS = ["level", "games"] as const;
 
 export type PeriodKey = (typeof PERIOD_KEYS)[number];
 export type EstimateKey = (typeof ESTIMATE_KEYS)[number];
+
+export interface NamedPerson {
+  id: string;
+  name: string;
+}
 
 export interface NamedPlayer {
   id: string;
@@ -164,11 +170,15 @@ export interface Analysis {
   request: Offer;
   result: TradeResult | MultiResult | TradeRefusal | null;
   error: string | null;
+  /** Earliest first; empty for offers saved before accounts. */
+  by: RanBy[];
 }
 
 export interface Trades {
   status: "trades";
   analyses: Analysis[];
+  /** Everyone who has analyzed an offer. Only the commissioner gets this. */
+  people?: NamedPerson[];
 }
 
 export function parseRefusal(value: unknown): TradeRefusal {
@@ -284,6 +294,17 @@ export function parseDraft(value: unknown): Offer {
   };
 }
 
+export function ranByList(value: unknown): RanBy[] {
+  return list(value, (item) => {
+    const run = row(item);
+    return {
+      name: text(run.name),
+      you: boolean(run.you),
+      ran_at: text(run.ran_at),
+    };
+  });
+}
+
 export function parseTrades(value: unknown): Trades {
   const document = row(value);
   if (document.status !== "trades") throw new Error("Unknown document");
@@ -304,8 +325,12 @@ export function parseTrades(value: unknown): Trades {
         request,
         result,
         error: nullable(analysis.error, text),
+        by: ranByList(analysis.by),
       };
     }),
+    ...(document.people === undefined
+      ? {}
+      : { people: list(document.people, named) }),
   };
 }
 

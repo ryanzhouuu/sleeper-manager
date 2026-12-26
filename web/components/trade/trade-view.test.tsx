@@ -15,6 +15,7 @@ const handlers = {
   onReport: vi.fn(),
   onReload: vi.fn(),
   onDraft: vi.fn(),
+  onMember: vi.fn(),
   onSelect: vi.fn(),
   onAnalyze: vi.fn(),
   onEdit: vi.fn(),
@@ -30,6 +31,9 @@ function render(changes: Partial<TradeState>, tab?: string): string {
     draft: emptyDraft(setup),
     selectedId: null,
     submitting: false,
+    people: null,
+    member: "",
+    opened: null,
     stopped: null,
     ...changes,
   };
@@ -416,6 +420,42 @@ describe("analyses", () => {
     expect(html).toContain("no other roster moves");
     for (const definition of ["middle 90%", "minus value sent"])
       expect(withoutDialog(html)).not.toContain(definition);
+  });
+});
+
+describe("who ran each offer", () => {
+  const moment = (at: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(at));
+
+  it("lists a member's own offers without names", () => {
+    const html = render({ analyses });
+
+    expect(html).toContain('<h2 class="label">your recent offers</h2>');
+    expect(html).not.toContain("by you");
+    expect(html).not.toContain("Free Agency");
+    expect(html).not.toContain("everyone");
+  });
+
+  it("tells the commissioner who and when, and filters by person", () => {
+    const html = render({
+      analyses,
+      people: [{ id: "m1", name: "Free Agency" }],
+      member: "m1",
+    });
+
+    expect(html).toContain('<h2 class="label">recent offers</h2>');
+    expect(html).toContain(`by Free Agency, ${moment("2026-12-22T17:50:00Z")}`);
+    expect(html).toContain(
+      `by Free Agency and you, ${moment("2026-12-22T17:58:00Z")}`,
+    );
+    expect(html.match(/<br\/>by /g)).toHaveLength(3);
+    expect(html).toContain('<option value="">everyone</option>');
+    expect(html).toContain('<option value="m1" selected="">Free Agency');
   });
 });
 

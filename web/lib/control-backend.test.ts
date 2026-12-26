@@ -173,6 +173,20 @@ describe("server-to-Worker controls", () => {
     },
   );
 
+  it("forwards only the person when reading offers", async () => {
+    fetchMock.mockImplementation(async () => Response.json(tradesFixture));
+
+    for (const query of ["?member=m1&league=x", ""])
+      await tradesGet(
+        new Request(`https://app.test/manage/api/trades${query}`),
+      );
+
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://worker.test/manage/trades?member=m1",
+      "https://worker.test/manage/trades",
+    ]);
+  });
+
   it("polls one search by its id and forwards nothing else", async () => {
     fetchMock.mockResolvedValue(Response.json(finderFixture));
 

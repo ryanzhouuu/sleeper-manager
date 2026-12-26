@@ -14,7 +14,9 @@ import {
 import { currentDraft } from "@/lib/trade-draft";
 import {
   LOADING,
+  withChosen,
   withLoaded,
+  withMember,
   withSubmitted,
   withTrades,
 } from "@/lib/trade-session";
@@ -45,18 +47,25 @@ export function TradeApp({ tab }: { tab?: string }) {
     };
   }, []);
 
+  const { member } = state;
   useEffect(() => {
     if (!waiting) return;
     return watchTrades(
-      fetchTrades,
-      (trades) => setState((current) => withTrades(current, trades)),
+      () => fetchTrades(member),
+      (trades) => setState((current) => withTrades(current, trades, member)),
       document,
     );
-  }, [waiting]);
+  }, [waiting, member]);
 
   function reload() {
     setState((current) => ({ ...current, phase: "loading" }));
     void load();
+  }
+
+  async function onMember(chosen: string) {
+    setState((current) => withMember(current, chosen));
+    const trades = await fetchTrades(chosen);
+    setState((current) => withChosen(current, chosen, member, trades));
   }
 
   async function onAnalyze(draft: Offer) {
@@ -99,6 +108,7 @@ export function TradeApp({ tab }: { tab?: string }) {
       onDraft={(draft) =>
         setState((current) => ({ ...current, draft, message: null }))
       }
+      onMember={(chosen) => void onMember(chosen)}
       onSelect={onSelect}
       onAnalyze={(draft) => void onAnalyze(draft)}
       onEdit={(draft) =>

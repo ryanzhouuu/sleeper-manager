@@ -15,7 +15,14 @@
         "start_week": 12
       },
       "result": null,
-      "error": null
+      "error": null,
+      "by": [
+        {
+          "name": "My Team",
+          "you": true,
+          "ran_at": "2026-12-22T18:00:00+00:00"
+        }
+      ]
     },
     {
       "id": "done1",
@@ -133,7 +140,19 @@
         },
         "warnings": ["No estimate for No Estimate; counted as zero."]
       },
-      "error": null
+      "error": null,
+      "by": [
+        {
+          "name": "Free Agency",
+          "you": false,
+          "ran_at": "2026-12-22T17:55:00+00:00"
+        },
+        {
+          "name": "My Team",
+          "you": true,
+          "ran_at": "2026-12-22T17:58:00+00:00"
+        }
+      ]
     },
     {
       "id": "gone1",
@@ -156,7 +175,14 @@
           "players": ["Jaren Jackson Jr."]
         }
       },
-      "error": null
+      "error": null,
+      "by": [
+        {
+          "name": "Free Agency",
+          "you": false,
+          "ran_at": "2026-12-22T17:50:00+00:00"
+        }
+      ]
     },
     {
       "id": "fail1",
@@ -172,7 +198,8 @@
         "start_week": 14
       },
       "result": null,
-      "error": "timed_out"
+      "error": "timed_out",
+      "by": []
     }
   ]
 }

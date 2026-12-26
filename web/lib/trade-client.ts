@@ -23,8 +23,10 @@ export function fetchSetup(): Promise<Loaded<TradeSetup>> {
   return read("/manage/api/trade-setup", "trade_setup", parseTradeSetup);
 }
 
-export function fetchTrades(): Promise<Loaded<Trades>> {
-  return read("/manage/api/trades", "trades", parseTrades);
+/** Only the commissioner's choice of a person changes the answer. */
+export function fetchTrades(member = ""): Promise<Loaded<Trades>> {
+  const query = member && `?${new URLSearchParams({ member })}`;
+  return read(`/manage/api/trades${query}`, "trades", parseTrades);
 }
 
 export function fetchGameLog(player: string): Promise<Loaded<GameLog>> {

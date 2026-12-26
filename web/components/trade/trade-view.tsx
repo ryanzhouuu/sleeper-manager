@@ -7,7 +7,7 @@ import { isSearching } from "@/lib/finder-session";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
-import type { TradeState } from "@/lib/trade-session";
+import { selectedAnalysis, type TradeState } from "@/lib/trade-session";
 import { Notice } from "../notice";
 import { ExplainDialog } from "./explain-dialog";
 import { FinderForm } from "./finder-form";
@@ -34,6 +34,8 @@ export interface TradeHandlers {
   onReport: (report: SavedReport) => void;
   onReload: () => void;
   onDraft: (draft: Offer) => void;
+  /** List one person's offers, or everyone's when empty. */
+  onMember: (member: string) => void;
   onSelect: (analysis: Analysis) => void;
   onAnalyze: (draft: Offer) => void;
   /** Open an offer in the builder without analyzing it. */
@@ -75,7 +77,7 @@ export function TradeView({
     : ["offer", "league"];
   const view = views.includes(chosen) ? chosen : "offer";
   const search = finder.session.draft ?? emptyFinder(setup);
-  const selected = state.analyses.find(({ id }) => id === state.selectedId);
+  const selected = selectedAnalysis(state);
   return (
     <main className="page trade-page">
       <h1 className="visually-hidden">trades</h1>
@@ -170,9 +172,9 @@ export function TradeView({
                 />
               ) : null}
               <RecentOffers
-                analyses={state.analyses}
+                state={state}
                 setup={setup}
-                selectedId={state.selectedId}
+                onMember={handlers.onMember}
                 onSelect={handlers.onSelect}
               />
             </div>

@@ -1,22 +1,45 @@
-/** Saved offers, newest first; choosing one loads it back into the builder. */
+/** Saved offers, newest first; choosing one loads it back into the builder. Only the
+ *  commissioner is told who ran them. */
+import { ranBy } from "@/lib/format";
 import type { Analysis, TradeSetup } from "@/lib/trade";
+import type { TradeState } from "@/lib/trade-session";
 import { Delta } from "./delta";
 import { Headshot } from "./headshots";
 
 export function RecentOffers({
-  analyses,
+  state: { analyses, people, member, selectedId },
   setup,
-  selectedId,
+  onMember,
   onSelect,
 }: {
-  analyses: Analysis[];
+  state: Pick<TradeState, "analyses" | "people" | "member" | "selectedId">;
   setup: TradeSetup;
-  selectedId: string | null;
+  onMember: (member: string) => void;
   onSelect: (analysis: Analysis) => void;
 }) {
   return (
     <section className="block">
-      <h2 className="label">recent offers</h2>
+      {people ? (
+        <div className="offers-head">
+          <h2 className="label">recent offers</h2>
+          <label className="quiet-choice">
+            by
+            <select
+              value={member}
+              onChange={(event) => onMember(event.target.value)}
+            >
+              <option value="">everyone</option>
+              {people.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <h2 className="label">your recent offers</h2>
+      )}
       {analyses.length === 0 ? (
         <p>no trades analyzed yet.</p>
       ) : (
@@ -46,6 +69,12 @@ export function RecentOffers({
                   <span className="pick-detail">
                     {teamsTitle(analysis, setup)}, week{" "}
                     {analysis.request.start_week}
+                    {people && analysis.by.length > 0 ? (
+                      <>
+                        <br />
+                        by {ranBy(analysis.by)}
+                      </>
+                    ) : null}
                   </span>
                 </span>
                 <Outcome analysis={analysis} />

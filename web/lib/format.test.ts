@@ -8,6 +8,7 @@ import {
   groupGamesByDay,
   openDayKey,
   opponentLabel,
+  ranBy,
 } from "./format";
 import type { GameItem } from "./home";
 
@@ -112,5 +113,27 @@ describe("formatRecord", () => {
 describe("formatPointsFor", () => {
   it("labels season points", () => {
     expect(formatPointsFor(812.04)).toBe("812.0 pf");
+  });
+});
+
+describe("who ran something", () => {
+  const free = {
+    name: "Free Agency",
+    you: false,
+    ran_at: "2026-12-26T21:52:00+00:00",
+  };
+  const mine = { name: "My Team", you: true, ran_at: "2026-12-26T22:05:00Z" };
+
+  it("names a person and the moment", () => {
+    expect(ranBy([free], "America/Chicago")).toBe(
+      "Free Agency, Dec 26, 3:52 PM",
+    );
+    expect(ranBy([mine], "America/New_York")).toBe("you, Dec 26, 5:05 PM");
+  });
+
+  it("names everyone who shares a result, with the latest moment", () => {
+    expect(ranBy([free, mine], "America/Chicago")).toBe(
+      "Free Agency and you, Dec 26, 4:05 PM",
+    );
   });
 });

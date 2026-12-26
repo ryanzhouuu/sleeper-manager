@@ -8,6 +8,7 @@ import {
   type Choice,
   type FitFilter,
 } from "@/lib/finder-groups";
+import { formatMoment } from "@/lib/format";
 import { isSearching, type FinderSession } from "@/lib/finder-session";
 import type { TradeDraft, TradeSetup } from "@/lib/trade";
 import { isCurrent } from "@/lib/trade-draft";
@@ -119,7 +120,7 @@ function Offers({
           promising packages, so it can miss a good trade.
         </p>
         <p className="pick-detail">
-          Rosters and projections from {clock(result.computed_at)}.
+          Rosters and projections from {formatMoment(result.computed_at)}.
         </p>
         {result.warnings.map((warning) => (
           <p key={warning} className="pick-detail">
@@ -275,13 +276,4 @@ function packages({ grades: [mine] }: FinderOffer): string {
   const names = (players: { name: string }[]) =>
     players.map(({ name }) => name).join(", ");
   return `${names(mine.give)} for ${names(mine.get)}`;
-}
-
-function clock(moment: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(moment));
 }

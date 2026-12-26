@@ -1,6 +1,11 @@
-/** The owner's recent trade analyses. */
+/** Recent offers; the commissioner may ask for one person's. */
 import { forwardControl } from "@/lib/control-backend";
 
 export async function GET(request: Request) {
-  return forwardControl(request, "/manage/trades");
+  const member = new URL(request.url).searchParams.get("member");
+  return forwardControl(
+    request,
+    "/manage/trades",
+    member ? new URLSearchParams({ member }).toString() : undefined,
+  );
 }

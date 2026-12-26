@@ -38,6 +38,17 @@ describe("parseTrades", () => {
     expect(failed.error).toBe("timed_out");
   });
 
+  it("reads who ran an offer, and everyone who has only for the commissioner", () => {
+    const people = [{ id: "m1", name: "Free Agency" }];
+    const all = parseTrades({ ...tradesFixture, people });
+
+    expect(parseTrades(tradesFixture)).not.toHaveProperty("people");
+    expect(all.people).toEqual(people);
+    expect(all.analyses[2].by).toEqual([
+      { name: "Free Agency", you: false, ran_at: "2026-12-22T17:50:00+00:00" },
+    ]);
+  });
+
   it("keeps the first team when the offer names one", () => {
     const { trades } = finished();
     Object.assign(trades.analyses[1].request, { my_roster_id: 4 });

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
-import { parseTrades, parseTradeSetup } from "./trade";
+import type { Loaded } from "./loaded";
+import { parseTrades, parseTradeSetup, type Trades } from "./trade";
 import {
   LOADING,
+  selectedAnalysis,
+  withChosen,
   withLoaded,
+  withMember,
   withSubmitted,
   withTrades,
 } from "./trade-session";
@@ -16,6 +20,10 @@ const ready = withLoaded(
   { status: "ok", data: setup },
   { status: "ok", data: trades },
 );
+const none: Loaded<Trades> = {
+  status: "ok",
+  data: { ...trades, analyses: [] },
+};
 const ended = {
   status: "error",
   message: "Your session ended. Sign in again.",
@@ -77,5 +85,42 @@ describe("a trade session", () => {
       submitting: false,
       message: ended.message,
     });
+  });
+
+  it("shows one person's offers only while they are still chosen", () => {
+    const chosen = withMember(ready, "m1");
+
+    expect(chosen.member).toBe("m1");
+    expect(withTrades(chosen, none, "m1").analyses).toEqual([]);
+    expect(withTrades(chosen, none, "m2")).toEqual(chosen);
+  });
+
+  it("goes back to the earlier person when a choice cannot load", () => {
+    const offline = { status: "error", message: "offline" } as const;
+    const chosen = withMember(ready, "m1");
+
+    expect(withChosen(chosen, "m1", "", offline)).toEqual({
+      ...ready,
+      message: "offline",
+    });
+    expect(withChosen(ready, "m1", "", offline)).toEqual(ready);
+  });
+
+  it("keeps the open analysis when a filter leaves it out of the list", () => {
+    const open = { ...ready, selectedId: "done1" };
+
+    expect(selectedAnalysis(withTrades(open, none))?.id).toBe("done1");
+    expect(selectedAnalysis({ ...open, selectedId: null })).toBeUndefined();
+  });
+
+  it("returns to everyone after an analysis, as the Worker answers with everyone's", () => {
+    const { request } = trades.analyses[1];
+
+    expect(
+      withSubmitted(withMember(ready, "m1"), request, {
+        status: "ok",
+        data: trades,
+      }),
+    ).toMatchObject({ member: "", analyses: trades.analyses });
   });
 });

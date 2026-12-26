@@ -203,6 +203,17 @@
   padding-block: 0.25rem;
 }
 
+.offers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.offers-head .quiet-choice select {
+  width: 11rem;
+}
+
 .pickers .quiet-choice {
   margin-bottom: 0.375rem;
 }
