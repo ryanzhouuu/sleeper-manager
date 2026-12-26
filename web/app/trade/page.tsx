@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
+import { SiteNav } from "@/components/site-nav";
 import { TradeApp } from "@/components/trade/trade-app";
+import { Unreachable } from "@/components/unreachable";
+import { requirePage } from "@/lib/viewer-server";
 import "@fontsource/iosevka/700.css";
 import "./trade.css";
 import "./multi-trade.css";
 import "./game-log.css";
 import "./finder.css";
 
-export const metadata: Metadata = { title: "Trade · Lock In" };
+export const metadata: Metadata = { title: "Trades · Locksmith" };
 
-/** Rosters and offers load in the browser after sign-in, so this shell holds nothing private. */
-export default function TradePage() {
-  return <TradeApp />;
+export default async function TradePage() {
+  const viewer = await requirePage("/trade");
+  if (viewer === "unavailable") return <Unreachable />;
+  return (
+    <>
+      <SiteNav viewer={viewer} />
+      <TradeApp />
+    </>
+  );
 }

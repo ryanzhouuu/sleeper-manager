@@ -6,7 +6,6 @@ import { emptyFinder } from "@/lib/finder-draft";
 import { isSearching } from "@/lib/finder-session";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
-import Link from "next/link";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
 import { ExplainDialog } from "./explain-dialog";
 import { FinderForm } from "./finder-form";
@@ -218,9 +217,6 @@ function YourTeam({
 function Heading({ children }: { children?: ReactNode }) {
   return (
     <header className="trade-heading">
-      <Link className="nav-link" href="/">
-        ← dashboard
-      </Link>
       <h1 className="label">trade analyzer</h1>
       {children}
     </header>

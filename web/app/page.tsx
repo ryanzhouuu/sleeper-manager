@@ -1,0 +1,41 @@
+import { Doors } from "@/components/home/doors";
+import { Welcome } from "@/components/home/welcome";
+import { SiteNav } from "@/components/site-nav";
+import { Unreachable } from "@/components/unreachable";
+import { loadViewer } from "@/lib/viewer-server";
+import "./trade/trade.css";
+
+const PROBLEMS: Record<string, string> = {
+  cancelled: "Sign-in was cancelled.",
+  expired: "Sign-in expired. Try again.",
+  unavailable: "Google did not answer. Try again shortly.",
+  unverified: "Verify your Google email first.",
+  "not-set-up": "Sign-in is not set up yet.",
+};
+
+function problem(reason: string | string[] | undefined): string | null {
+  return typeof reason === "string" && Object.hasOwn(PROBLEMS, reason)
+    ? PROBLEMS[reason]
+    : null;
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const viewer = await loadViewer();
+  if (viewer === "unavailable") return <Unreachable />;
+  return (
+    <>
+      <SiteNav viewer={viewer} />
+      <main className="page trade-page">
+        {viewer.signed_in ? (
+          <Doors viewer={viewer} />
+        ) : (
+          <Welcome problem={problem((await searchParams)["sign-in"])} />
+        )}
+      </main>
+    </>
+  );
+}
