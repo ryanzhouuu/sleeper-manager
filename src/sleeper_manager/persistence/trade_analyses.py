@@ -87,7 +87,7 @@ class D1TradeAnalyses(D1StateRepository):
             league_id,
             _LIST_LENGTH,
         )
-        return [_document(row, now) for row in rows if isinstance(row, Mapping)]
+        return [analysis_document(row, now) for row in rows if isinstance(row, Mapping)]
 
     async def finder(
         self, league_id: str, analysis_id: str, now: datetime
@@ -102,7 +102,7 @@ class D1TradeAnalyses(D1StateRepository):
         )
         if row is None:
             return None
-        document = _document(row, now)
+        document = analysis_document(row, now)
         del document["request"]
         return document
 
@@ -128,7 +128,7 @@ class D1TradeAnalyses(D1StateRepository):
         data: dict[str, object] = {"status": "league_trades", "state": "empty", "result": None}
         if row is None:
             return data
-        state, _ = _state(row, now)
+        state, _ = analysis_state(row, now)
         data["state"] = state
         if state == "done":
             data["result"] = json.loads(row["result_json"])
@@ -144,7 +144,7 @@ def _encode(request: Offer | LeagueValues | FinderRequest) -> tuple[str, str]:
     return content, sha256(content.encode()).hexdigest()
 
 
-def _state(row: Mapping[str, Any], now: datetime) -> tuple[str, str | None]:
+def analysis_state(row: Mapping[str, Any], now: datetime) -> tuple[str, str | None]:
     """A job that died without reporting would otherwise look unfinished forever."""
     state, error = row["status"], row["error"]
     since = datetime.fromisoformat(row["started_at"] or row["created_at"])
@@ -153,8 +153,8 @@ def _state(row: Mapping[str, Any], now: datetime) -> tuple[str, str | None]:
     return state, error
 
 
-def _document(row: Mapping[str, Any], now: datetime) -> dict[str, object]:
-    state, error = _state(row, now)
+def analysis_document(row: Mapping[str, Any], now: datetime) -> dict[str, object]:
+    state, error = analysis_state(row, now)
     request = json.loads(row["request_json"])
     return {
         "id": row["analysis_id"],
@@ -166,4 +166,4 @@ def _document(row: Mapping[str, Any], now: datetime) -> dict[str, object]:
     }
 
 
-__all__ = ("D1TradeAnalyses",)
+__all__ = ("D1TradeAnalyses", "analysis_document", "analysis_state")
