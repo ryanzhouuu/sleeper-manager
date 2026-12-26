@@ -1,23 +1,20 @@
-"""Anyone can read rosters or analyze an offer; only the signed-in owner can search."""
+"""Trade routes answer for the configured league; only the commissioner can search."""
 
 import asyncio
 import json
 from datetime import timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from sleeper_manager.cloudflare.form_pages import FormPage
-from sleeper_manager.cloudflare.manager_auth import COOKIE_NAME, issue_session
 from sleeper_manager.cloudflare.manager_routes import manage
+from tests.sleeper_manager.cloudflare.access_support import add_member
 from tests.sleeper_manager.cloudflare.form_request_support import request as form_request
-from tests.sleeper_manager.cloudflare.test_manager_controls import SECRET
-from tests.sleeper_manager.persistence.test_d1 import FakeD1
+from tests.sleeper_manager.persistence.member_support import member_database
 from tests.sleeper_manager.persistence.test_manager_store import NOW as SESSION_TIME
 from tests.sleeper_manager.trades.fake_sources import FakeSources
 
-MIGRATION = Path("infra/cloudflare/migrations/0009_trade_analyses.sql")
 FORM = {
     "their_roster_id": "3",
     "give": "a",
@@ -43,10 +40,10 @@ class FakeQueue:
 
 @pytest.fixture
 def env() -> SimpleNamespace:
-    database = FakeD1()
-    asyncio.run(database.exec(MIGRATION.read_text()))
+    database = member_database()
+    _, owner = add_member(database, role="commissioner", team="U", name="my team")
     return SimpleNamespace(
-        MANAGER_ACCESS_KEY=SECRET,
+        owner=owner,
         SLEEPER_LEAGUE_ID="L",
         SLEEPER_USER_ID="U",
         sleeper_manager_state=database,
@@ -62,10 +59,11 @@ def _call(
     method: str = "GET",
     origin: str = "https://worker.test",
     values: dict[str, str] | None = None,
-    cookie: str = "",
+    cookie: str | None = None,
 ) -> FormPage:
+    """Calls come from the signed-in commissioner unless a cookie is given."""
     call = form_request(method, origin, values)
-    call.headers["cookie"] = cookie
+    call.headers["cookie"] = env.owner if cookie is None else cookie
     call.url = "https://worker.test" + path
     return asyncio.run(manage(call, env, sources or FakeSources(), now=SESSION_TIME))
 
@@ -79,21 +77,6 @@ def _post(
 ) -> FormPage:
     values = {name: value for name, value in {**FORM, **changes}.items() if value is not None}
     return _call(env, "/manage/trade", sources, method="POST", values=values)
-
-
-def test_trades_work_before_an_owner_key_is_configured(env: SimpleNamespace) -> None:
-    env.MANAGER_ACCESS_KEY = ""
-
-    assert _get(env, "/manage/trade-setup").status == 200
-    assert _post(env).status == 200
-
-
-def test_opening_trades_leaves_owner_controls_locked(env: SimpleNamespace) -> None:
-    session = _get(env, "/manage").data
-    override = _call(env, "/manage/override", method="POST", values={"action": "lockable"})
-
-    assert (session["signed_in"], session["csrf"]) == (False, None)
-    assert override.status == 403
 
 
 def test_setup_lists_every_team_with_the_owner_marked(env: SimpleNamespace) -> None:
@@ -301,7 +284,7 @@ def test_league_prices_share_the_queue_but_never_replace_offers(env: SimpleNames
 
 
 def test_unreadable_cache_does_not_block_rosters(env: SimpleNamespace) -> None:
-    env.sleeper_manager_state = None
+    env.sleeper_manager_state.connection.execute("DROP TABLE trade_analyses")
     data = _get(env, "/manage/trade-setup").data
     assert data["status"] == "trade_setup"
     assert "league_report" not in data
@@ -353,54 +336,27 @@ def finder(env: SimpleNamespace) -> SimpleNamespace:
     return env
 
 
-OWNER = f"{COOKIE_NAME}={issue_session(SECRET, SESSION_TIME)}"
-
-
-def _owner_get(env: SimpleNamespace, path: str) -> FormPage:
-    return _call(env, path, cookie=OWNER)
-
-
 def _find(
     env: SimpleNamespace,
     sources: FakeSources | None = None,
     *,
-    cookie: str = OWNER,
+    cookie: str | None = None,
     **changes: str | None,
 ) -> FormPage:
     form = {k: v for k, v in {**FINDER_FORM, **changes}.items() if v is not None}
     return _call(env, "/manage/trade", sources, method="POST", values=form, cookie=cookie)
 
 
-FORGED = f"{COOKIE_NAME}={issue_session('another key', SESSION_TIME)}"
-EXPIRED = f"{COOKIE_NAME}={issue_session(SECRET, SESSION_TIME - timedelta(days=31))}"
-
-
-@pytest.mark.parametrize("cookie", ["", FORGED, EXPIRED], ids=["none", "forged", "expired"])
-def test_search_needs_the_owner_and_queues_nothing_without_one(
-    finder: SimpleNamespace, cookie: str
-) -> None:
-    reply = _find(finder, cookie=cookie)
-
-    assert (reply.status, reply.data) == (403, {"status": "login", "rejected": False})
-    assert finder.TRADE_FINDER_QUEUE.bodies == []
-    rows = finder.sleeper_manager_state.connection.execute("SELECT * FROM trade_analyses")
-    assert rows.fetchall() == []
-
-
-def test_saved_search_is_only_read_by_the_owner(finder: SimpleNamespace) -> None:
+def test_searches_need_the_commissioner(finder: SimpleNamespace) -> None:
     path = f"/manage/trade-finder?id={_find(finder).data['id']}"
+    _, member = add_member(finder.sleeper_manager_state)
 
-    assert _call(finder, path).status == 403
-    assert _call(finder, path).data["status"] == "login"
-    assert _call(finder, path, cookie=OWNER).status == 200
-
-
-def test_search_stays_locked_without_a_configured_key(finder: SimpleNamespace) -> None:
-    finder.MANAGER_ACCESS_KEY = ""
-    unsigned = f"{COOKIE_NAME}={issue_session('', SESSION_TIME)}"
-
-    assert _find(finder, cookie=unsigned).status == 403
-    assert finder.TRADE_FINDER_QUEUE.bodies == []
+    for cookie, status in (("", 401), (member, 403)):
+        assert _call(finder, path, cookie=cookie).status == status
+        reply = _find(finder, cookie=cookie, give="b")
+        assert (reply.status, reply.data["status"]) == (status, "denied")
+    assert _get(finder, path).status == 200
+    assert len(finder.TRADE_FINDER_QUEUE.bodies) == 1
 
 
 def test_search_is_queued_apart_from_offers_and_polled_by_id(finder: SimpleNamespace) -> None:
@@ -410,7 +366,7 @@ def test_search_is_queued_apart_from_offers_and_polled_by_id(finder: SimpleNames
     assert (reply["status"], reply["state"], reply["result"]) == ("trade_finder", "queued", None)
     assert finder.TRADE_FINDER_QUEUE.bodies == [job_id]
     assert finder.TRADE_QUEUE.bodies == []
-    assert _owner_get(finder, f"/manage/trade-finder?id={job_id}").data == reply
+    assert _get(finder, f"/manage/trade-finder?id={job_id}").data == reply
     assert _get(finder, "/manage/trades").data["analyses"] == []
     assert _find(finder).data["id"] == job_id
     assert finder.TRADE_FINDER_QUEUE.bodies == [job_id]
@@ -498,7 +454,7 @@ def test_saved_search_stays_readable_after_searches_are_disabled(finder: SimpleN
     job_id = _find(finder).data["id"]
     finder.TRADE_FINDER_ENABLED = "0"
 
-    assert _owner_get(finder, f"/manage/trade-finder?id={job_id}").data["id"] == job_id
+    assert _get(finder, f"/manage/trade-finder?id={job_id}").data["id"] == job_id
 
 
 def test_setup_says_when_searches_are_enabled(finder: SimpleNamespace) -> None:
@@ -509,7 +465,7 @@ def test_setup_says_when_searches_are_enabled(finder: SimpleNamespace) -> None:
     "query", ["", "?id=", "?id=short", "?id=" + "A" * 32, "?id=" + "a" * 33, "?id=" + "%27" * 32]
 )
 def test_search_needs_a_well_formed_id(finder: SimpleNamespace, query: str) -> None:
-    assert _owner_get(finder, "/manage/trade-finder" + query).status == 400
+    assert _get(finder, "/manage/trade-finder" + query).status == 400
 
 
 def test_unknown_offer_or_foreign_ids_are_not_found(finder: SimpleNamespace) -> None:
@@ -517,10 +473,10 @@ def test_unknown_offer_or_foreign_ids_are_not_found(finder: SimpleNamespace) -> 
     (offer_id,) = finder.TRADE_QUEUE.bodies
     job_id = _find(finder).data["id"]
 
-    assert _owner_get(finder, "/manage/trade-finder?id=" + "0" * 32).status == 404
-    assert _owner_get(finder, "/manage/trade-finder?id=" + offer_id).status == 404
+    assert _get(finder, "/manage/trade-finder?id=" + "0" * 32).status == 404
+    assert _get(finder, "/manage/trade-finder?id=" + offer_id).status == 404
     finder.SLEEPER_LEAGUE_ID = "other"
-    assert _owner_get(finder, "/manage/trade-finder?id=" + job_id).status == 404
+    assert _get(finder, "/manage/trade-finder?id=" + job_id).status == 404
 
 
 def test_search_that_cannot_be_queued_is_marked_failed(finder: SimpleNamespace) -> None:
@@ -538,7 +494,6 @@ def test_search_must_come_from_the_app(finder: SimpleNamespace) -> None:
         method="POST",
         origin="https://evil.test",
         values=FINDER_FORM,
-        cookie=OWNER,
     )
 
     assert (reply.status, reply.data["status"]) == (403, "message")
@@ -554,6 +509,6 @@ def test_search_reports_an_unavailable_league(finder: SimpleNamespace) -> None:
 
 
 def test_search_read_reports_an_unavailable_store(finder: SimpleNamespace) -> None:
-    finder.sleeper_manager_state = None
+    finder.sleeper_manager_state.connection.execute("DROP TABLE trade_analyses")
 
-    assert _owner_get(finder, "/manage/trade-finder?id=" + "a" * 32).status == 503
+    assert _get(finder, "/manage/trade-finder?id=" + "a" * 32).status == 503

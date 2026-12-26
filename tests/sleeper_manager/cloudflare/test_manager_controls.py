@@ -1,26 +1,19 @@
-"""Owner identity, CSRF and immutable game scope protect dashboard edits."""
+"""Only the commissioner controls the dashboard, and each write needs the session's proof."""
 
 import asyncio
 import json
 from dataclasses import replace
-from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from sleeper_manager.cloudflare.manager_auth import (
-    COOKIE_NAME,
-    SESSION_SECONDS,
-    csrf_proof,
-    issue_session,
-    password_matches,
-    read_session,
-    session_cookie,
-)
+from sleeper_manager.cloudflare.access import COOKIE_NAME, csrf_proof
 from sleeper_manager.cloudflare.manager_context import ManagerContext
 from sleeper_manager.cloudflare.manager_routes import manage
 from sleeper_manager.domain.lock_in import LockInOpportunityStatus
+from tests.sleeper_manager.cloudflare.access_support import add_member
 from tests.sleeper_manager.cloudflare.form_request_support import request
+from tests.sleeper_manager.persistence.member_support import add_member_tables
 from tests.sleeper_manager.persistence.test_manager_store import (
     NOW,
     _with_owner_actions,
@@ -28,15 +21,17 @@ from tests.sleeper_manager.persistence.test_manager_store import (
 )
 from tests.sleeper_manager.persistence.test_manager_store import store as store
 
-SECRET = "test-owner-key-with-at-least-32-characters"
 CHANGE_ID = "a" * 32
 
 
-def owner_request(path="/manage", *, method="GET", values=None, session=None):  # type: ignore[no-untyped-def]
+def proof(cookie):  # type: ignore[no-untyped-def]
+    return csrf_proof(cookie.removeprefix(f"{COOKIE_NAME}="))
+
+
+def owner_request(path="/manage", *, cookie, method="GET", values=None):  # type: ignore[no-untyped-def]
     req = request(method=method, values=values)
     req.url = "https://worker.test" + path
-    session = session or issue_session(SECRET, NOW)
-    req.headers["cookie"] = f"{COOKIE_NAME}={session}"
+    req.headers["cookie"] = cookie
     return req
 
 
@@ -50,81 +45,127 @@ def environment(store, monkeypatch):  # type: ignore[no-untyped-def]
         return context
 
     monkeypatch.setattr("sleeper_manager.cloudflare.manager_routes.load_manager_context", load)
-    return SimpleNamespace(MANAGER_ACCESS_KEY=SECRET, sleeper_manager_state=store._database)
+    return SimpleNamespace(sleeper_manager_state=add_member_tables(store._database))
 
 
-def test_get_manage_reports_signed_out_session_without_private_data(environment):  # type: ignore[no-untyped-def]
-    req = request()
-    req.url = "https://worker.test/manage"
-    response = asyncio.run(manage(req, environment, None, now=NOW))
-    assert response.status == 200
-    assert response.data == {"status": "session", "signed_in": False, "csrf": None}
-    assert "Player name" not in response.body and "32.80" not in response.body
-    assert "set-cookie" not in response.headers
+@pytest.fixture
+def owner(environment):  # type: ignore[no-untyped-def]
+    return add_member(
+        environment.sleeper_manager_state, role="commissioner", team="U", name="my team"
+    )[1]
+
+
+SIGNED_OUT = {
+    "status": "viewer",
+    "signed_in": False,
+    "name": None,
+    "email": None,
+    "team": None,
+    "role": None,
+    "member_status": None,
+    "finder": False,
+    "csrf": None,
+    "waiting": None,
+}
+
+
+def test_viewer_is_empty_when_signed_out(environment):  # type: ignore[no-untyped-def]
+    for cookie in ("", f"{COOKIE_NAME}=unknown", f"{COOKIE_NAME}=", "manager_session=old"):
+        response = asyncio.run(manage(owner_request(cookie=cookie), environment, None, now=NOW))
+        assert (response.status, response.data) == (200, SIGNED_OUT)
+        assert "set-cookie" not in response.headers
     assert response.headers["referrer-policy"] == "same-origin"
 
 
-def test_get_manage_returns_a_csrf_proof_for_the_signed_in_owner(environment):  # type: ignore[no-untyped-def]
-    session = issue_session(SECRET, NOW)
-    response = asyncio.run(manage(owner_request(session=session), environment, None, now=NOW))
-    assert response.data == {
-        "status": "session",
-        "signed_in": True,
-        "csrf": csrf_proof(SECRET, session),
-    }
+@pytest.mark.parametrize(
+    ("person", "expected"),
+    [
+        (
+            {"status": "new", "team": None, "name": "sam"},
+            {"name": "Sam", "email": "sam@example.com", "team": None, "member_status": "new"},
+        ),
+        (
+            {"status": "pending", "team": "V"},
+            {"name": "Them", "email": "them@example.com", "member_status": "pending"},
+        ),
+        ({"status": "approved"}, {"member_status": "approved", "role": "member"}),
+        ({"status": "approved", "finder": True}, {"finder": True}),
+        ({"status": "pending", "finder": True}, {"finder": False}),
+    ],
+)
+def test_viewer_describes_the_signed_in_person(environment, person, expected):  # type: ignore[no-untyped-def]
+    member_id, cookie = add_member(environment.sleeper_manager_state, **person)
+
+    response = asyncio.run(manage(owner_request(cookie=cookie), environment, None, now=NOW))
+
+    assert set(response.data) == set(SIGNED_OUT)
+    team = "them" if person.get("team", "V") else None
+    wanted = {"signed_in": True, "role": "member", "team": team, "csrf": proof(cookie), **expected}
+    assert {name: response.data[name] for name in wanted} == wanted
+    assert response.data["waiting"] is None
+    text = json.dumps(response.data)
+    assert f"sub-{member_id}" not in text and '"V"' not in text
 
 
-@pytest.mark.parametrize("origin", [None, "null", "https://evil.test"])
-def test_login_rejects_untrusted_origin_even_with_valid_key(environment, origin):  # type: ignore[no-untyped-def]
-    login = owner_request("/manage/login", method="POST", values={"password": SECRET})
-    login.headers["origin"] = origin
-    response = asyncio.run(manage(login, environment, None, now=NOW))
-    assert response.status == 403
-    assert "set-cookie" not in response.headers
-    assert "Request rejected" in response.body
+def test_commissioner_sees_how_many_claims_wait(environment, owner):  # type: ignore[no-untyped-def]
+    for team in ("V", "W"):
+        add_member(environment.sleeper_manager_state, status="pending", team=team)
+
+    data = asyncio.run(manage(owner_request(cookie=owner), environment, None, now=NOW)).data
+
+    assert (data["role"], data["finder"], data["waiting"]) == ("commissioner", True, 2)
 
 
-@pytest.mark.parametrize("secret", ["x", "short-owner-key", SECRET])
-def test_login_issues_secure_cookie_and_logout_clears_it(environment, secret):  # type: ignore[no-untyped-def]
-    environment.MANAGER_ACCESS_KEY = secret
-    public = request()
-    public.url = "https://worker.test/manage"
-    assert asyncio.run(manage(public, environment, None, now=NOW)).status == 200
-    login = owner_request("/manage/login", method="POST", values={"password": secret})
-    response = asyncio.run(manage(login, environment, None, now=NOW))
-    assert response.status == 303
-    cookie = response.headers["set-cookie"]
-    for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/manage"):
-        assert flag in cookie
-    session = cookie.split(";", 1)[0].split("=", 1)[1]
-    logout = owner_request(
-        "/manage/logout",
-        method="POST",
-        values={"csrf": csrf_proof(secret, session)},
-        session=session,
-    )
-    response = asyncio.run(manage(logout, environment, None, now=NOW))
+def test_logout_ends_the_session(environment):  # type: ignore[no-untyped-def]
+    _, cookie = add_member(environment.sleeper_manager_state, status="new", team=None)
+
+    def leave(csrf):  # type: ignore[no-untyped-def]
+        req = owner_request("/manage/logout", method="POST", values={"csrf": csrf}, cookie=cookie)
+        return asyncio.run(manage(req, environment, None, now=NOW))
+
+    assert leave("wrong").status == 403
+    response = leave(proof(cookie))
+
+    assert (response.status, response.headers["location"]) == (303, "/")
     assert "Max-Age=0" in response.headers["set-cookie"]
+    assert "Path=/;" in response.headers["set-cookie"]
+    assert leave(proof(cookie)).status == 401
 
 
-@pytest.mark.parametrize("secret", ["x", "short-owner-key", SECRET])
-def test_owner_cookie_rejects_tampering_expiry_and_rotation(secret):  # type: ignore[no-untyped-def]
-    session = issue_session(secret, NOW)
-    cookie = f"{COOKIE_NAME}={session}"
-    assert read_session(cookie, secret, NOW) == session
-    assert read_session(cookie, secret + "rotated", NOW) is None
-    assert read_session(cookie, secret, NOW + timedelta(seconds=SESSION_SECONDS)) is None
-    assert read_session(f"{COOKIE_NAME}={session}altered", secret, NOW) is None
-    assert read_session(session_cookie(""), secret, NOW) is None
+@pytest.mark.parametrize("path", ["/manage/login", "/manage/save", "/manage/edit"])
+def test_retired_paths_are_gone(environment, owner, path):  # type: ignore[no-untyped-def]
+    req = owner_request(path, method="POST", values={"csrf": proof(owner)}, cookie=owner)
+
+    assert asyncio.run(manage(req, environment, None, now=NOW)).status == 404
 
 
-@pytest.mark.parametrize("secret", ["x", "short-owner-key", SECRET])
-def test_access_key_requires_exact_nonempty_match(secret):  # type: ignore[no-untyped-def]
-    assert password_matches(secret, secret)
-    assert not password_matches(secret + "wrong", secret)
-    assert not password_matches("", secret)
-    assert not password_matches("", "")
-    assert read_session(session_cookie(issue_session("", NOW)), "", NOW) is None
+@pytest.mark.parametrize("path", ["/manage/override", "/manage/replan"])
+def test_controls_belong_to_the_commissioner(environment, owner, store, path):  # type: ignore[no-untyped-def]
+    before = _unverified(store)
+    _, member = add_member(environment.sleeper_manager_state, finder=True)
+
+    def call(cookie, csrf, origin="https://worker.test"):  # type: ignore[no-untyped-def]
+        values = {**override_values(store), "request_id": CHANGE_ID, "csrf": csrf}
+        req = owner_request(path, method="POST", values=values, cookie=cookie)
+        req.headers["origin"] = origin
+        return asyncio.run(manage(req, environment, None, now=NOW))
+
+    signed_out, refused = call("", ""), call(member, proof(member))
+    assert (signed_out.status, signed_out.data) == (401, {"status": "denied", "signed_in": False})
+    assert (refused.status, refused.data) == (403, {"status": "denied", "signed_in": True})
+    assert call(owner, proof(member)).status == 403
+    for origin in (None, "null", "https://evil.test"):
+        assert call(owner, proof(owner), origin).status == 403
+    assert row(store) == before
+    assert asyncio.run(store.list_scheduled_work()) == ()
+
+
+def test_unreadable_accounts_are_reported_not_treated_as_signed_out(environment, owner):  # type: ignore[no-untyped-def]
+    environment.sleeper_manager_state = None
+
+    response = asyncio.run(manage(owner_request(cookie=owner), environment, None, now=NOW))
+
+    assert (response.status, response.data["status"]) == (503, "message")
 
 
 def test_public_home_hides_old_advice_while_correction_is_pending(store):  # type: ignore[no-untyped-def]
@@ -145,36 +186,12 @@ def test_public_home_hides_old_advice_while_correction_is_pending(store):  # typ
     assert "queued or running" in result[3]
 
 
-def test_worker_routes_owner_login_without_reading_private_state(environment):  # type: ignore[no-untyped-def]
-    from sleeper_manager.cloudflare.worker import Default
-
-    worker = Default()
-    worker.env = environment
-    req = request()
-    req.url = "https://worker.test/manage"
-    response = asyncio.run(worker.fetch(req))
-    assert response.status_code == 200
-    assert "Player name" not in str(response.body)
-
-
-def test_expired_access_key_and_bad_login_reveal_no_decisions(environment):  # type: ignore[no-untyped-def]
-    bad = owner_request("/manage/login", method="POST", values={"password": "wrong"})
-    response = asyncio.run(manage(bad, environment, None, now=NOW))
-    assert response.status == 403 and "Player name" not in response.body
-    environment.MANAGER_ACCESS_KEY = ""
-    assert asyncio.run(manage(owner_request(), environment, None, now=NOW)).status == 503
-
-
-def test_retry_plan_preserves_decisions_and_is_idempotent(environment, store):  # type: ignore[no-untyped-def]
-    session = issue_session(SECRET, NOW)
+def test_retry_plan_preserves_decisions_and_is_idempotent(environment, owner, store):  # type: ignore[no-untyped-def]
     req = owner_request(
         "/manage/replan",
         method="POST",
-        session=session,
-        values={
-            "csrf": csrf_proof(SECRET, session),
-            "request_id": CHANGE_ID,
-        },
+        cookie=owner,
+        values={"csrf": proof(owner), "request_id": CHANGE_ID},
     )
     assert asyncio.run(manage(req, environment, None, now=NOW)).status == 303
     assert asyncio.run(manage(req, environment, None, now=NOW)).status == 303
@@ -198,42 +215,21 @@ def _unverified(store, **changes):  # type: ignore[no-untyped-def]
     return row(store)
 
 
-def override_request(store, *, session=None, **overrides):  # type: ignore[no-untyped-def]
-    session = session or issue_session(SECRET, NOW)
-    values = {
-        "csrf": csrf_proof(SECRET, session),
+def override_values(store):  # type: ignore[no-untyped-def]
+    return {
         "player_id": "player",
         "game_id": "game",
         "version": str(row(store).row_version),
         "action": "lockable",
-        **overrides,
     }
-    return owner_request("/manage/override", method="POST", values=values, session=session)
 
 
-def test_override_requires_session(environment, store):  # type: ignore[no-untyped-def]
-    before = _unverified(store)
-    req = override_request(store)
-    req.headers["cookie"] = ""
-
-    response = asyncio.run(manage(req, environment, None, now=NOW))
-
-    assert response.status == 403
-    assert row(store) == before
+def override_request(store, cookie, **overrides):  # type: ignore[no-untyped-def]
+    values = {"csrf": proof(cookie), **override_values(store), **overrides}
+    return owner_request("/manage/override", method="POST", values=values, cookie=cookie)
 
 
-def test_override_rejects_stale_csrf(environment, store):  # type: ignore[no-untyped-def]
-    before = _unverified(store)
-    stale = csrf_proof(SECRET, issue_session(SECRET, NOW - timedelta(hours=1)))
-
-    response = asyncio.run(manage(override_request(store, csrf=stale), environment, None, now=NOW))
-
-    assert response.status == 403
-    assert row(store) == before
-    assert asyncio.run(store.list_scheduled_work()) == ()
-
-
-def test_override_marks_unverified_game_lockable_and_wakes_planning(environment, store):  # type: ignore[no-untyped-def]
+def test_override_marks_unverified_game_lockable_and_wakes_planning(environment, owner, store):  # type: ignore[no-untyped-def]
     _unverified(store)
     sent: list[str] = []
 
@@ -243,7 +239,7 @@ def test_override_marks_unverified_game_lockable_and_wakes_planning(environment,
 
     environment.PLANNING_QUEUE = Queue()
 
-    response = asyncio.run(manage(override_request(store), environment, None, now=NOW))
+    response = asyncio.run(manage(override_request(store, owner), environment, None, now=NOW))
 
     assert response.status == 303
     assert response.headers["location"] == "/"
@@ -253,10 +249,10 @@ def test_override_marks_unverified_game_lockable_and_wakes_planning(environment,
     assert len(sent) == 1
 
 
-def test_override_marks_unverified_game_not_lockable(environment, store):  # type: ignore[no-untyped-def]
+def test_override_marks_unverified_game_not_lockable(environment, owner, store):  # type: ignore[no-untyped-def]
     _unverified(store, status=LockInOpportunityStatus.ACTIONABLE, rostered_at_tipoff=True)
 
-    req = override_request(store, action="not_lockable")
+    req = override_request(store, owner, action="not_lockable")
     response = asyncio.run(manage(req, environment, None, now=NOW))
 
     assert response.status == 303
@@ -264,14 +260,14 @@ def test_override_marks_unverified_game_not_lockable(environment, store):  # typ
     assert row(store).tipoff_unverified is False
 
 
-def test_override_refuses_sleeper_locked_row(environment, store):  # type: ignore[no-untyped-def]
+def test_override_refuses_sleeper_locked_row(environment, owner, store):  # type: ignore[no-untyped-def]
     before = _unverified(
         store,
         status=LockInOpportunityStatus.ACKNOWLEDGED_LOCKED,
         trace_json=json.dumps({"lock_source": "sleeper"}),
     )
 
-    response = asyncio.run(manage(override_request(store), environment, None, now=NOW))
+    response = asyncio.run(manage(override_request(store, owner), environment, None, now=NOW))
 
     assert response.status == 400
     assert row(store) == before
@@ -286,28 +282,21 @@ def test_override_refuses_sleeper_locked_row(environment, store):  # type: ignor
         ({"game_id": "missing"}, 404),
     ],
 )
-def test_invalid_overrides_change_nothing(environment, store, overrides, status):  # type: ignore[no-untyped-def]
+def test_invalid_overrides_change_nothing(environment, owner, store, overrides, status):  # type: ignore[no-untyped-def]
     before = _unverified(store)
 
-    response = asyncio.run(manage(override_request(store, **overrides), environment, None, now=NOW))
+    response = asyncio.run(
+        manage(override_request(store, owner, **overrides), environment, None, now=NOW)
+    )
 
     assert response.status == status
     assert row(store) == before
 
 
-def test_override_refuses_a_verified_game(environment, store):  # type: ignore[no-untyped-def]
+def test_override_refuses_a_verified_game(environment, owner, store):  # type: ignore[no-untyped-def]
     before = _unverified(store, tipoff_unverified=False)
 
-    response = asyncio.run(manage(override_request(store), environment, None, now=NOW))
+    response = asyncio.run(manage(override_request(store, owner), environment, None, now=NOW))
 
     assert response.status == 400
     assert row(store) == before
-
-
-@pytest.mark.parametrize("path", ["/manage/save", "/manage/edit"])
-def test_save_and_editor_paths_are_gone(environment, store, path):  # type: ignore[no-untyped-def]
-    session = issue_session(SECRET, NOW)
-    values = {"csrf": csrf_proof(SECRET, session), "batch_id": CHANGE_ID}
-    req = owner_request(path, method="POST", values=values, session=session)
-
-    assert asyncio.run(manage(req, environment, None, now=NOW)).status == 404

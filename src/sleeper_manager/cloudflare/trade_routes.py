@@ -1,7 +1,6 @@
 """Public routes that list rosters and queue trade analyses for the compute Worker.
 
-Anyone with the link can use them, except for trade searches, which need the owner's
-session. They answer only for the configured league.
+Searches belong to the commissioner. They answer only for the configured league.
 """
 
 import asyncio
@@ -11,8 +10,8 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from sleeper_manager.cloudflare.access import Viewer, denied
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
-from sleeper_manager.cloudflare.manager_auth import read_session
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
@@ -33,15 +32,17 @@ TRADE_READS = frozenset(
 _SEARCH_ID = re.compile(r"[0-9a-f]{32}")
 
 
-async def trades(request: Any, path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
+async def trades(
+    request: Any, path: str, env: Any, fetcher: Any, viewer: Viewer, *, now: datetime
+) -> FormPage:
     """Answer one trade route; writes must still come from the app's own origin."""
     if request.method != ("POST" if path == TRADE_POST else "GET"):
         return page("Method not allowed", "", status=405)
     if path == GAME_LOG:
         return await _game_log(str(request.url), env, fetcher, now=now)
     if path == TRADE_FINDER:
-        if not _is_owner(request, env, now):
-            return _owner_needed()
+        if not viewer.commissioner:
+            return denied(viewer)
         return await _found(str(request.url), env, now=now)
     if path in TRADE_READS:
         return await _read(path, env, fetcher, now=now)
@@ -52,20 +53,10 @@ async def trades(request: Any, path: str, env: Any, fetcher: Any, *, now: dateti
     except (ValueError, UnicodeError):
         return _rejected("Reload the page and try again.")
     if values.get("mode") == "finder":
-        if not _is_owner(request, env, now):
-            return _owner_needed()
+        if not viewer.commissioner:
+            return denied(viewer)
         return await _find(values, env, fetcher, now=now)
     return await _submit(values, env, fetcher, now=now)
-
-
-def _is_owner(request: Any, env: Any, now: datetime) -> bool:
-    """Searches are costly and run one at a time, so only the owner may use them."""
-    secret = str(getattr(env, "MANAGER_ACCESS_KEY", ""))
-    return read_session(str(request.headers.get("cookie") or ""), secret, now) is not None
-
-
-def _owner_needed() -> FormPage:
-    return page("Owner access", "", status=403, data={"status": "login", "rejected": False})
 
 
 async def _read(path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:

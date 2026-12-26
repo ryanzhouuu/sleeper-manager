@@ -8,6 +8,7 @@ import json
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
+from sleeper_manager.cloudflare.access import denied, load_viewer
 from sleeper_manager.cloudflare.auth_routes import sign_in
 from sleeper_manager.cloudflare.form_pages import json_page
 from sleeper_manager.cloudflare.home import build_home
@@ -52,7 +53,7 @@ def _env_value(env: object, name: str, default: str = "") -> str:
 
 
 class Default(_WorkerEntrypoint):  # type: ignore[misc]
-    """Workers SDK entry: home and owner-control HTTP plus the five-minute Cron."""
+    """Workers SDK entry: HTTP routes plus the five-minute Cron."""
 
     async def fetch(self, request):  # type: ignore[no-untyped-def]
         parsed = urlparse(request.url)
@@ -69,6 +70,15 @@ class Default(_WorkerEntrypoint):  # type: ignore[misc]
         if parsed.path == "/home":
             if request.method != "GET":
                 return Response.json({"status": "method_not_allowed"}, status=405)
+            now = datetime.now(UTC)
+            try:
+                viewer = await load_viewer(request, self.env, now)
+            except Exception as error:
+                print(f"Accounts unavailable: {type(error).__name__}")
+                return Response.json({"status": "league_unavailable"}, status=503)
+            if not viewer.commissioner:
+                refusal = denied(viewer)
+                return Response.json(refusal.data, status=refusal.status)
             league_id = _env_value(self.env, "SLEEPER_LEAGUE_ID")
             user_id = _env_value(self.env, "SLEEPER_USER_ID")
             if not league_id or not user_id:
@@ -82,7 +92,7 @@ class Default(_WorkerEntrypoint):  # type: ignore[misc]
                 league_id=league_id,
                 user_id=user_id,
                 timezone_name=_env_value(self.env, "TIMEZONE", "America/Chicago"),
-                now=datetime.now(UTC),
+                now=now,
             )
             return Response.json(result.payload, status=result.status_code)
         return Response("Not found", status=404)

@@ -7,7 +7,13 @@ from datetime import datetime
 from http.cookies import CookieError, SimpleCookie
 from typing import Any
 
-from sleeper_manager.cloudflare.form_pages import FormPage, page
+from sleeper_manager.cloudflare.form_pages import (
+    FormPage,
+    form_values,
+    message_page,
+    page,
+    same_origin,
+)
 from sleeper_manager.persistence.members import SESSION_LENGTH, D1Members, Member
 
 COOKIE_NAME = "legends_session"
@@ -64,6 +70,19 @@ def valid_csrf(provided: str, viewer: Viewer) -> bool:
     )
 
 
+async def proven_form(request: Any, viewer: Viewer) -> dict[str, str] | FormPage:
+    """Read a form sent by this app within the viewer's session, or explain the refusal."""
+    if not same_origin(request):
+        return message_page("Request rejected", 403, "Open the page again.")
+    try:
+        values = await form_values(request)
+    except (ValueError, UnicodeError):
+        return message_page("Invalid form", 400, "Reload the page and try again.")
+    if not valid_csrf(values.get("csrf", ""), viewer):
+        return message_page("Session changed", 403, "Reload the page and retry.")
+    return values
+
+
 def session_cookie(token: str, *, expired: bool = False) -> str:
     """Lax, because a Strict cookie is not sent on the way back from Google."""
     age = 0 if expired else int(SESSION_LENGTH.total_seconds())
@@ -86,6 +105,7 @@ __all__ = (
     "csrf_proof",
     "denied",
     "load_viewer",
+    "proven_form",
     "read_cookie",
     "session_cookie",
     "valid_csrf",

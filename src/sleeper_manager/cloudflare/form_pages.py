@@ -109,6 +109,13 @@ def page(
     )
 
 
+def message_page(title: str, status: int, message: str = "") -> FormPage:
+    data: dict[str, object] = {"status": "message", "title": title}
+    if message:
+        data["message"] = message
+    return page(title, f"<p>{escape(message)}</p>" if message else "", status=status, data=data)
+
+
 def json_page(form: FormPage) -> FormPage:
     """Expose the explicit document rather than HTML to the same authenticated route callers."""
     return replace(
