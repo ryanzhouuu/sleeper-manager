@@ -1,10 +1,9 @@
-"""Public routes that list rosters and queue trade analyses for the compute Worker.
+"""Trade tools for approved members, answered for the configured league.
 
-Searches belong to the commissioner. They answer only for the configured league.
+Analyses are queued here and finished by the compute Worker.
 """
 
 import asyncio
-import json
 import re
 from datetime import datetime
 from typing import Any
@@ -13,12 +12,15 @@ from urllib.parse import parse_qs, urlparse
 from sleeper_manager.cloudflare.access import Viewer, denied
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
+from sleeper_manager.cloudflare.trade_forms import read_offer, read_search
 from sleeper_manager.domain.scoring import ScoringPolicy
+from sleeper_manager.persistence.members import D1Members, Member
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
+from sleeper_manager.persistence.trade_runs import D1TradeRuns
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.game_log import game_log
-from sleeper_manager.trades.league import owned_roster_id, player_name, team_rosters
-from sleeper_manager.trades.models import LeagueValues, Offer, TradeRefusal, parse_trade_request
+from sleeper_manager.trades.league import owned_roster_id, player_name, team_names, team_rosters
+from sleeper_manager.trades.models import LeagueValues, Offer, TradeRefusal
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
 TRADE_POST = "/manage/trade"
@@ -32,42 +34,51 @@ TRADE_READS = frozenset(
 _SEARCH_ID = re.compile(r"[0-9a-f]{32}")
 
 
+class _TeamGone(Exception):
+    """Sleeper answered, and the member no longer owns a team."""
+
+
 async def trades(
     request: Any, path: str, env: Any, fetcher: Any, viewer: Viewer, *, now: datetime
 ) -> FormPage:
     """Answer one trade route; writes must still come from the app's own origin."""
     if request.method != ("POST" if path == TRADE_POST else "GET"):
         return page("Method not allowed", "", status=405)
+    member = viewer.member
+    if member is None or not member.approved or (path == TRADE_FINDER and not member.can_search):
+        return denied(viewer)
     if path == GAME_LOG:
         return await _game_log(str(request.url), env, fetcher, now=now)
     if path == TRADE_FINDER:
-        if not viewer.commissioner:
-            return denied(viewer)
-        return await _found(str(request.url), env, now=now)
+        return await _found(str(request.url), env, member, now=now)
+    if path == "/manage/trades":
+        chosen = parse_qs(urlparse(str(request.url)).query).get("member", [None])[0]
+        return await _analyses(env, member, now, chosen=chosen)
     if path in TRADE_READS:
-        return await _read(path, env, fetcher, now=now)
+        return await _read(path, env, fetcher, member, now=now)
     if not same_origin(request):
         return _rejected("Open the trade page again.", status=403)
     try:
         values = await form_values(request)
     except (ValueError, UnicodeError):
         return _rejected("Reload the page and try again.")
-    if values.get("mode") == "finder":
-        if not viewer.commissioner:
-            return denied(viewer)
-        return await _find(values, env, fetcher, now=now)
-    return await _submit(values, env, fetcher, now=now)
+    if values.get("mode") == "league_values":
+        await _enqueue(_league_values(env), env, env.TRADE_QUEUE, now)
+        return await _history(env, now)
+    if values.get("mode") == "finder" and not member.can_search:
+        return denied(viewer)
+    return await _submit(values, env, fetcher, member, now=now)
 
 
-async def _read(path: str, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
-    if path == "/manage/trades":
-        return await _analyses(env, now)
+async def _read(path: str, env: Any, fetcher: Any, member: Member, *, now: datetime) -> FormPage:
     try:
         if path == "/manage/league-trades":
             return await _history(env, now)
-        setup, saved = await asyncio.gather(_setup(env, fetcher), _saved_report(env, now))
+        setup, saved = await asyncio.gather(_setup(env, fetcher, member), _saved_report(env, now))
         if saved is not None:
             setup["league_report"] = saved
+    except _TeamGone:
+        return _team_gone()
     except Exception as error:
         print(f"Trade setup unavailable: {type(error).__name__}")
         return _unavailable()
@@ -96,80 +107,52 @@ async def _game_log(url: str, env: Any, fetcher: Any, *, now: datetime) -> FormP
     return page("Game log", "", data={"status": "game_log", "player": player, "games": games})
 
 
-async def _submit(values: dict[str, str], env: Any, fetcher: Any, *, now: datetime) -> FormPage:
-    """Save and queue one request, reusing a recent identical one."""
-    try:
-        request = parse_trade_request(
-            {
-                "schema": 1,
-                "mode": values.get("mode"),
-                "sides": json.loads(values.get("sides", "null"))
-                if values.get("mode") == "multi"
-                else None,
-                "league_id": str(env.SLEEPER_LEAGUE_ID),
-                "user_id": str(env.SLEEPER_USER_ID),
-                "my_roster_id": _chosen_team(values, "my_roster_id"),
-                "their_roster_id": _integer(values, "their_roster_id"),
-                **{
-                    side: _listed(values, side)
-                    for side in ("give", "get", "my_drops", "their_drops")
-                },
-                "returns": _return_dates(values),
-                "start_week": _integer(values, "start_week"),
-            }
-        )
-        if isinstance(request, FinderRequest):
-            raise TradeRefusal("invalid_request", "Start a search from Trade Finder.")
-    except (ValueError, RecursionError):
-        return _rejected("Could not read the teams in the trade.")
-    except TradeRefusal as refusal:
-        return _rejected(refusal.text)
-    if not isinstance(request, LeagueValues):
-        problem = await _start_week_problem(request.start_week, env, fetcher)
-        if problem is not None:
-            return problem
-    await _enqueue(request, env, env.TRADE_QUEUE, now)
-    if isinstance(request, LeagueValues):
-        return await _history(env, now)
-    return await _analyses(env, now)
-
-
-async def _find(values: dict[str, str], env: Any, fetcher: Any, *, now: datetime) -> FormPage:
-    """Start one search, or return the recent identical one."""
-    if not _finder_enabled(env):
+async def _submit(
+    values: dict[str, str], env: Any, fetcher: Any, member: Member, *, now: datetime
+) -> FormPage:
+    """Queue one offer or search from the caller's team, reusing a recent identical one."""
+    search = values.get("mode") == "finder"
+    if search and not _finder_enabled(env):
         return _rejected("Trade Finder is unavailable.")
+    sleeper = CloudflareSleeperClient(fetcher)
     try:
-        request = parse_trade_request(
-            {
-                "schema": 1,
-                "mode": "finder",
-                "league_id": str(env.SLEEPER_LEAGUE_ID),
-                "user_id": str(env.SLEEPER_USER_ID),
-                "my_roster_id": _chosen_team(values, "my_roster_id"),
-                "their_roster_id": _chosen_team(values, "their_roster_id"),
-                "start_week": _integer(values, "start_week"),
-                **{side: _listed(values, side) for side in ("give", "get", "protected")},
-                **{side: _flag(values, side) for side in ("expand_give", "expand_get")},
-                "favor_recent": _flag({"favor_recent": "false", **values}, "favor_recent"),
-                **{field: values.get(field) for field in ("my_drops", "their_drops", "returns")},
-            }
+        (week, last_start_week), rosters = await asyncio.gather(
+            _weeks(sleeper, env), sleeper.rosters(str(env.SLEEPER_LEAGUE_ID))
+        )
+        roster_id = _own_team(rosters, member)
+    except _TeamGone:
+        return _team_gone()
+    except Exception as error:
+        print(f"Trade weeks unavailable: {type(error).__name__}")
+        return _unavailable()
+    try:
+        request = (read_search if search else read_offer)(
+            values,
+            league_id=str(env.SLEEPER_LEAGUE_ID),
+            user_id=str(env.SLEEPER_USER_ID),
+            roster_id=roster_id,
         )
     except TradeRefusal as refusal:
         return _rejected(refusal.text)
-    if not isinstance(request, FinderRequest):
-        return _rejected("Could not read the search.")
-    problem = await _start_week_problem(request.start_week, env, fetcher)
-    if problem is not None:
-        return problem
-    analysis_id = await _enqueue(request, env, env.TRADE_FINDER_QUEUE, now)
-    return await _search_status(analysis_id, env, now)
+    if not week < request.start_week <= last_start_week:
+        return _rejected(f"The trade must start between week {week + 1} and {last_start_week}.")
+    queue = env.TRADE_FINDER_QUEUE if search else env.TRADE_QUEUE
+    analysis_id = await _enqueue(request, env, queue, now, ran_by=(member, roster_id))
+    if search:
+        return await _search_status(analysis_id, env, now)
+    return await _analyses(env, member, now)
 
 
-async def _found(url: str, env: Any, *, now: datetime) -> FormPage:
+async def _found(url: str, env: Any, member: Member, *, now: datetime) -> FormPage:
+    """Other people's searches look like ones that never existed."""
     analysis_id = parse_qs(urlparse(url).query).get("id", [""])[0]
     if not _SEARCH_ID.fullmatch(analysis_id):
         return _unknown_search(400)
     try:
+        if not member.commissioner:
+            runs = D1TradeRuns(env.sleeper_manager_state)
+            if not await runs.ran(member.member_id, analysis_id):
+                return _unknown_search(404)
         return await _search_status(analysis_id, env, now)
     except Exception as error:
         print(f"Trade search unavailable: {type(error).__name__}")
@@ -195,11 +178,31 @@ def _unknown_search(status: int) -> FormPage:
 
 
 async def _enqueue(
-    request: Offer | LeagueValues | FinderRequest, env: Any, queue: Any, now: datetime
+    request: Offer | LeagueValues | FinderRequest,
+    env: Any,
+    queue: Any,
+    now: datetime,
+    *,
+    ran_by: tuple[Member, int] | None = None,
 ) -> str:
-    """Send only a new analysis; one that cannot be sent is marked failed at once."""
+    """Record who ran it, then send it if it is new. One that is not sent fails at once."""
     store = D1TradeAnalyses(env.sleeper_manager_state)
     analysis_id, created = await store.submit(request, now)
+    if ran_by is not None:
+        member, roster_id = ran_by
+        try:
+            await D1TradeRuns(env.sleeper_manager_state).record(
+                member.member_id,
+                analysis_id,
+                tool="search" if isinstance(request, FinderRequest) else "offer",
+                roster_id=roster_id,
+                started=created,
+                now=now,
+            )
+        except Exception:
+            if created:
+                await store.fail(analysis_id, "not_queued", now)
+            raise
     if created:
         try:
             await queue.send(analysis_id, contentType="text")
@@ -209,31 +212,41 @@ async def _enqueue(
     return analysis_id
 
 
-async def _start_week_problem(start_week: int, env: Any, fetcher: Any) -> FormPage | None:
-    try:
-        week, last_start_week = await _weeks(CloudflareSleeperClient(fetcher), env)
-    except Exception as error:
-        print(f"Trade weeks unavailable: {type(error).__name__}")
-        return _unavailable()
-    if week < start_week <= last_start_week:
-        return None
-    return _rejected(f"The trade must start between week {week + 1} and {last_start_week}.")
+def _own_team(rosters: list[dict[str, Any]], member: Member) -> int:
+    roster_id = owned_roster_id(rosters, member.sleeper_user_id or "")
+    if roster_id is None:
+        raise _TeamGone
+    return roster_id
 
 
 def _finder_enabled(env: Any) -> bool:
     return str(getattr(env, "TRADE_FINDER_ENABLED", "")) == "1"
 
 
-async def _analyses(env: Any, now: datetime) -> FormPage:
-    store = D1TradeAnalyses(env.sleeper_manager_state)
-    analyses = await store.recent(str(env.SLEEPER_LEAGUE_ID), now)
-    return page("Trades", "", data={"status": "trades", "analyses": analyses})
+async def _analyses(
+    env: Any, member: Member, now: datetime, *, chosen: str | None = None
+) -> FormPage:
+    """A member's own offers. The commissioner reads everyone's, or one person's."""
+    runs = D1TradeRuns(env.sleeper_manager_state)
+    analyses = await runs.recent_offers(
+        str(env.SLEEPER_LEAGUE_ID),
+        now,
+        viewer_id=member.member_id,
+        member_id=(chosen or None) if member.commissioner else member.member_id,
+    )
+    data: dict[str, object] = {"status": "trades", "analyses": analyses}
+    if member.commissioner:
+        data["people"] = await runs.people()
+    return page("Trades", "", data=data)
+
+
+def _league_values(env: Any) -> LeagueValues:
+    return LeagueValues(str(env.SLEEPER_LEAGUE_ID), str(env.SLEEPER_USER_ID))
 
 
 async def _report(env: Any, now: datetime, *, saved_only: bool) -> dict[str, object]:
-    request = LeagueValues(str(env.SLEEPER_LEAGUE_ID), str(env.SLEEPER_USER_ID))
     store = D1TradeAnalyses(env.sleeper_manager_state)
-    return await store.league_report(request, now, saved_only=saved_only)
+    return await store.league_report(_league_values(env), now, saved_only=saved_only)
 
 
 async def _saved_report(env: Any, now: datetime) -> dict[str, object] | None:
@@ -250,7 +263,7 @@ async def _history(env: Any, now: datetime) -> FormPage:
     return page("League trades", "", data=await _report(env, now, saved_only=False))
 
 
-async def _setup(env: Any, fetcher: Any) -> dict[str, object]:
+async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
     sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
     (week, last_start_week), rosters, users, catalog = await asyncio.gather(
         _weeks(sleeper, env),
@@ -258,9 +271,8 @@ async def _setup(env: Any, fetcher: Any) -> dict[str, object]:
         sleeper.users(league_id),
         sleeper.players(),
     )
-    me = owned_roster_id(rosters, str(env.SLEEPER_USER_ID))
-    if me is None:
-        raise ValueError("The configured user has no roster")
+    me = _own_team(rosters, member)
+    await D1Members(env.sleeper_manager_state).refresh_team_names(team_names(rosters, users))
 
     def player(player_id: str, *, reserve: bool) -> dict[str, object]:
         record = catalog.get(player_id, {})
@@ -278,7 +290,7 @@ async def _setup(env: Any, fetcher: Any) -> dict[str, object]:
         "week": week,
         "last_start_week": last_start_week,
         "me": me,
-        "finder_enabled": _finder_enabled(env),
+        "finder_enabled": _finder_enabled(env) and member.can_search,
         "teams": [
             {
                 "roster_id": team.roster_id,
@@ -301,34 +313,18 @@ async def _weeks(sleeper: CloudflareSleeperClient, env: Any) -> tuple[int, int]:
     return int(state["week"]), int(league["settings"]["playoff_week_start"]) - 1
 
 
-def _listed(values: dict[str, str], field: str) -> list[str]:
-    return [item for item in values.get(field, "").split(",") if item]
-
-
-def _integer(values: dict[str, str], field: str) -> int | None:
-    text = values.get(field, "")
-    return int(text) if text.isdecimal() else None
-
-
-def _chosen_team(values: dict[str, str], field: str) -> int | str | None:
-    """Keep malformed text, so parsing rejects it instead of assuming the default team."""
-    return _integer(values, field) or values.get(field) or None
-
-
-def _flag(values: dict[str, str], field: str) -> bool | None:
-    return {"true": True, "false": False}.get(values.get(field, ""))
-
-
-def _return_dates(values: dict[str, str]) -> dict[str, str]:
-    """A pair without a date keeps an empty one, which request parsing rejects."""
-    pairs = (item.partition(":") for item in _listed(values, "returns"))
-    return {player: day for player, _, day in pairs}
-
-
 def _rejected(text: str, *, status: int = 400) -> FormPage:
     title = "Trade not analyzed"
     data: dict[str, object] = {"status": "message", "title": title, "message": text}
     return page(title, "", status=status, data=data)
+
+
+def _team_gone() -> FormPage:
+    title = "No team"
+    message = "Your team is no longer in this league."
+    return page(
+        title, "", status=403, data={"status": "message", "title": title, "message": message}
+    )
 
 
 def _unavailable(message: str = "Sleeper did not answer. Try again shortly.") -> FormPage:

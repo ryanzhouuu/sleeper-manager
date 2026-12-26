@@ -81,40 +81,6 @@ def test_only_a_finished_comparison_is_reused(store: D1TradeAnalyses) -> None:
     assert created and second != first
 
 
-def test_recent_lists_the_newest_ten_without_ids(store: D1TradeAnalyses) -> None:
-    ids = [_submit(store, week, trade_request(start_week=week))[0] for week in range(11, 23)]
-    _set(store, ids[-1], status="done", result_json='{"schema": 1}')
-
-    recent = asyncio.run(store.recent("L", NOW + timedelta(minutes=23)))
-
-    assert [row["id"] for row in recent] == ids[:1:-1]
-    assert (recent[0]["state"], recent[0]["result"]) == ("done", {"schema": 1})
-    assert recent[0]["request"] == {
-        "their_roster_id": 3,
-        "give": ["a"],
-        "get": ["x"],
-        "my_drops": [],
-        "their_drops": [],
-        "returns": {},
-        "start_week": 22,
-    }
-    assert asyncio.run(store.recent("other", NOW)) == []
-
-
-@pytest.mark.parametrize("status", ("queued", "running"))
-def test_unfinished_row_reads_as_failed_after_ten_minutes(
-    store: D1TradeAnalyses, status: str
-) -> None:
-    analysis_id, _ = _submit(store)
-    _set(store, analysis_id, status=status, started_at=NOW.isoformat())
-
-    early = asyncio.run(store.recent("L", NOW + timedelta(minutes=9)))
-    late = asyncio.run(store.recent("L", NOW + timedelta(minutes=11)))
-
-    assert (early[0]["state"], early[0]["error"]) == (status, None)
-    assert (late[0]["state"], late[0]["error"]) == ("failed", "timed_out")
-
-
 @pytest.mark.parametrize("status", ("queued", "running", "failed", "done"))
 def test_saved_report_survives_pending_failed_and_refused_refreshes(
     store: D1TradeAnalyses, status: str
@@ -154,11 +120,10 @@ def _finder(
     return asyncio.run(store.finder(league, analysis_id, NOW + timedelta(minutes=minutes)))
 
 
-def test_search_is_read_by_id_and_never_listed_with_offers(store: D1TradeAnalyses) -> None:
+def test_search_is_read_by_id(store: D1TradeAnalyses) -> None:
     job_id, created = _search(store)
 
     assert created
-    assert asyncio.run(store.recent("L", NOW)) == []
     assert _finder(store, job_id) == {
         "id": job_id,
         "state": "queued",

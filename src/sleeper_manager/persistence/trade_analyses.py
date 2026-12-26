@@ -13,7 +13,6 @@ from sleeper_manager.trades.models import LeagueValues, Offer, trade_payload
 
 REUSE_FOR = timedelta(minutes=10)
 GIVE_UP_AFTER = timedelta(minutes=10)
-_LIST_LENGTH = 10
 _PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id"})
 
 
@@ -76,18 +75,6 @@ class D1TradeAnalyses(D1StateRepository):
             now.isoformat(),
             analysis_id,
         )
-
-    async def recent(self, league_id: str, now: datetime) -> list[dict[str, object]]:
-        """The newest analyses, without the ids that scope them to this league."""
-        rows = await self._all(
-            "SELECT analysis_id,request_json,status,result_json,error,created_at,started_at "
-            "FROM trade_analyses WHERE league_id=? "
-            "AND COALESCE(json_extract(request_json,'$.mode'),'offer') IN ('offer','multi') "
-            "ORDER BY created_at DESC,rowid DESC LIMIT ?",
-            league_id,
-            _LIST_LENGTH,
-        )
-        return [analysis_document(row, now) for row in rows if isinstance(row, Mapping)]
 
     async def finder(
         self, league_id: str, analysis_id: str, now: datetime
@@ -154,6 +141,7 @@ def analysis_state(row: Mapping[str, Any], now: datetime) -> tuple[str, str | No
 
 
 def analysis_document(row: Mapping[str, Any], now: datetime) -> dict[str, object]:
+    """One saved analysis, without the ids that scope it to this league."""
     state, error = analysis_state(row, now)
     request = json.loads(row["request_json"])
     return {
