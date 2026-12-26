@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   async headers() {
-    return ["/manage/:path*", "/ack/:path*"].map((source) => ({
+    return ["/manage/:path*", "/auth/:path*", "/ack/:path*"].map((source) => ({
       source,
       headers: [
         { key: "Cache-Control", value: "private, no-store, max-age=0" },

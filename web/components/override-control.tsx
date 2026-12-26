@@ -4,7 +4,6 @@
 import { useState } from "react";
 import { submitOverride } from "@/lib/control-client";
 import type { OverrideAction } from "@/lib/control-types";
-import { OwnerSignIn } from "./owner-sign-in";
 
 const CHOICES: readonly [OverrideAction, string][] = [
   ["lockable", "Was starting at tipoff"],
@@ -12,10 +11,7 @@ const CHOICES: readonly [OverrideAction, string][] = [
 ];
 
 type Phase =
-  | { kind: "idle" }
-  | { kind: "saving" }
-  | { kind: "login"; action: OverrideAction; rejected: boolean }
-  | { kind: "error"; message: string };
+  { kind: "idle" } | { kind: "saving" } | { kind: "error"; message: string };
 
 export function OverrideControl({
   playerId,
@@ -28,35 +24,25 @@ export function OverrideControl({
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
 
-  async function answer(action: OverrideAction, password?: string) {
+  async function answer(action: OverrideAction) {
     setPhase({ kind: "saving" });
     try {
-      const result = await submitOverride(
-        { playerId, gameId, version, action },
-        password,
-      );
+      const result = await submitOverride({
+        playerId,
+        gameId,
+        version,
+        action,
+      });
       if (result.status === "saved") {
         window.location.reload();
         return;
       }
-      setPhase(
-        result.status === "login"
-          ? { kind: "login", action, rejected: result.rejected === true }
-          : { kind: "error", message: result.message },
-      );
+      setPhase({ kind: "error", message: result.message });
     } catch {
       setPhase({ kind: "error", message: "Could not reach your league." });
     }
   }
 
-  if (phase.kind === "login") {
-    return (
-      <OwnerSignIn
-        rejected={phase.rejected}
-        onSubmit={(password) => void answer(phase.action, password)}
-      />
-    );
-  }
   return (
     <div className="override" role="group" aria-label="Tipoff eligibility">
       {CHOICES.map(([action, label]) => (

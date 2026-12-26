@@ -1,4 +1,4 @@
-/** Validate Worker owner documents before using their CSRF proofs. */
+/** Validate the short answers the Worker gives to any request. */
 import type { ControlDocument } from "./control-types";
 
 function record(value: unknown): Record<string, unknown> {
@@ -30,12 +30,8 @@ export function parseControlDocument(value: unknown): ControlDocument {
         title: text(row.title),
         ...(row.message === undefined ? {} : { message: text(row.message) }),
       };
-    case "session": {
-      const signedIn = boolean(row.signed_in);
-      const csrf = row.csrf === null ? null : text(row.csrf);
-      if (signedIn !== (csrf !== null)) throw new Error("Invalid session");
-      return { status: "session", signed_in: signedIn, csrf };
-    }
+    case "denied":
+      return { status: "denied", signed_in: boolean(row.signed_in) };
     default:
       throw new Error("Unknown document");
   }

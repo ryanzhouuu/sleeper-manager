@@ -11,6 +11,8 @@ vi.mock("@/lib/home", async (importOriginal) => ({
   loadHome,
 }));
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+
 vi.mock("next/image", () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
     // eslint-disable-next-line @next/next/no-img-element -- stands in for next/image

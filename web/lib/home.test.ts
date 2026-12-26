@@ -246,6 +246,7 @@ describe("loadHome", () => {
   it("returns the parsed document on 200", async () => {
     const result = await loadHome(
       "https://worker.test/home",
+      "",
       respond(200, fixture),
     );
 
@@ -272,16 +273,32 @@ describe("loadHome", () => {
       }) as typeof fetch,
     ],
   ])("is unavailable for %s", async (_, url, fetchImpl) => {
-    expect(await loadHome(url, fetchImpl)).toEqual({ status: "unavailable" });
+    expect(await loadHome(url, "", fetchImpl)).toEqual({
+      status: "unavailable",
+    });
   });
 
   it("never caches the worker response", async () => {
     let init: RequestInit | undefined;
-    await loadHome("https://worker.test/home", async (_, options) => {
+    await loadHome("https://worker.test/home", "", async (_, options) => {
       init = options;
       return new Response(JSON.stringify(fixture));
     });
 
     expect(init?.cache).toBe("no-store");
+  });
+
+  it("sends only the session cookie", async () => {
+    const sent: (string | null)[] = [];
+    const worker: typeof fetch = async (_, options) => {
+      sent.push(new Headers(options?.headers).get("cookie"));
+      return Response.json(fixture);
+    };
+    const url = "https://worker.test/home";
+
+    await loadHome(url, "theme=dark; legends_session=a-b_C9; x=1", worker);
+    await loadHome(url, "theme=dark", worker);
+
+    expect(sent).toEqual(["legends_session=a-b_C9", null]);
   });
 });

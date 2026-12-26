@@ -1,10 +1,11 @@
-/** Private owner-session documents, independent of the public dashboard response. */
+/** Writes the browser can make, and the short answers any request can get. */
 export type ControlOperation =
-  "login" | "replan" | "logout" | "override" | "trade";
+  "replan" | "logout" | "override" | "trade" | "claim" | "members";
 export type OverrideAction = "lockable" | "not_lockable";
 
 export type ControlDocument =
-  | { status: "session"; signed_in: boolean; csrf: string | null }
+  /** Signing in helps only when there is no session. */
+  | { status: "denied"; signed_in: boolean }
   | { status: "login"; rejected: boolean }
   | { status: "message"; title: string; message?: string }
   | { status: "saved" };

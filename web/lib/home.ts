@@ -1,3 +1,5 @@
+import { pickCookie } from "./worker-cookies";
+
 export type SectionStatus = "ready" | "empty" | "unavailable";
 
 export type PlanStatus =
@@ -167,13 +169,18 @@ class InvalidDocument extends Error {}
 
 export async function loadHome(
   url: string | undefined,
+  cookie: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<HomeResult> {
   if (!url) {
     return { status: "unavailable" };
   }
   try {
-    const response = await fetchImpl(url, { cache: "no-store" });
+    const session = pickCookie(cookie, "legends_session");
+    const response = await fetchImpl(url, {
+      cache: "no-store",
+      headers: session ? { cookie: session } : {},
+    });
     if (response.status !== 200) {
       return { status: "unavailable" };
     }

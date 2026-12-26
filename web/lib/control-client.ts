@@ -1,6 +1,11 @@
-/** Browser requests stay on the app origin and send only the owner's tipoff answer. */
+/** Browser writes stay on the app origin and carry the session's CSRF proof. */
 import { parseControlDocument } from "./control-document";
-import type { ControlDocument, OverrideAction } from "./control-types";
+import type {
+  ControlDocument,
+  ControlOperation,
+  OverrideAction,
+} from "./control-types";
+import { parseViewer } from "./viewer";
 
 export interface OverrideRequest {
   playerId: string;
@@ -10,14 +15,20 @@ export interface OverrideRequest {
 }
 
 export type OverrideResult =
-  | { status: "saved" }
-  | { status: "login"; rejected?: boolean }
-  | { status: "error"; message: string };
+  { status: "saved" } | { status: "error"; message: string };
 
-async function requestControl(
-  path: string,
-  body?: URLSearchParams,
-): Promise<ControlDocument> {
+export const SESSION_ENDED = "Your session ended. Sign in again.";
+
+/** What a refusal or message says to the person who asked. */
+export function explain(document: ControlDocument): string {
+  if (document.status === "denied")
+    return document.signed_in ? "Your account cannot do this." : SESSION_ENDED;
+  return document.status === "message"
+    ? [document.title, document.message].filter(Boolean).join(". ")
+    : "Could not save. Try again.";
+}
+
+async function request(path: string, body?: URLSearchParams): Promise<unknown> {
   const response = await fetch(path, {
     method: body ? "POST" : "GET",
     body,
@@ -25,44 +36,36 @@ async function requestControl(
     credentials: "same-origin",
     signal: AbortSignal.timeout(25_000),
   });
-  return parseControlDocument(await response.json());
+  return response.json();
 }
 
-function failure(document: ControlDocument): OverrideResult {
-  return {
-    status: "error",
-    message:
-      document.status === "message"
-        ? [document.title, document.message].filter(Boolean).join(". ")
-        : "Could not save. Try again.",
-  };
+/** Send a form with the session's current proof, and return the answer unread. */
+export async function postProven(
+  operation: ControlOperation,
+  fields: Record<string, string>,
+): Promise<unknown> {
+  const value = await request("/manage/api");
+  if ((value as { status?: unknown } | null)?.status !== "viewer") return value;
+  const viewer = parseViewer(value);
+  if (!viewer.signed_in) return { status: "denied", signed_in: false };
+  return request(
+    `/manage/api/${operation}`,
+    new URLSearchParams({ csrf: viewer.csrf, ...fields }),
+  );
 }
 
-/** Sign in first when given the access key; a missing session asks for it instead. */
 export async function submitOverride(
-  request: OverrideRequest,
-  password?: string,
+  answer: OverrideRequest,
 ): Promise<OverrideResult> {
-  if (password !== undefined) {
-    const login = await requestControl(
-      "/manage/api/login",
-      new URLSearchParams({ password }),
-    );
-    if (login.status === "login") return { status: "login", rejected: true };
-    if (login.status !== "saved") return failure(login);
-  }
-  const session = await requestControl("/manage/api");
-  if (session.status !== "session") return failure(session);
-  if (!session.signed_in || session.csrf === null) return { status: "login" };
-  const result = await requestControl(
-    "/manage/api/override",
-    new URLSearchParams({
-      csrf: session.csrf,
-      player_id: request.playerId,
-      game_id: request.gameId,
-      version: String(request.version),
-      action: request.action,
+  const result = parseControlDocument(
+    await postProven("override", {
+      player_id: answer.playerId,
+      game_id: answer.gameId,
+      version: String(answer.version),
+      action: answer.action,
     }),
   );
-  return result.status === "saved" ? { status: "saved" } : failure(result);
+  return result.status === "saved"
+    ? { status: "saved" }
+    : { status: "error", message: explain(result) };
 }

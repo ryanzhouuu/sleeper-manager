@@ -5,10 +5,11 @@ import { parseGameLog } from "./game-log";
 import { parseLeagueTrades } from "./league-trades";
 import { parseTrades, parseTradeSetup } from "./trade";
 import { parseFinder } from "./trade-finder";
+import { parseViewer } from "./viewer";
+import { pickCookie } from "./worker-cookies";
 
 type WorkerPath =
   | "/manage"
-  | "/manage/login"
   | "/manage/replan"
   | "/manage/logout"
   | "/manage/override"
@@ -17,7 +18,13 @@ type WorkerPath =
   | "/manage/game-log"
   | "/manage/trade-finder"
   | "/manage/trades"
-  | "/manage/trade-setup";
+  | "/manage/trade-setup"
+  | "/manage/teams"
+  | "/manage/claim"
+  | "/manage/members"
+  | "/manage/analytics"
+  | "/manage/runs"
+  | "/manage/run";
 const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage",
   "/manage/league-trades",
@@ -25,6 +32,11 @@ const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage/trade-finder",
   "/manage/trades",
   "/manage/trade-setup",
+  "/manage/teams",
+  "/manage/members",
+  "/manage/analytics",
+  "/manage/runs",
+  "/manage/run",
 ]);
 const RESPONSE_HEADERS = {
   "cache-control": "no-store",
@@ -37,7 +49,10 @@ export const UNAVAILABLE: ControlDocument = {
 };
 
 /** Derive a fixed origin from HOME_URL without forwarding arbitrary browser destinations. */
-function backendUrl(path: WorkerPath, query = ""): URL {
+export function backendUrl(
+  path: WorkerPath | "/auth/start" | "/auth/callback",
+  query = "",
+): URL {
   const home = new URL(process.env.HOME_URL ?? "");
   if (
     !["http:", "https:"].includes(home.protocol) ||
@@ -50,24 +65,14 @@ function backendUrl(path: WorkerPath, query = ""): URL {
   return url;
 }
 
-/** The browser's unrelated cookies are never sent to the Worker. */
-function sessionCookie(cookie: string): string {
-  return (
-    cookie
-      .split(";")
-      .map((part) => part.trim())
-      .find((part) => /^manager_session=[a-zA-Z0-9.]+$/.test(part)) ?? ""
-  );
-}
-
-/** Keep upstream redirects manual so a login cookie cannot follow another host. */
-async function fetchControl(
+/** Keep upstream redirects manual so a session cookie cannot follow another host. */
+export async function fetchControl(
   path: WorkerPath,
   options: { cookie?: string; query?: string; body?: string } = {},
 ): Promise<Response> {
   const url = backendUrl(path, options.query);
   const headers = new Headers({ accept: "application/json" });
-  const cookie = sessionCookie(options.cookie ?? "");
+  const cookie = pickCookie(options.cookie ?? "", "legends_session");
   if (cookie) headers.set("cookie", cookie);
   if (options.body !== undefined) {
     headers.set("content-type", "application/x-www-form-urlencoded");
@@ -135,7 +140,7 @@ function sameOrigin(request: Request): boolean {
 }
 
 /** Only documents this app understands reach the browser. */
-function parseOwnerDocument(value: unknown) {
+function parseDocument(value: unknown) {
   switch ((value as { status?: unknown } | null)?.status) {
     case "league_trades":
       return parseLeagueTrades(value);
@@ -147,6 +152,8 @@ function parseOwnerDocument(value: unknown) {
       return parseTrades(value);
     case "trade_setup":
       return parseTradeSetup(value);
+    case "viewer":
+      return { status: "viewer", ...parseViewer(value) };
     default:
       return parseControlDocument(value);
   }
@@ -185,11 +192,11 @@ export async function forwardControl(
     });
     const headers = new Headers(RESPONSE_HEADERS);
     const cookie = upstream.headers.get("set-cookie");
-    if (cookie?.startsWith("manager_session="))
+    if (cookie?.startsWith("legends_session="))
       headers.set("set-cookie", cookie);
     if (upstream.status === 303 && upstream.headers.get("location") === "/")
       return Response.json({ status: "saved" }, { headers });
-    const data = parseOwnerDocument(await upstream.json());
+    const data = parseDocument(await upstream.json());
     return Response.json(data, { status: upstream.status, headers });
   } catch {
     return Response.json(UNAVAILABLE, {

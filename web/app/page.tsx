@@ -7,6 +7,7 @@ import {
 import { InfoTabs } from "@/components/info-tabs";
 import { LineupBlock, PlanBlock } from "@/components/lineup-block";
 import { loadHome } from "@/lib/home";
+import { headers } from "next/headers";
 import Link from "next/link";
 
 // Without this, a build with HOME_URL unset would prerender the unavailable page forever.
@@ -33,7 +34,10 @@ function HelpPanel() {
 }
 
 export default async function HomePage() {
-  const result = await loadHome(process.env.HOME_URL);
+  const result = await loadHome(
+    process.env.HOME_URL,
+    (await headers()).get("cookie") ?? "",
+  );
   if (result.status !== "ok") {
     return (
       <main className="page">

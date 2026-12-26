@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { submitOverride } from "@/lib/control-client";
+import { commissioner } from "@/test/viewers";
 import { OverrideControl } from "./override-control";
 
 afterEach(() => vi.unstubAllGlobals());
 
+const VIEWER = { status: "viewer", ...commissioner };
 const GAME = { playerId: "p3", gameId: "g4", version: 3 };
 
 describe("OverrideControl", () => {
@@ -13,19 +15,20 @@ describe("OverrideControl", () => {
 
     expect(html).toContain("Was starting at tipoff");
     expect(html).toContain("Was benched at tipoff");
-    expect(html).not.toContain('type="password"');
   });
 });
 
 describe("submitOverride", () => {
-  it("asks for the access key when signed out", async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ status: "session", signed_in: false, csrf: null }),
-    );
+  it.each([
+    [{ status: "viewer", signed_in: false }],
+    [{ status: "denied", signed_in: false }],
+  ])("says when the session ended: %#", async (document) => {
+    const fetchMock = vi.fn(async () => Response.json(document));
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await submitOverride({ ...GAME, action: "lockable" })).toEqual({
-      status: "login",
+      status: "error",
+      message: "Your session ended. Sign in again.",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -33,9 +36,7 @@ describe("submitOverride", () => {
   it("posts the answer with the session proof", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(
-        Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-      )
+      .mockResolvedValueOnce(Response.json(VIEWER))
       .mockResolvedValueOnce(Response.json({ status: "saved" }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -53,20 +54,24 @@ describe("submitOverride", () => {
     });
   });
 
-  it("logs in before retrying when given the access key", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ status: "saved" }))
-      .mockResolvedValueOnce(
-        Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-      )
-      .mockResolvedValueOnce(Response.json({ status: "saved" }));
-    vi.stubGlobal("fetch", fetchMock);
+  it("says when the session ends before the answer arrives", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(VIEWER))
+        .mockResolvedValueOnce(
+          Response.json(
+            { status: "denied", signed_in: false },
+            { status: 401 },
+          ),
+        ),
+    );
 
-    expect(
-      await submitOverride({ ...GAME, action: "lockable" }, "secret"),
-    ).toEqual({ status: "saved" });
-    expect(fetchMock.mock.calls[0][0]).toBe("/manage/api/login");
+    expect(await submitOverride({ ...GAME, action: "lockable" })).toEqual({
+      status: "error",
+      message: "Your session ended. Sign in again.",
+    });
   });
 
   it("reports a rejected answer", async () => {
@@ -74,9 +79,7 @@ describe("submitOverride", () => {
       "fetch",
       vi
         .fn()
-        .mockResolvedValueOnce(
-          Response.json({ status: "session", signed_in: true, csrf: "proof" }),
-        )
+        .mockResolvedValueOnce(Response.json(VIEWER))
         .mockResolvedValueOnce(
           Response.json(
             { status: "message", title: "Game changed" },

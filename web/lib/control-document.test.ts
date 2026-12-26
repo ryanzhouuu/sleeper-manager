@@ -2,16 +2,13 @@ import { describe, expect, it } from "vitest";
 import { parseControlDocument } from "./control-document";
 
 describe("control documents", () => {
-  it("reads the owner session and rejects an inconsistent proof", () => {
-    expect(
-      parseControlDocument({ status: "session", signed_in: true, csrf: "p" }),
-    ).toEqual({ status: "session", signed_in: true, csrf: "p" });
-    expect(
-      parseControlDocument({ status: "session", signed_in: false, csrf: null }),
-    ).toEqual({ status: "session", signed_in: false, csrf: null });
-    expect(() =>
-      parseControlDocument({ status: "session", signed_in: false, csrf: "p" }),
-    ).toThrow();
+  it("reads a refusal and whether signing in could help", () => {
+    for (const signed_in of [true, false])
+      expect(parseControlDocument({ status: "denied", signed_in })).toEqual({
+        status: "denied",
+        signed_in,
+      });
+    expect(() => parseControlDocument({ status: "denied" })).toThrow();
   });
 
   it("rejects the retired decision editor document", () => {

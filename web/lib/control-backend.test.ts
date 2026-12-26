@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as ownerPost } from "@/app/manage/api/[operation]/route";
+import {
+  GET as ownerGet,
+  POST as ownerPost,
+} from "@/app/manage/api/[operation]/route";
 import { GET as logGet } from "@/app/manage/api/game-log/route";
 import { GET as leagueGet } from "@/app/manage/api/league-trades/route";
 import { GET as setupGet } from "@/app/manage/api/trade-setup/route";
@@ -9,6 +12,7 @@ import logFixture from "@/test/fixtures/game-log.json";
 import finderFixture from "@/test/fixtures/trade-finder.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
+import { member } from "@/test/viewers";
 import { forwardControl } from "./control-backend";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -23,7 +27,7 @@ function post(
     headers: {
       origin,
       "content-type": "application/x-www-form-urlencoded",
-      cookie: "unrelated=private; manager_session=123.abc.def",
+      cookie: "unrelated=private; legends_session=a-b_C9",
     },
   });
 }
@@ -39,19 +43,18 @@ describe("server-to-Worker controls", () => {
     vi.unstubAllEnvs();
   });
 
-  it("reads the owner session with only the owner cookie", async () => {
+  it("reads the viewer with only the session cookie", async () => {
     fetchMock.mockResolvedValue(
-      Response.json({ status: "session", signed_in: true, csrf: "proof" }),
+      Response.json({ status: "viewer", ...member, sub: "private" }),
     );
     const request = new Request("https://app.test/manage/api", {
-      headers: { cookie: "analytics=private; manager_session=123.abc.def" },
+      headers: {
+        cookie:
+          "analytics=private; legends_signin=s.n.1; legends_session=a-b_C9; manager_session=1.a.b",
+      },
     });
     const response = await forwardControl(request, "/manage");
-    expect(await response.json()).toEqual({
-      status: "session",
-      signed_in: true,
-      csrf: "proof",
-    });
+    expect(await response.json()).toEqual({ status: "viewer", ...member });
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("https://worker.test/manage");
     expect(options).toMatchObject({
@@ -60,9 +63,78 @@ describe("server-to-Worker controls", () => {
       method: "GET",
     });
     const headers = new Headers(options?.headers);
-    expect(headers.get("cookie")).toBe("manager_session=123.abc.def");
+    expect(headers.get("cookie")).toBe("legends_session=a-b_C9");
     expect(headers.get("accept")).toBe("application/json");
   });
+
+  it("passes a refusal through with its status", async () => {
+    const denied = { status: "denied", signed_in: false };
+    fetchMock.mockResolvedValue(Response.json(denied, { status: 401 }));
+
+    const response = await tradesGet(
+      new Request("https://app.test/manage/api/trades"),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual(denied);
+  });
+
+  it.each([
+    ["teams", "?x=1", ""],
+    ["members", "?x=1", ""],
+    ["analytics", "?range=week&x=1", "?range=week"],
+    [
+      "runs",
+      "?member=a%26b&tool=offer&page=2&x=1",
+      "?member=a%26b&tool=offer&page=2",
+    ],
+    ["run", "?id=abc&x=1", "?id=abc"],
+  ])("reads %s with only its own fields", async (operation, given, sent) => {
+    fetchMock.mockResolvedValue(
+      Response.json({ status: "denied", signed_in: true }, { status: 403 }),
+    );
+
+    const response = await ownerGet(
+      new Request(`https://app.test/manage/api/${operation}${given}`),
+      { params: Promise.resolve({ operation }) },
+    );
+
+    expect(response.status).toBe(403);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      `https://worker.test/manage/${operation}${sent}`,
+    );
+  });
+
+  it.each(["login", "claim", "override", "constructor"])(
+    "has nothing to read at %s",
+    async (operation) => {
+      const response = await ownerGet(
+        new Request(`https://app.test/manage/api/${operation}`),
+        { params: Promise.resolve({ operation }) },
+      );
+
+      expect(response.status).toBe(404);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["claim", "members", "logout", "replan"])(
+    "forwards the %s form",
+    async (operation) => {
+      fetchMock.mockResolvedValue(
+        new Response(null, { status: 303, headers: { location: "/" } }),
+      );
+
+      const response = await ownerPost(post(), {
+        params: Promise.resolve({ operation }),
+      });
+
+      expect(await response.json()).toEqual({ status: "saved" });
+      expect(String(fetchMock.mock.calls[0][0])).toBe(
+        `https://worker.test/manage/${operation}`,
+      );
+    },
+  );
 
   it("forwards only the player id when reading a game log", async () => {
     fetchMock.mockResolvedValue(Response.json(logFixture));
@@ -130,21 +202,21 @@ describe("server-to-Worker controls", () => {
     expect(response.status).toBe(502);
   });
 
-  it("forwards same-origin forms and installs the Worker cookie on the app origin", async () => {
+  it("forwards same-origin forms and passes on the cleared session cookie", async () => {
     const cookie =
-      "manager_session=123.abc.def; Path=/manage; HttpOnly; Secure; SameSite=Strict";
+      "legends_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
     fetchMock.mockResolvedValue(
       new Response(null, {
         status: 303,
         headers: { location: "/", "set-cookie": cookie },
       }),
     );
-    const response = await forwardControl(post(), "/manage/login");
+    const response = await forwardControl(post(), "/manage/logout");
     expect(await response.json()).toEqual({ status: "saved" });
     expect(response.headers.get("set-cookie")).toBe(cookie);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const [url, options] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("https://worker.test/manage/login");
+    expect(String(url)).toBe("https://worker.test/manage/logout");
     expect(new Headers(options?.headers).get("origin")).toBe(
       "https://worker.test",
     );
@@ -246,7 +318,7 @@ describe("server-to-Worker controls", () => {
 
     const response = await get(
       new Request("https://app.test/manage/api/trades", {
-        headers: { cookie: "other=private; manager_session=123.abc.def" },
+        headers: { cookie: "other=private; legends_session=a-b_C9" },
       }),
     );
 
@@ -254,21 +326,8 @@ describe("server-to-Worker controls", () => {
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe(`https://worker.test${path}`);
     expect(new Headers(options?.headers).get("cookie")).toBe(
-      "manager_session=123.abc.def",
+      "legends_session=a-b_C9",
     );
-  });
-
-  it("passes the sign-in document through with its status", async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({ status: "login", rejected: false }, { status: 403 }),
-    );
-
-    const response = await tradesGet(
-      new Request("https://app.test/manage/api/trades"),
-    );
-
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ status: "login", rejected: false });
   });
 
   it("hides a trade document that does not parse", async () => {
@@ -295,8 +354,8 @@ describe("server-to-Worker controls", () => {
     );
   });
 
-  it.each(["trades", "trade-setup"])(
-    "does not accept a write to the read-only path %s",
+  it.each(["trades", "trade-setup", "login"])(
+    "does not accept a write to %s",
     async (operation) => {
       const response = await ownerPost(post(), {
         params: Promise.resolve({ operation }),
