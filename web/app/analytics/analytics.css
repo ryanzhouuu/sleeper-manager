@@ -1,0 +1,101 @@
+.range,
+.filters {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.info-tab[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin: 0;
+}
+
+.figures dd {
+  margin: 0;
+}
+
+.usage {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.usage :is(th, td) {
+  padding: 0.4rem 0.5rem 0.4rem 0;
+  border-top: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: right;
+  vertical-align: top;
+}
+
+.usage thead th {
+  border-top: 0;
+  color: var(--accent);
+  vertical-align: bottom;
+}
+
+.trade-page .usage th button {
+  min-height: 0;
+  white-space: nowrap;
+}
+
+.usage :is(th, td):first-child {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.usage :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.trade-page .run {
+  align-items: center;
+  padding: 0.4rem 0.75rem 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  background: var(--background);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.trade-page .run:hover {
+  border-color: var(--accent);
+}
+
+.wanted {
+  padding: 0;
+  list-style: none;
+}
+
+.wanted li {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wanted li > span:not(.headshot) {
+  padding-bottom: 0.35rem;
+}
+
+@media (max-width: 45rem) {
+  .figures {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .offers-head:has(.filters) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filters select {
+    flex: 1;
+    min-width: 0;
+  }
+}
