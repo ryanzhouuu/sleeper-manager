@@ -280,14 +280,13 @@ def _graded(
     mine, theirs = (_overall(grade) for grade in grades)
     dropped = {p["id"] for grade in grades for p in grade["changes"]["dropped"]}
     lost = dropped & {*swap.give, *swap.get, *request.protected}
-    helps = all(grade["verdict"]["code"] == "helps" for grade in grades)
     return GradedOffer(
         swap.opponent,
         swap.give,
         swap.get,
         swap.band,
         1 - min(swap.give_total, swap.get_total) / max(swap.give_total, swap.get_total),
-        None if lost else fit(tenths(mine), tenths(theirs), helps),
+        None if lost else fit(tenths(mine), tenths(theirs)),
         swap.group(request, inputs.values),
         (mine, theirs),
         grades,

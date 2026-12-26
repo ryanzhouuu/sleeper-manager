@@ -16,7 +16,7 @@ import type { MultiResult, TeamGrade } from "./multi-offer";
 import { parseDraft, parseRefusal, STATES } from "./trade";
 import type { Analysis, TradeDraft, TradeRefusal, TradeResult } from "./trade";
 
-export const FITS = ["strong", "good", "possible"] as const;
+export const FITS = ["strong", "good"] as const;
 export type Fit = (typeof FITS)[number];
 
 export interface FinderOffer extends Pick<

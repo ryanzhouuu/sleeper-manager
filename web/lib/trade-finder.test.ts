@@ -75,7 +75,7 @@ describe("parseFinder", () => {
   });
 
   it.each<[string, Damage]>([
-    ["tier", (job) => (job.result.offers[0].fit = "great")],
+    ["tier", (job) => (job.result.offers[0].fit = "possible")],
     ["group", (job) => (job.result.offers[0].group = "")],
     ["one grade", (job) => job.result.offers[0].grades.pop()],
     ["swapped grades", (job) => job.result.offers[0].grades.reverse()],

@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Literal
 
-type Tier = Literal["strong", "good", "possible"]
+type Tier = Literal["strong", "good"]
 
 
 def tenths(shown: float) -> int:
@@ -11,14 +11,12 @@ def tenths(shown: float) -> int:
     return round(shown * 10)
 
 
-def fit(mine: int, theirs: int, both_help: bool) -> Tier | None:
+def fit(mine: int, theirs: int) -> Tier | None:
     """Label two weekly changes in tenths; through one point either way is breaking even."""
     low, high = sorted((mine, theirs))
     if low < -10 or high <= 10:
         return None
-    if low <= 10:
-        return "possible"
-    return "strong" if both_help else "good"
+    return "strong" if low > 10 else "good"
 
 
 def parity(mine: int, theirs: int) -> tuple[bool, float]:

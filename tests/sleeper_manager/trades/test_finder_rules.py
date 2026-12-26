@@ -6,30 +6,26 @@ from sleeper_manager.trades.finder_rules import fit, package_total, parity, tent
 
 
 @pytest.mark.parametrize(
-    ("mine", "theirs", "both_help", "expected"),
+    ("mine", "theirs", "expected"),
     [
-        (40, 25, True, "strong"),
-        (40, 25, False, "good"),
-        (40, 10, True, "possible"),
-        (40, -10, False, "possible"),
-        (40, -11, False, None),
-        (11, 11, True, "strong"),
-        (11, 11, False, "good"),
-        (11, 10, True, "possible"),
-        (11, 0, True, "possible"),
-        (11, -10, False, "possible"),
-        (11, -11, True, None),
-        (10, 10, True, None),
-        (0, 0, True, None),
-        (-10, -10, False, None),
-        (-40, -40, False, None),
+        (40, 25, "strong"),
+        (40, 10, "good"),
+        (40, -10, "good"),
+        (40, -11, None),
+        (11, 11, "strong"),
+        (11, 10, "good"),
+        (11, 0, "good"),
+        (11, -10, "good"),
+        (11, -11, None),
+        (10, 10, None),
+        (0, 0, None),
+        (-10, -10, None),
+        (-40, -40, None),
     ],
 )
-def test_fit_is_the_same_from_either_side(
-    mine: int, theirs: int, both_help: bool, expected: str | None
-) -> None:
-    assert fit(mine, theirs, both_help) == expected
-    assert fit(theirs, mine, both_help) == expected
+def test_fit_is_the_same_from_either_side(mine: int, theirs: int, expected: str | None) -> None:
+    assert fit(mine, theirs) == expected
+    assert fit(theirs, mine) == expected
 
 
 @pytest.mark.parametrize(

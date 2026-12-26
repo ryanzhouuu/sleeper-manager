@@ -25,7 +25,6 @@ export function groupCounts(
     all: count("all"),
     strong: count("strong"),
     good: count("good"),
-    possible: count("possible"),
   };
 }
 

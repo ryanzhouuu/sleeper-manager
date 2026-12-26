@@ -12,7 +12,7 @@ import { parseFinder, type FinderResult } from "./trade-finder";
 const offers = [
   { group: "A", fit: "strong" },
   { group: "B", fit: "good" },
-  { group: "A", fit: "possible" },
+  { group: "A", fit: "good" },
 ] as const;
 const { offers: real } = parseFinder(finderFixture).result as FinderResult;
 
@@ -26,22 +26,22 @@ describe("groupOffers", () => {
   });
 
   it("promotes the best visible offer when a filter hides the leader", () => {
-    expect(groupOffers([...offers], "possible")[0][0]).toEqual(offers[2]);
-    expect(groupOffers([...offers], "possible")).toHaveLength(1);
+    expect(groupOffers([...offers], "good")).toEqual([
+      [offers[1]],
+      [offers[2]],
+    ]);
   });
 
   it("counts groups, not offers, under each filter", () => {
     expect(groupCounts([...offers])).toEqual({
       all: 2,
       strong: 1,
-      good: 1,
-      possible: 1,
+      good: 2,
     });
     expect(groupCounts([])).toEqual({
       all: 0,
       strong: 0,
       good: 0,
-      possible: 0,
     });
   });
 });

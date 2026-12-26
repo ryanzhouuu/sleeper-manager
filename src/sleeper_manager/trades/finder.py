@@ -12,7 +12,7 @@ from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.finder_rules import Tier, fit, tenths
 from sleeper_manager.trades.finder_shortlist import shortlist
-from sleeper_manager.trades.grading import VerdictCode, assumptions, grade_pair
+from sleeper_manager.trades.grading import assumptions, grade_pair
 from sleeper_manager.trades.models import TradeRequest, trade_payload
 from sleeper_manager.trades.outlook import OutlookSettings
 from sleeper_manager.trades.team_totals import TradeInputs, roster_players
@@ -20,7 +20,7 @@ from sleeper_manager.trades.team_totals import TradeInputs, roster_players
 MAX_OFFERS_LENGTH = 1_000_000
 """Characters of encoded offers, well inside what one D1 row can store."""
 _PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id"})
-_TIER_ORDER: dict[Tier, int] = {"strong": 0, "good": 1, "possible": 2}
+_TIER_ORDER: dict[Tier, int] = {"strong": 0, "good": 1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,7 +131,7 @@ def _tier(
     if mine & {*swap.get, *protected} or theirs & set(swap.give):
         return None
     first, second = (tenths(_weekly_change(grade)) for grade in grades)
-    return fit(first, second, all(g["verdict"]["code"] == VerdictCode.HELPS for g in grades))
+    return fit(first, second)
 
 
 def _weekly_change(grade: dict[str, Any]) -> float:

@@ -251,11 +251,11 @@ builder. Opening an offer in the builder therefore gives the same grades until t
 
 | Fit | Weekly change over the rest of the season |
 | --- | --- |
-| `strong` | Both teams gain more than 1.0 point and both verdicts are `helps` |
-| `good` | Both teams gain more than 1.0 point |
-| `possible` | One gains more than 1.0 point and the other stays from −1.0 to +1.0 |
+| `strong` | Both teams gain more than 1.0 point |
+| `good` | One gains more than 1.0 point and the other stays from −1.0 to +1.0 |
 
-Other offers are left out. A fit describes projected lineups, not whether a manager
+Other offers are left out. Verdicts do not affect the fit, so a `strong` offer can still be
+too close to call. A fit describes projected lineups, not whether a manager
 would accept. Offers rank by fit, then by the smaller gain less the value penalty.
 Offers with the same opponent and leading players share a `group`.
 

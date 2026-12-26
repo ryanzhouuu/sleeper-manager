@@ -403,6 +403,7 @@ describe("the finder tab", () => {
     const enabled = render({ setup: { ...setup, finder_enabled: true } });
 
     expect(enabled).toContain("Both teams are projected to improve");
+    expect(enabled).not.toContain("Possible fit");
     expect(render({})).not.toContain("Strong fit");
   });
 });

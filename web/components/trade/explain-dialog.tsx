@@ -111,15 +111,11 @@ function FinderTerms() {
     <>
       <dt>Strong fit</dt>
       <dd>
-        Both teams are projected to improve with high confidence. Each gains
-        more than 1.0 point per week and both verdicts are helps.
+        Both teams are projected to improve. Each gains more than 1.0 point per
+        week. The gains are often small next to the range of likely results, so
+        check each verdict.
       </dd>
       <dt>Good fit</dt>
-      <dd>
-        Both teams are projected to improve, with more uncertainty. Each gains
-        more than 1.0 point per week, but at least one verdict is not helps.
-      </dd>
-      <dt>Possible fit</dt>
       <dd>
         One team gains more than 1.0 point per week while the other roughly
         breaks even, from −1.0 to +1.0. A fit describes the two lineups, not

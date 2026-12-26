@@ -9,7 +9,6 @@ import { did, teamName, type NamedSide } from "./sides";
 export const FIT_LABELS: Record<Fit, string> = {
   strong: "Strong fit",
   good: "Good fit",
-  possible: "Possible fit",
 };
 
 export function FinderOfferCard({

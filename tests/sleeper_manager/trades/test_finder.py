@@ -149,7 +149,7 @@ def test_only_qualifying_offers_are_listed_but_all_are_counted() -> None:
 
 
 def test_offers_are_ordered_and_groups_keep_every_alternative(complete: dict[str, Any]) -> None:
-    order = {"strong": 0, "good": 1, "possible": 2}
+    order = {"strong": 0, "good": 1}
     tiers = [order[offer["fit"]] for offer in complete["offers"]]
 
     assert tiers == sorted(tiers)
@@ -165,8 +165,7 @@ def test_tier_wins_then_gain_penalty_size_and_ids() -> None:
         swap = Candidate(give_total=0, get_total=0, band=band, **fields)
         return rank_key(tier, a, b, 0.5, swap)  # type: ignore[arg-type]
 
-    assert key("strong", 1.1, 1.1, 1.0) < key("good", 9.0, 9.0)
-    assert key("good", 1.1, 1.1, 1.0) < key("possible", 9.0, 1.0)
+    assert key("strong", 1.1, 1.1, 1.0) < key("good", 9.0, 1.0)
     assert key(a=2.0, b=9.0) == key(a=9.0, b=2.0)
     assert key(b=2.5) < key(b=2.0)
     assert key(band=0.0) < key(band=0.1) < key(band=1.0)

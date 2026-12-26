@@ -55,10 +55,10 @@ function finished(changes: Partial<FinderResult>): Partial<FinderSession> {
   return { job: { ...job, result: { ...result, ...changes } } };
 }
 
-/** The leader of the first deal becomes merely possible, so a filter hides it. */
+/** The leader of the first deal becomes merely good, so a filter hides it. */
 const mixed = finished({
   offers: result.offers.map((offer, index): FinderOffer =>
-    index === 0 ? { ...offer, fit: "possible" } : offer,
+    index === 0 ? { ...offer, fit: "good" } : offer,
   ),
 });
 
@@ -92,11 +92,13 @@ describe("before and during a search", () => {
 describe("browsing offers", () => {
   it("counts deals under each fit and disables an empty one", () => {
     const html = render(mixed);
+    const strongOnly = render();
 
     expect(html).toMatch(/aria-pressed="true"[^>]*>All 3</);
     expect(html).toMatch(/>Strong fit 3</);
-    expect(html).toMatch(/disabled=""[^>]*>Good fit 0</);
-    expect(html).toMatch(/>Possible fit 1</);
+    expect(html).toMatch(/>Good fit 1</);
+    expect(strongOnly).toMatch(/disabled=""[^>]*>Good fit 0</);
+    expect(html).not.toContain("Possible fit");
   });
 
   it("separates deals, versions, offers and simulations", () => {
