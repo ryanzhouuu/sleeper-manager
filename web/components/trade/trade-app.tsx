@@ -179,8 +179,8 @@ export function TradeApp() {
       }
       finder={{
         ...finder,
-        onFind: (draft) => {
-          finder.onFind(draft);
+        onFind: (draft, password) => {
+          finder.onFind(draft, password);
           show("finder-results");
         },
       }}
