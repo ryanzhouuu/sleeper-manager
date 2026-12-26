@@ -2,13 +2,14 @@
 
 from bisect import insort
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 from sleeper_manager.trades.finder_candidates import Candidate, candidates
 from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_lineups import LineupEstimator
 from sleeper_manager.trades.finder_request import FinderRequest
+from sleeper_manager.trades.finder_rules import acceptable_drops
 from sleeper_manager.trades.futures import Future, draw_futures
 from sleeper_manager.trades.models import TradeRequest, TradeSide
 from sleeper_manager.trades.outlook import LevelSource, OutlookSettings
@@ -133,9 +134,10 @@ class _Scorer:
         }
 
     def estimate(self, swap: Candidate, slack: float) -> _Estimate | None:
-        """None when settlement loses a kept player or neither fit is within ``slack``."""
+        """None when settlement needs a drop we never show or neither fit is within ``slack``."""
         changes = _settle(swap, self._inputs)
-        if not keeps_players(swap.give, swap.get, self._protected, *changes):
+        dropped = (change.dropped for change in changes)
+        if not acceptable_drops(swap.give, swap.get, self._protected, *dropped):
             return None
         mine, theirs = (self._gain(change) for change in changes)
         if min(mine, theirs) < -1.0 - slack or max(mine, theirs) <= 1.0 - slack:
@@ -183,17 +185,6 @@ def _sampled_seasons(inputs: FinderInputs, settings: OutlookSettings) -> tuple[F
     )
 
 
-def keeps_players(
-    give: Collection[str],
-    get: Collection[str],
-    protected: Collection[str],
-    mine: RosterChange,
-    theirs: RosterChange,
-) -> bool:
-    """Settlement may not drop a protected player or one who just arrived."""
-    return not (set(mine.dropped) & {*get, *protected} or set(theirs.dropped) & set(give))
-
-
 def _settle(swap: Candidate, inputs: FinderInputs) -> tuple[RosterChange, RosterChange]:
     league, mine = inputs.league, inputs.mine
     changes = apply_exchange(
@@ -222,4 +213,4 @@ def _interleave(found: Iterable[_Estimate], limit: int) -> list[_Estimate]:
     return first + rest[: limit - len(first)]
 
 
-__all__ = ("Shortlist", "keeps_players", "shortlist")
+__all__ = ("Shortlist", "shortlist")

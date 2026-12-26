@@ -11,11 +11,9 @@ import pytest
 from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_lineups import LineupEstimator
 from sleeper_manager.trades.finder_request import FinderRequest
-from sleeper_manager.trades.finder_shortlist import Shortlist, keeps_players, shortlist
+from sleeper_manager.trades.finder_shortlist import Shortlist, shortlist
 from sleeper_manager.trades.futures import draw_futures
-from sleeper_manager.trades.models import TeamRoster
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, LevelSource, OutlookSettings
-from sleeper_manager.trades.rosters import RosterChange
 from sleeper_manager.trades.team_totals import team_totals
 from sleeper_manager.trades.weeks import team_week
 from tests.sleeper_manager.trades.finder_support import league, search
@@ -119,6 +117,13 @@ LEVELS = {
 }
 
 
+# Team 3 wants the injured player more than the starter it sends.
+STASH_LEVELS = {
+    **{"a": 30.0, "b": 10.0, "c": 5.0, "r": 20.0},
+    **{"x": 20.0, "y": 19.0, "z": 18.0},
+}
+
+
 def test_forced_drop_is_counted_and_far_losses_are_left_out() -> None:
     found = _shortlist(search(give=["c"]), league(TEAMS, LEVELS))
 
@@ -140,15 +145,18 @@ def test_offer_that_drops_a_protected_player_is_rejected() -> None:
     assert offer not in _trades(_shortlist(search(give=["a"], protected=["d"]), inputs))
 
 
-def test_players_in_the_offer_must_survive_settlement() -> None:
-    team = TeamRoster(6, "Mine", (), ())
-    kept = RosterChange(team, ("b",), ())
+@pytest.mark.parametrize(("injured", "listed"), [((), False), (("c",), True)])
+def test_even_swap_is_offered_only_when_an_injured_player_spares_a_drop(
+    injured: tuple[str, ...], listed: bool
+) -> None:
+    """Sending the reserve player leaves one active player too many."""
+    base = league({6: ("a", "b", "c", "r"), 3: ("x", "y", "z")}, STASH_LEVELS, active_limit=3)
+    mine = replace(base.league.mine, active=("a", "b", "c"), reserve=("r",))
+    ready = replace(base.league, mine=mine, reserve_eligible=frozenset(injured))
+    inputs = replace(base, league=ready)
+    request = search(give=["r"], get=["x"], their_roster_id=3, expand_get=False)
 
-    assert keeps_players(("a",), ("x",), frozenset(), kept, kept)
-    assert not keeps_players(("a",), ("x",), frozenset({"b"}), kept, RosterChange(team, (), ()))
-    assert keeps_players(("a",), ("x",), frozenset({"b"}), RosterChange(team, (), ()), kept)
-    assert not keeps_players(("a",), ("b",), frozenset(), kept, RosterChange(team, (), ()))
-    assert not keeps_players(("b",), ("x",), frozenset(), RosterChange(team, (), ()), kept)
+    assert bool(_trades(_shortlist(request, inputs))) is listed
 
 
 def test_limited_pickups_go_to_the_opponent_first() -> None:

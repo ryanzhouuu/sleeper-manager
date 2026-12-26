@@ -1,6 +1,6 @@
 """Which offers a search may show, decided on the tenths that users see."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Literal
 
 type Tier = Literal["strong", "good"]
@@ -27,6 +27,19 @@ def parity(mine: int, theirs: int) -> tuple[bool, float]:
     return True, max(0, 100 * gap - 10 * top) / (15 * top)
 
 
+def acceptable_drops(
+    give: Collection[str],
+    get: Collection[str],
+    protected: Collection[str],
+    mine: Collection[str],
+    theirs: Collection[str],
+) -> bool:
+    """An even swap may drop nobody; no swap may drop a protected player or an arrival."""
+    if len(give) == len(get):
+        return not mine and not theirs
+    return not ({*mine} & {*get, *protected} or {*theirs} & {*give})
+
+
 def package_total(players: Sequence[str], values: Mapping[str, float | None]) -> int | None:
     """Sum displayed values in tenths; one missing price leaves the package unpriced."""
     total = 0
@@ -38,4 +51,4 @@ def package_total(players: Sequence[str], values: Mapping[str, float | None]) ->
     return total
 
 
-__all__ = ("Tier", "fit", "package_total", "parity", "tenths")
+__all__ = ("Tier", "acceptable_drops", "fit", "package_total", "parity", "tenths")

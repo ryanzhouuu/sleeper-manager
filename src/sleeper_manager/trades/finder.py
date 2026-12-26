@@ -10,7 +10,7 @@ from sleeper_manager.trades.comparison import player_values
 from sleeper_manager.trades.finder_candidates import Candidate
 from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_request import FinderRequest
-from sleeper_manager.trades.finder_rules import Tier, fit, tenths
+from sleeper_manager.trades.finder_rules import Tier, acceptable_drops, fit, tenths
 from sleeper_manager.trades.finder_shortlist import shortlist
 from sleeper_manager.trades.grading import assumptions, grade_pair
 from sleeper_manager.trades.models import TradeRequest, trade_payload
@@ -128,7 +128,7 @@ def _tier(
     grades: Sequence[dict[str, Any]], swap: Candidate, protected: Sequence[str]
 ) -> Tier | None:
     mine, theirs = ({p["id"] for p in grade["changes"]["dropped"]} for grade in grades)
-    if mine & {*swap.get, *protected} or theirs & set(swap.give):
+    if not acceptable_drops(swap.give, swap.get, protected, mine, theirs):
         return None
     first, second = (tenths(_weekly_change(grade)) for grade in grades)
     return fit(first, second)

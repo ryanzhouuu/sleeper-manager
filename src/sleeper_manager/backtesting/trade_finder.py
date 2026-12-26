@@ -24,7 +24,7 @@ from sleeper_manager.trades.finder import SearchLimits, find_trades, rank_key
 from sleeper_manager.trades.finder_candidates import Candidate
 from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_request import FinderRequest, parse_finder_request
-from sleeper_manager.trades.finder_rules import Tier, fit, tenths
+from sleeper_manager.trades.finder_rules import Tier, acceptable_drops, fit, tenths
 from sleeper_manager.trades.finder_shortlist import shortlist
 from sleeper_manager.trades.grading import grade_pair
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS
@@ -278,15 +278,15 @@ def _graded(
         weekly=inputs.weekly,
     )
     mine, theirs = (_overall(grade) for grade in grades)
-    dropped = {p["id"] for grade in grades for p in grade["changes"]["dropped"]}
-    lost = dropped & {*swap.give, *swap.get, *request.protected}
+    dropped = ({p["id"] for p in grade["changes"]["dropped"]} for grade in grades)
+    allowed = acceptable_drops(swap.give, swap.get, request.protected, *dropped)
     return GradedOffer(
         swap.opponent,
         swap.give,
         swap.get,
         swap.band,
         1 - min(swap.give_total, swap.get_total) / max(swap.give_total, swap.get_total),
-        None if lost else fit(tenths(mine), tenths(theirs)),
+        fit(tenths(mine), tenths(theirs)) if allowed else None,
         swap.group(request, inputs.values),
         (mine, theirs),
         grades,

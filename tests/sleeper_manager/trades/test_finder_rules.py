@@ -2,7 +2,13 @@
 
 import pytest
 
-from sleeper_manager.trades.finder_rules import fit, package_total, parity, tenths
+from sleeper_manager.trades.finder_rules import (
+    acceptable_drops,
+    fit,
+    package_total,
+    parity,
+    tenths,
+)
 
 
 @pytest.mark.parametrize(
@@ -71,3 +77,24 @@ def test_missing_price_leaves_the_package_without_a_total(values: dict[str, floa
 @pytest.mark.parametrize(("shown", "expected"), [(1.0, 10), (-1.0, -10), (1.1, 11), (0.3, 3)])
 def test_tenths_reads_a_displayed_number(shown: float, expected: int) -> None:
     assert tenths(shown) == expected
+
+
+@pytest.mark.parametrize(
+    ("give", "get", "protected", "mine", "theirs", "expected"),
+    [
+        ("a", "x", "", "", "", True),
+        ("a", "x", "", "b", "", False),
+        ("ab", "xy", "", "", "z", False),
+        ("a", "xy", "", "b", "", True),
+        ("a", "xy", "b", "b", "", False),
+        ("a", "xy", "", "y", "", False),
+        ("ab", "x", "", "", "z", True),
+        ("ab", "x", "", "", "b", False),
+        ("ab", "x", "z", "", "z", True),
+    ],
+)
+def test_only_uneven_swaps_may_drop_and_never_a_kept_player(
+    give: str, get: str, protected: str, mine: str, theirs: str, expected: bool
+) -> None:
+    """Each letter is one player."""
+    assert acceptable_drops(give, get, protected, mine, theirs) is expected
