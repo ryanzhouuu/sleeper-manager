@@ -3,6 +3,7 @@
 A Google account is identified by its permanent `sub`; name and email only describe it.
 """
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -149,6 +150,106 @@ class D1Members(D1StateRepository):
 
     async def end_session(self, token: str) -> None:
         await self._run("DELETE FROM member_sessions WHERE token_hash=?", _hashed(token))
+
+    async def claim(
+        self, member_id: str, sleeper_user_id: str, team_name: str, now: datetime
+    ) -> bool:
+        """Ask for a team, replacing any earlier request. A taken team cannot be asked for."""
+        result = await self._run(
+            "UPDATE members SET status='pending',sleeper_user_id=?,team_name=?,claimed_at=? "
+            "WHERE member_id=? AND status<>'approved' AND NOT EXISTS "
+            "(SELECT 1 FROM members WHERE status='approved' AND sleeper_user_id=?)",
+            sleeper_user_id,
+            team_name,
+            now.isoformat(),
+            member_id,
+            sleeper_user_id,
+        )
+        return self._changes(result) == 1
+
+    async def approve(self, member_id: str, claimed_at: str, now: datetime) -> bool:
+        """Accept the exact claim that was reviewed, and decline everyone else's for that team."""
+        return await self._batch_changed(
+            self._statement(
+                "UPDATE members SET status='approved',approved_at=? "
+                "WHERE member_id=? AND claimed_at=? AND status='pending' AND NOT EXISTS "
+                "(SELECT 1 FROM members AS other WHERE other.status='approved' "
+                "AND other.sleeper_user_id=members.sleeper_user_id)",
+                (now.isoformat(), member_id, claimed_at),
+            ),
+            self._statement(
+                "UPDATE members SET status='declined' WHERE status='pending' "
+                "AND sleeper_user_id=(SELECT sleeper_user_id FROM members "
+                "WHERE member_id=? AND status='approved')",
+                (member_id,),
+            ),
+        )
+
+    async def decline(self, member_id: str, claimed_at: str) -> bool:
+        result = await self._run(
+            "UPDATE members SET status='declined' "
+            "WHERE member_id=? AND claimed_at=? AND status='pending'",
+            member_id,
+            claimed_at,
+        )
+        return self._changes(result) == 1
+
+    async def remove(self, member_id: str) -> bool:
+        """Close an approved member's account to them and sign them out everywhere."""
+        return await self._batch_changed(
+            self._statement(
+                "UPDATE members SET status='removed',finder=0 "
+                "WHERE member_id=? AND status='approved' AND role='member'",
+                (member_id,),
+            ),
+            self._statement(
+                "DELETE FROM member_sessions WHERE member_id=(SELECT member_id FROM members "
+                "WHERE member_id=? AND status='removed')",
+                (member_id,),
+            ),
+        )
+
+    async def allow_finder(self, member_id: str, allowed: bool) -> bool:
+        result = await self._run(
+            "UPDATE members SET finder=? WHERE member_id=? AND status='approved' AND role='member'",
+            int(allowed),
+            member_id,
+        )
+        return self._changes(result) == 1
+
+    async def everyone(self) -> list[Member]:
+        """Joined and waiting people, newest claim first."""
+        rows = await self._all(
+            "SELECT * FROM members WHERE status IN ('pending','approved') "
+            "ORDER BY claimed_at DESC,created_at DESC"
+        )
+        return [Member.from_row(self._mapping(row)) for row in rows]
+
+    async def claimed_users(self) -> set[str]:
+        """Sleeper users whose team an approved member already has."""
+        rows = await self._all("SELECT sleeper_user_id FROM members WHERE status='approved'")
+        return {str(self._mapping(row)["sleeper_user_id"]) for row in rows}
+
+    async def waiting(self) -> int:
+        row = await self._first("SELECT COUNT(*) AS waiting FROM members WHERE status='pending'")
+        return int(self._mapping(row)["waiting"])
+
+    async def refresh_team_names(self, names: Mapping[str, str]) -> None:
+        """Follow renames in Sleeper; `names` is keyed by Sleeper user."""
+        current = json.dumps(dict(names))
+        await self._run(
+            "UPDATE members SET team_name="
+            "(SELECT value FROM json_each(?) WHERE key=members.sleeper_user_id) "
+            "WHERE EXISTS (SELECT 1 FROM json_each(?) "
+            "WHERE key=members.sleeper_user_id AND value IS NOT members.team_name)",
+            current,
+            current,
+        )
+
+    async def _batch_changed(self, *statements: Any) -> bool:
+        """Run the statements together; the first one says whether anything happened."""
+        results = await self._database.batch(list(statements))
+        return self._changes(next(iter(results))) == 1
 
 
 def _hashed(token: str) -> str:
