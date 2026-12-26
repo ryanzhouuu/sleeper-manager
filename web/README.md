@@ -1,20 +1,32 @@
 # Web app
 
-The dashboard (`/`) is a single page: the live lock-in score for both sides, the
+Every page needs an account. People sign in with Google and pick their team on the home page
+(`/`), and the commissioner approves each claim. Members can then use the trade page. The
+commissioner also has the dashboard, members and analytics pages, and can see every offer and
+search anyone runs. The Worker enforces the same rules on every request; see
+[accounts](../infra/cloudflare/README.md#accounts) for roles and Google setup.
+
+The dashboard (`/dashboard`) is a single page: the live lock-in score for both sides, the
 plan's projected team total before and after its advice, each lineup slot with this
 week's games and their lock states, and the planner's decision on the row it affects.
 Lock state comes from Sleeper; the only manual input is the tipoff-eligibility
-override shown on an unverified game, which asks for the owner access key once per
-session.
+override shown on an unverified game.
 
-The trade page (`/trade`) is open to anyone with the link and has up to three tabs, each with
-choices on the left and a result on the right. Every visitor shares the same rosters
-and "recent offers". **Your team** sets who "you" and "my trades" refer to and which
-roster a new offer starts from. The browser remembers it. Player photos come from Sleeper's CDN.
-Signed numbers are green, red, or white at zero. The info icon holds the
+The members page (`/members`) lists people waiting for approval, people who joined and the teams
+left. Trade Finder is turned on or off there for each member.
+
+The analytics page (`/analytics`) shows how much each person uses the trade tools, how long they
+wait, what failed and which players are most wanted. Every offer and search opens in the trade
+page without running again. Times use the league's time zone.
+
+The trade page (`/trade`) has up to three tabs, each with choices on the left and a result on the
+right. A link can open one, such as `/trade?tab=league`. "You" is the team the signed-in person
+claimed. "Your recent offers" lists only their own; the commissioner sees everyone's, with who ran
+each and when, and can filter by person. Player photos come from Sleeper's CDN.
+Signed numbers are green, red, or white at zero. The info icon beside the tabs holds the
 definitions.
 
-**Build an offer** starts with two teams, including yours once picked. Pick players from each
+**Build an offer** starts with your team and one other. Pick players from each
 roster, then analyze. Each roster sorts by value or name, in either direction, and shows
 each player's scaled lineup gain over the best available free agent. A gain of 30 weekly
 points across other teams is worth 100. Playoff weeks get 10% more weight. The page asks for new values
@@ -43,7 +55,7 @@ priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
 **Trade Finder** searches for offers around the players you pick to send, or to receive
-from one team. The gear icon at the top right opens two
+from one team. The gear icon beside the tabs opens two
 settings, remembered in the browser. **Allow
 adding players**, on by default, lets the finder add players around your picks on both
 sides. **Favor recent games** weights newer games more in that search's projections and
@@ -51,11 +63,10 @@ values. The builder never does, so its numbers differ for those offers.
 **Players to keep** are never sent or dropped. Offers appear one deal at a time, with
 similar packages as versions of the same deal, and can be filtered by fit. **Edit this
 offer** fills in the builder and returns you to the same offer later. Searches and
-browsing never appear under "recent offers"; only **analyze** in the builder shares an
+browsing never appear under "recent offers"; only **analyze** in the builder adds an
 offer. The page asks for fresh rosters if a player in the offer has moved. A repeated
 search reuses a complete result for ten minutes. The tab appears only when the Worker
-sets `TRADE_FINDER_ENABLED = "1"`. Anyone can see it, but searches and their results need
-the owner access key, asked for once per session.
+sets `TRADE_FINDER_ENABLED = "1"` and the commissioner has turned Trade Finder on for that person.
 
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking
@@ -68,18 +79,22 @@ and polls `GET /manage/api/league-trades`. A saved report stays visible during
 refreshes and remains available if a refresh fails.
 
 The Next.js app reads the Python Cloudflare Worker. Set server-only `HOME_URL` to
-`https://<worker-host>/home`. Never use a `NEXT_PUBLIC_` variable for owner
-credentials or Worker secrets.
+`https://<worker-host>/home`. Never use a `NEXT_PUBLIC_` variable for Worker
+secrets.
 
-`GET /manage/api` reads the owner session, and `GET /manage/api/{trade-setup,trades}`
-the rosters and recent analyses. `GET /manage/api/game-log?player=<id>` reads one player's
-games, and `GET /manage/api/trade-finder?id=<search>` reads one search. Trade reads and `POST /manage/api/trade` need no
-session, except for searches. Owner writes use `POST /manage/api/{login,override,replan,logout}`. These fixed server routes validate
-browser POST origins, forward only the owner session cookie and bounded URL-encoded
-forms, and request JSON from the Worker. Private HTTP responses use `no-store`. Worker
+`/auth/start` and `/auth/callback` pass sign-in through to the Worker and follow only its
+redirects to Google or this app's own pages.
+
+`GET /manage/api` reads who is signed in. Trade pages read
+`GET /manage/api/{trade-setup,trades,league-trades,game-log,trade-finder}`, and the home, members
+and analytics pages read `GET /manage/api/{teams,members,analytics,runs,run}`. Writes use
+`POST /manage/api/{trade,claim,members,override,replan,logout}`. These fixed server routes validate
+browser POST origins, forward only the session cookie, named query fields and bounded URL-encoded
+forms, and request JSON from the Worker. Each answer is parsed before it reaches the browser, so
+unexpected fields are dropped. Private HTTP responses use `no-store`. Worker
 sessions, CSRF proofs, and row versions remain authoritative.
 
-Deploy the updated Worker before the updated web app. For trades between two other teams,
+Deploy the updated Worker and web app together, Worker first. For trades between two other teams,
 deploy `infra/compute` before both: older servers ignore the first team and analyze yours.
 Older compute images also price only traded players, so other values read "n/a".
 
@@ -97,26 +112,25 @@ Trade Finder needs the updated `infra/compute`, then the Worker, then this app; 
    `web/package-lock.json` and `web/vercel.json`.
 3. Add `HOME_URL=https://<worker-host>/home` to the Vercel project's server
    environment. Set it for Production and only the Preview/Development environments
-   that should access that league. Owner access still requires the Worker's existing
-   `MANAGER_ACCESS_KEY`; do not copy it, league IDs, or notification secrets to Vercel.
-4. Deploy the Vercel project. The dashboard asks for the existing owner access key
-   the first time an unverified game is answered; the signed session cookie is
-   scoped to the app's origin.
-5. Optionally set the Worker's `DASHBOARD_URL` to `https://<app-host>/` and redeploy
+   that should access that league. Google settings stay in the Worker; do not copy them,
+   league IDs, or notification secrets to Vercel.
+4. Deploy the Vercel project, then
+   [set up Google sign-in](../infra/cloudflare/README.md#google-setup) with its address.
+5. Optionally set the Worker's `DASHBOARD_URL` to `https://<app-host>/dashboard` and redeploy
    the Worker so notifications link to the dashboard. Do not run the planner on
    Vercel or configure duplicate cron jobs.
 
 The trade page also needs the `trade-analysis` queue, migrations `0009_trade_analyses.sql`
-and `0010_trade_snapshots.sql`, and the container Worker in `infra/compute`; the rest of the dashboard works without them.
+and `0010_trade_snapshots.sql`, and the container Worker in `infra/compute`; the dashboard works without them.
 The app server forwards all Worker traffic, so no browser CORS configuration or
-cross-site cookies are needed. Preview deployments use their own origin-scoped
-owner sessions; submitting a decision there still affects the configured league.
+cross-site cookies are needed. Preview deployments cannot sign in, because Google
+accepts only the addresses it was given. Use the live site or localhost.
 
 ## Local development
 
 Copy `.env.example` to ignored `.env.local` and set `HOME_URL` to the updated Worker
-or a local Worker instance, then run `npm ci` and `npm run dev`. The access key is
-submitted with POST and never added to navigation URLs.
+or a local Worker instance, then run `npm ci` and `npm run dev`. Signing in locally needs a Worker
+whose `APP_ORIGIN` is `http://localhost:3000`.
 
 ## Checks
 

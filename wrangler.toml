@@ -35,12 +35,20 @@ enabled = true
 
 [vars]
 OPEN_SLEEPER_URL = "https://sleeper.com"
-# "1" lets the trade page start searches; needs the trade-finder queue and compute Worker.
+# "1" lets people with Trade Finder start searches; needs the trade-finder queue and compute Worker.
 TRADE_FINDER_ENABLED = "1"
 # DASHBOARD_URL: optional dashboard link attached to notifications.
 
 [secrets]
-required = ["DISCORD_WEBHOOK_URL", "SLEEPER_LEAGUE_ID", "SLEEPER_USER_ID"]
+required = [
+    "APP_ORIGIN",
+    "COMMISSIONER_EMAIL",
+    "DISCORD_WEBHOOK_URL",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "SLEEPER_LEAGUE_ID",
+    "SLEEPER_USER_ID",
+]
 
 [triggers]
 crons = ["*/5 * * * *"]

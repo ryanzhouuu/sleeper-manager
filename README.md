@@ -120,7 +120,7 @@ the player without requiring a substitution. Delivering advice never records a
 decision or proves that a lineup move or lock occurred. Discord links
 open a review screen; only submitting its form records
 a decision. The dashboard
-links to owner-only controls for recording or correcting each player/game's
+links to commissioner-only controls for recording or correcting each player/game's
 Lock/Pass status. The editor shows each player's latest finalized, still-lockable game,
 with the advisor's recommendation separate from the recorded Wait/Locked/Passed state.
 Wait leaves a game undecided. Select decisions across games and save once to queue
@@ -128,15 +128,15 @@ one plan for the complete set with **Save & replan**. Compact icon controls keep
 Plan and Saved states separate; full advice and help are expandable.
 Expired or forfeited performances move to history with their reason; confirmed locks
 remain visible. Saving retains correction history and queues a fresh plan; see
-[owner controls](infra/cloudflare/README.md#owner-controls) for access setup.
+[commissioner controls](infra/cloudflare/README.md#commissioner-controls) for access setup.
 A game whose tipoff eligibility could not be verified still gets advice and asks you
 to check that Sleeper shows a lock. **Not lockable** settles it as ineligible, and
 **Sleeper shows a lock** reopens an ineligible game before its deadline.
 
-The Next.js dashboard, owner editor, and notification confirmation pages deploy
-together on Vercel; Python planning, scheduling, and persistence stay on Cloudflare.
-See [web deployment](web/README.md) for the project root, environment variable, and
-notification callback setup.
+The Next.js app, with its trade, dashboard, members and analytics pages, deploys
+on Vercel; Python planning, scheduling, and persistence stay on Cloudflare.
+See [web deployment](web/README.md) for the project root and environment variable, and
+[accounts](infra/cloudflare/README.md#accounts) for roles and Google sign-in.
 
 Stable completed scores remain available for joint comparison with later games.
 Observed bench transitions permanently forfeit that performance; returning the player
@@ -178,9 +178,9 @@ alerts.
 
 ## Trade analyses
 
-The dashboard's `/trade` page compares one roster (the configured owner’s by default) before and after an
+The web app's `/trade` page compares one roster (the signed-in member’s by default) before and after an
 offer with any other team, in average points a week for the rest of the season, with a
-likely range and what would change the answer. Anyone with the link can use it. The
+likely range and what would change the answer. Only approved members can use it. The
 model lives in `sleeper_manager.trades` and runs in the container described in
 [infra/compute](infra/compute/README.md); nothing is sent to Sleeper.
 
@@ -237,7 +237,7 @@ completed Sleeper trades. It projects from next week through the playoffs and
 subtracts the value sent from the value received for each team. It skips lineup
 simulations and historical roster reconstruction. The report flags deals with
 draft picks or waiver budget and leaves affected totals unavailable when a player
-has no projection. Visitors can search by team or player and filter to their own team’s trades.
+has no projection. Members can search by team or player and filter to their own team’s trades.
 
 ### Find trades
 
