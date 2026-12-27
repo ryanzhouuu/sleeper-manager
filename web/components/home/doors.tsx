@@ -1,8 +1,15 @@
 /** One box for each page or trade tab the viewer can open. */
 import Link from "next/link";
 import { canOpen, type Viewer } from "@/lib/viewer";
+import { Greeting } from "./welcome";
 
-export function Doors({ viewer }: { viewer: Viewer }) {
+export function Doors({
+  viewer,
+  league,
+}: {
+  viewer: Viewer;
+  league: string | null;
+}) {
   if (!viewer.signed_in) return null;
   const waiting = viewer.waiting
     ? `${viewer.waiting} waiting for your approval.`
@@ -10,7 +17,7 @@ export function Doors({ viewer }: { viewer: Viewer }) {
   return (
     <>
       <div className="welcome">
-        <h1>Welcome to Larson Legends</h1>
+        <Greeting league={league} />
       </div>
       <nav className="doors" aria-label="Tools">
         <Door

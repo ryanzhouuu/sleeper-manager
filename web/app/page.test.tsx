@@ -8,7 +8,10 @@ const loadViewer = vi.hoisted(() =>
   vi.fn<() => Promise<Viewer | "unavailable">>(),
 );
 
+const loadLeagueName = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
+
 vi.mock("@/lib/viewer-server", () => ({ loadViewer }));
+vi.mock("@/lib/league-server", () => ({ loadLeagueName }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useRouter: () => ({ refresh: () => undefined }),
@@ -17,7 +20,9 @@ vi.mock("next/navigation", () => ({
 async function render(
   viewer: Viewer | "unavailable",
   query: Record<string, string | string[]> = {},
+  league: string | null = "Test League",
 ): Promise<string> {
+  loadLeagueName.mockResolvedValue(league);
   loadViewer.mockResolvedValue(viewer);
   return renderToStaticMarkup(
     await HomePage({ searchParams: Promise.resolve(query) }),
@@ -33,7 +38,7 @@ describe("HomePage", () => {
   it("offers only sign-in when signed out", async () => {
     const html = await render({ signed_in: false });
 
-    expect(html).toContain("Welcome to Larson Legends");
+    expect(html).toContain("Test League");
     expect(html).toContain(
       "Sign in and claim your team to use the trade tools.",
     );
@@ -42,6 +47,18 @@ describe("HomePage", () => {
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain("doors");
   });
+
+  it.each([{ signed_in: false } as const, member])(
+    "greets people by league, or by tool when the name is missing: %#",
+    async (viewer) => {
+      expect(await render(viewer)).toContain(
+        '<h1>Welcome to <span class="league">Test League</span></h1>',
+      );
+      expect(await render(viewer, {}, null)).toContain(
+        "<h1>Welcome to Locksmith</h1>",
+      );
+    },
+  );
 
   it.each([
     ["cancelled", "Sign-in was cancelled."],

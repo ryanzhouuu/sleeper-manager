@@ -53,7 +53,7 @@ export const UNAVAILABLE: ControlDocument = {
 
 /** Derive a fixed origin from HOME_URL without forwarding arbitrary browser destinations. */
 export function backendUrl(
-  path: WorkerPath | "/auth/start" | "/auth/callback",
+  path: WorkerPath | "/manage/league" | "/auth/start" | "/auth/callback",
   query = "",
 ): URL {
   const home = new URL(process.env.HOME_URL ?? "");

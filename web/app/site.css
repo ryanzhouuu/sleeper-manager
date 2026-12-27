@@ -80,6 +80,13 @@
   text-wrap: balance;
 }
 
+.welcome .league {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
 .welcome p {
   max-width: 60ch;
   margin-top: 0.5rem;

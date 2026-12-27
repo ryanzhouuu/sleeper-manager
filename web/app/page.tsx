@@ -3,6 +3,7 @@ import { Doors } from "@/components/home/doors";
 import { Welcome } from "@/components/home/welcome";
 import { SiteNav } from "@/components/site-nav";
 import { Unreachable } from "@/components/unreachable";
+import { loadLeagueName } from "@/lib/league-server";
 import { loadViewer } from "@/lib/viewer-server";
 import "./trade/trade.css";
 
@@ -25,7 +26,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const viewer = await loadViewer();
+  const [viewer, league] = await Promise.all([loadViewer(), loadLeagueName()]);
   if (viewer === "unavailable") return <Unreachable />;
   return (
     <>
@@ -33,12 +34,15 @@ export default async function HomePage({
       <main className="page trade-page">
         {viewer.signed_in ? (
           viewer.member_status === "approved" ? (
-            <Doors viewer={viewer} />
+            <Doors viewer={viewer} league={league} />
           ) : (
             <Claim viewer={viewer} />
           )
         ) : (
-          <Welcome problem={problem((await searchParams)["sign-in"])} />
+          <Welcome
+            league={league}
+            problem={problem((await searchParams)["sign-in"])}
+          />
         )}
       </main>
     </>

@@ -85,6 +85,9 @@ secrets.
 `/auth/start` and `/auth/callback` pass sign-in through to the Worker and follow only its
 redirects to Google or this app's own pages.
 
+The home page reads the league's name from the Worker's `/manage/league` and keeps it for an
+hour. Without it, the greeting says Locksmith.
+
 `GET /manage/api` reads who is signed in. Trade pages read
 `GET /manage/api/{trade-setup,trades,league-trades,game-log,trade-finder}`, and the home, members
 and analytics pages read `GET /manage/api/{teams,members,analytics,runs,run}`. Writes use
