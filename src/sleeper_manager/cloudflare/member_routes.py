@@ -1,14 +1,15 @@
 """Claim a team, and let the commissioner decide who joins."""
 
 import asyncio
-from collections.abc import Mapping
-from dataclasses import replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
 
 from sleeper_manager.cloudflare.access import Viewer, denied, proven_form
 from sleeper_manager.cloudflare.form_pages import FormPage, message_page, page
+from sleeper_manager.cloudflare.member_profiles import sleeper_profile
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.persistence.members import D1Members, Member
 from sleeper_manager.trades.league import TeamOwner, owned_roster_id, team_names, team_owners
@@ -19,6 +20,15 @@ _METHODS = {
     "/manage/members": ("GET", "POST"),
 }
 MEMBER_PATHS = frozenset(_METHODS)
+
+
+@dataclass(frozen=True, slots=True)
+class _League:
+    """Sleeper's rosters and users, and the teams nobody has joined."""
+
+    rosters: Sequence[Mapping[str, Any]]
+    users: Sequence[Mapping[str, Any]]
+    open_teams: Mapping[int, TeamOwner]
 
 
 async def member_page(
@@ -41,7 +51,7 @@ async def member_page(
         problem = await _change(members, values, now) if request.method == "POST" else None
         return problem or await _members(members, env, fetcher)
     try:
-        teams = await _open_teams(members, env, fetcher)
+        teams = (await _load_league(members, env, fetcher)).open_teams
     except Exception as error:
         print(f"Teams unavailable: {type(error).__name__}")
         return message_page("League unavailable", 503, "Sleeper did not answer. Try again shortly.")
@@ -69,8 +79,8 @@ async def _claim(
     return replace(saved, headers={**saved.headers, "location": "/"})
 
 
-async def _open_teams(members: D1Members, env: Any, fetcher: Any) -> dict[int, TeamOwner]:
-    """Teams nobody has joined. The commissioner's is held even before they sign in."""
+async def _load_league(members: D1Members, env: Any, fetcher: Any) -> _League:
+    """The commissioner's team is never open, even before they sign in."""
     sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
     rosters, users, claimed = await asyncio.gather(
         sleeper.rosters(league_id), sleeper.users(league_id), members.claimed_users()
@@ -78,11 +88,12 @@ async def _open_teams(members: D1Members, env: Any, fetcher: Any) -> dict[int, T
     await members.refresh_team_names(team_names(rosters, users))
     claimed.add(str(env.SLEEPER_USER_ID))
     taken = {owned_roster_id(rosters, user) for user in claimed}
-    return {
+    open_teams = {
         roster_id: owner
         for roster_id, owner in team_owners(rosters, users).items()
         if roster_id not in taken and owner.user_id not in claimed
     }
+    return _League(rosters, users, open_teams)
 
 
 async def _change(members: D1Members, values: Mapping[str, str], now: datetime) -> FormPage | None:
@@ -107,12 +118,12 @@ async def _change(members: D1Members, values: Mapping[str, str], now: datetime) 
 
 
 async def _members(members: D1Members, env: Any, fetcher: Any) -> FormPage:
-    """Sleeper only adds the teams still open, so its outage does not hide the list."""
-    open_teams: list[str] | None = None
+    """Sleeper adds open teams and profiles, so its outage does not hide the list."""
+    league: _League | None = None
     try:
-        open_teams = [owner.team for owner in (await _open_teams(members, env, fetcher)).values()]
+        league = await _load_league(members, env, fetcher)
     except Exception as error:
-        print(f"Open teams unavailable: {type(error).__name__}")
+        print(f"League unavailable: {type(error).__name__}")
     people = await members.everyone()
     data: dict[str, object] = {
         "status": "members",
@@ -126,12 +137,15 @@ async def _members(members: D1Members, env: Any, fetcher: Any) -> FormPage:
                 **_described(person),
                 "commissioner": person.commissioner,
                 "finder": person.can_search,
+                "joined_at": person.approved_at,
                 "last_active_at": person.last_active_at,
+                "sleeper": league
+                and sleeper_profile(person.sleeper_user_id, league.rosters, league.users),
             }
             for person in people
             if person.approved
         ],
-        "open": open_teams,
+        "open": league and [owner.team for owner in league.open_teams.values()],
     }
     return page("Members", "", data=data)
 

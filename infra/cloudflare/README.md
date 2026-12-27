@@ -123,7 +123,8 @@ HttpOnly, Secure and SameSite=Lax. D1 keeps only a hash of it.
   greeting. It answers 503 while Sleeper is down.
 - `GET /manage/teams` lists teams nobody has joined. `POST /manage/claim` takes `roster_id`.
   A claim stores the Sleeper user, so it survives a new season's roster numbers.
-- `GET /manage/members` lists who is waiting, who joined, and the teams left.
+- `GET /manage/members` lists who is waiting, who joined, and the teams left. Joined people
+  carry their Sleeper username, picture, record, points and streak, or null during an outage.
   `POST /manage/members` takes `id` and `action`: `approve` or `decline` with the claim's
   `claimed_at`, `remove`, or `finder` with `allowed`. Changes that no longer match answer 409.
 

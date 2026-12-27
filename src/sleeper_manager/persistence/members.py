@@ -38,6 +38,7 @@ class Member:
     team_name: str | None
     finder: bool
     claimed_at: str | None
+    approved_at: str | None
     last_active_at: str
 
     @classmethod
@@ -52,6 +53,7 @@ class Member:
             team_name=row["team_name"],
             finder=bool(row["finder"]),
             claimed_at=row["claimed_at"],
+            approved_at=row["approved_at"],
             last_active_at=row["last_active_at"],
         )
 

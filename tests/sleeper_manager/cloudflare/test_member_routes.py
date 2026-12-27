@@ -187,12 +187,44 @@ def test_members_page_lists_waiting_joined_and_open_teams(
         "team": "them",
         "commissioner": False,
         "finder": True,
+        "joined_at": None,
         "last_active_at": NOW.isoformat(),
+        "sleeper": {
+            "username": "them",
+            "image_url": None,
+            "record": None,
+            "points_for": None,
+            "streak": None,
+        },
     }
     assert (second["team"], second["commissioner"], second["finder"]) == ("My Team", True, True)
     assert data["open"] == ["Team 7"]
     text = json.dumps(data)
     assert "sub-" not in text and '"V"' not in text and '"U"' not in text
+
+
+def test_joined_members_show_their_season(
+    env: SimpleNamespace, owner: str, sources: FakeSources
+) -> None:
+    member_id, _ = add_member(env.sleeper_manager_state, status="pending")
+    sources.rosters[1] |= {
+        "settings": {"wins": 6, "losses": 3, "ties": 0, "fpts": 3028, "fpts_decimal": 10},
+        "metadata": {"streak": "2W"},
+    }
+
+    data = _change(
+        env, owner, sources, action="approve", id=member_id, claimed_at=NOW.isoformat()
+    ).data
+
+    person = data["joined"][0]  # type: ignore[index]
+    assert person["joined_at"] == NOW.isoformat()
+    assert person["sleeper"] == {
+        "username": "them",
+        "image_url": None,
+        "record": {"wins": 6, "losses": 3, "ties": 0},
+        "points_for": 3028.1,
+        "streak": {"result": "won", "games": 2},
+    }
 
 
 def test_members_load_without_sleeper(
@@ -203,7 +235,8 @@ def test_members_load_without_sleeper(
     reply = _call(env, "/manage/members", owner, sources)
 
     assert (reply.status, reply.data["open"]) == (200, None)
-    assert len(reply.data["joined"]) == 1  # type: ignore[arg-type]
+    (person,) = reply.data["joined"]  # type: ignore[misc]
+    assert person["sleeper"] is None
 
 
 @pytest.mark.parametrize("cookie", ["", "legends_session=unknown"])
