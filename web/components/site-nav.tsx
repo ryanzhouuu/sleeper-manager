@@ -59,8 +59,16 @@ function SignOut() {
   return (
     <>
       {failed ? <span role="alert">could not sign out</span> : null}
-      <button type="button" className="out" onClick={() => void leave()}>
-        sign out
+      <button
+        type="button"
+        className="out"
+        aria-label="sign out"
+        title="sign out"
+        onClick={() => void leave()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4" />
+        </svg>
       </button>
     </>
   );

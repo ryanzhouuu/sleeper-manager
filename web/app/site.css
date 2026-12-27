@@ -26,6 +26,24 @@
   color: var(--text);
 }
 
+/* Sized to the content box, so the line matches the text whatever the padding. */
+.site-nav a {
+  background: linear-gradient(currentColor, currentColor) no-repeat 100% 100% /
+    0 1px content-box border-box;
+  transition: background-size 0.2s ease-out;
+}
+
+.site-nav a:is(:hover, :focus-visible) {
+  background-position: 0 100%;
+  background-size: 100% 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav a {
+    transition: none;
+  }
+}
+
 .site-nav :is(a, button):focus-visible,
 .welcome .sign-in:focus-visible,
 .doors a:focus-visible {
@@ -47,7 +65,7 @@
 
 .site-nav .links [aria-current] {
   color: var(--text);
-  background: var(--surface);
+  background-color: var(--surface);
 }
 
 .site-nav .who {
@@ -55,9 +73,25 @@
 }
 
 .site-nav .out {
-  padding-right: 0;
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+  justify-content: center;
+  width: 2.75rem;
+  margin-right: -0.625rem;
+  padding: 0;
+  color: var(--loss);
+}
+
+.site-nav .out:hover {
+  color: var(--loss);
+  background: color-mix(in srgb, var(--loss) 15%, transparent);
+}
+
+.site-nav .out svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .site-nav + .page {
@@ -162,7 +196,7 @@
   }
 
   .site-nav .brand {
-    flex: 1;
+    margin-right: auto;
   }
 
   .site-nav .who {

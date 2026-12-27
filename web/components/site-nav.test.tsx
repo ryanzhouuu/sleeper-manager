@@ -52,7 +52,7 @@ describe("SiteNav", () => {
     });
 
     expect(links(html)).toEqual(["locksmith /"]);
-    expect(html).toContain("sign out");
+    expect(html).toContain('aria-label="sign out"');
     expect(html).not.toContain("geeg");
   });
 

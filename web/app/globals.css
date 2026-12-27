@@ -4,6 +4,8 @@
   --accent: #8baac6;
   --rule: #34414f;
   --text: #e5eaf0;
+  --gain: #4ade80;
+  --loss: #f87171;
   --round: 4px;
   color-scheme: dark;
 }
