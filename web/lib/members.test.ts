@@ -127,6 +127,7 @@ describe("managing members", () => {
   it.each([
     { waiting: null },
     { joined: [{ ...MEMBERS.joined[0], finder: "yes" }] },
+    { joined: [{ ...MEMBERS.joined[0], sleeper: { username: "owner" } }] },
     { waiting: [{ ...MEMBERS.waiting[0], claimed_at: null }] },
     { open: "all" },
   ])("rejects unusable members: %#", (damage) => {

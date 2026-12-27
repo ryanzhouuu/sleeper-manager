@@ -1,11 +1,17 @@
 /** Who wants to join, who has joined, and which teams are left. */
 import type { ReactNode } from "react";
-import { formatMoment } from "@/lib/format";
+import {
+  formatDate,
+  formatMoment,
+  formatPointsFor,
+  formatRecord,
+} from "@/lib/format";
 import type { MemberChange, Members } from "@/lib/members";
 import { Notice } from "../notice";
 import { PopUp } from "../trade/pop-up";
 import { Problem } from "../trade/problem";
 import { Toggle } from "../trade/toggle";
+import { Avatar } from "./avatar";
 
 export interface MembersViewProps {
   members: Members | null;
@@ -42,7 +48,7 @@ export function MembersView({
                   onChange={onChange}
                 />
               ) : null}
-              <Joined
+              <JoinedPeople
                 people={members.joined}
                 saving={saving}
                 onChange={onChange}
@@ -51,7 +57,7 @@ export function MembersView({
             <div className="column">
               <section className="block">
                 <h2 className="label">not joined yet</h2>
-                <p>{openTeams(members.open)}</p>
+                <OpenTeams teams={members.open} />
               </section>
             </div>
           </div>
@@ -74,9 +80,18 @@ export function MembersView({
   );
 }
 
-function openTeams(open: Members["open"]): string {
-  if (open === null) return "Unavailable while Sleeper is not answering.";
-  return open.length > 0 ? open.join(", ") : "Every team has joined.";
+function OpenTeams({ teams }: { teams: Members["open"] }) {
+  if (teams === null) return <p>Unavailable while Sleeper is not answering.</p>;
+  if (teams.length === 0) return <p>Every team has joined.</p>;
+  return (
+    <ul className="people">
+      {teams.map((team, index) => (
+        <li key={index} className="person">
+          <div className="about">{team}</div>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Waiting({
@@ -114,7 +129,7 @@ function Waiting({
   );
 }
 
-function Joined({
+function JoinedPeople({
   people,
   saving,
   onChange,
@@ -127,11 +142,16 @@ function Joined({
       <h2 className="label">joined</h2>
       <ul className="people">
         {people.map((person) => {
-          const { id, name, email, commissioner, finder } = person;
-          const title = person.team || name;
+          const { id, commissioner, finder, sleeper } = person;
+          const title = person.team || person.name;
           const disabled = saving === id;
           return (
-            <Row key={id} title={title} details={[name, email, active(person)]}>
+            <Row
+              key={id}
+              title={title}
+              details={about(person)}
+              picture={<Avatar src={sleeper?.image_url ?? null} name={title} />}
+            >
               {commissioner ? (
                 <span className="pick-detail">commissioner</span>
               ) : (
@@ -164,24 +184,45 @@ function Joined({
   );
 }
 
-function active({ last_active_at }: Members["joined"][number]): string {
-  return last_active_at
-    ? `active ${formatMoment(last_active_at)}`
-    : "not active yet";
+type Joined = Members["joined"][number];
+
+/** The season, who they are, and when they were here; lines with nothing known are left out. */
+function about(person: Joined): string[] {
+  const { name, email, joined_at, last_active_at, sleeper } = person;
+  return [
+    [
+      sleeper?.record && formatRecord(sleeper.record),
+      sleeper?.streak && `${sleeper.streak.result} ${sleeper.streak.games}`,
+      sleeper?.points_for != null && formatPointsFor(sleeper.points_for),
+    ],
+    [name, sleeper?.username && `@${sleeper.username}`],
+    [email],
+    [
+      joined_at && `joined ${formatDate(joined_at)}`,
+      last_active_at
+        ? `active ${formatMoment(last_active_at)}`
+        : "not active yet",
+    ],
+  ]
+    .map((facts) => facts.filter(Boolean).join(" · "))
+    .filter(Boolean);
 }
 
 function Row({
   title,
   details,
+  picture,
   children,
 }: {
   title: string;
   details: string[];
+  picture?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <li className="person">
-      <div>
+      {picture}
+      <div className="about">
         {title}
         {details.map((detail) => (
           <span key={detail} className="pick-detail">

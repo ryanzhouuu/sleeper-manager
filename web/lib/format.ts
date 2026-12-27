@@ -142,6 +142,16 @@ export function formatMoment(moment: string, timeZone?: string): string {
   }).format(new Date(moment));
 }
 
+/** A date without its time, in the reader's own zone unless one is given. */
+export function formatDate(moment: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(moment));
+}
+
 export interface RanBy {
   name: string;
   you: boolean;

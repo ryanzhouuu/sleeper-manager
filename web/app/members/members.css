@@ -12,10 +12,23 @@
   border-top: 1px solid var(--rule);
 }
 
-.person > div:first-child {
+.person > .about {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: flex-start;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: 0.125rem;
+  border-radius: 50%;
+  background: var(--rule);
+  object-fit: cover;
 }
 
 .person .toggle {
@@ -44,8 +57,13 @@
     gap: 0.25rem 1rem;
   }
 
-  .person > div:first-child {
+  .person > .about {
     flex-basis: 100%;
+  }
+
+  /* The picture and the gap after it. */
+  .person > .avatar + .about {
+    flex-basis: calc(100% - 3.5rem);
   }
 
   .person > .toggle {

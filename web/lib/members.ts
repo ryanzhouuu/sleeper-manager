@@ -1,6 +1,15 @@
 /** Claiming a team, and the commissioner's say over who joins. */
 import { postProven } from "./control-client";
-import { boolean, list, nullable, number, row, text } from "./grade-reader";
+import type { TeamRecord } from "./home";
+import {
+  boolean,
+  list,
+  nullable,
+  number,
+  oneOf,
+  row,
+  text,
+} from "./grade-reader";
 import { load, read, type Loaded } from "./loaded";
 
 export interface ClaimTeam {
@@ -16,12 +25,27 @@ interface Person {
   team: string | null;
 }
 
+const RESULTS = ["won", "lost", "tied"] as const;
+type Result = (typeof RESULTS)[number];
+
+/** Null fields are ones Sleeper has not filled in yet. */
+export interface SleeperProfile {
+  username: string | null;
+  image_url: string | null;
+  record: TeamRecord | null;
+  points_for: number | null;
+  streak: { result: Result; games: number } | null;
+}
+
 export interface Members {
   waiting: (Person & { claimed_at: string })[];
   joined: (Person & {
     commissioner: boolean;
     finder: boolean;
+    joined_at: string | null;
     last_active_at: string | null;
+    /** Null while Sleeper cannot say, or once they leave the league. */
+    sleeper: SleeperProfile | null;
   })[];
   /** Teams nobody has joined; null while Sleeper cannot say. */
   open: string[] | null;
@@ -64,15 +88,39 @@ export function parseMembers(value: unknown): Members {
       claimed_at: text(row(item).claimed_at),
     })),
     joined: list(document.joined, (item) => {
-      const { commissioner, finder, last_active_at } = row(item);
+      const { commissioner, finder, joined_at, last_active_at, sleeper } =
+        row(item);
       return {
         ...person(item),
         commissioner: boolean(commissioner),
         finder: boolean(finder),
+        joined_at: nullable(joined_at, text),
         last_active_at: nullable(last_active_at, text),
+        sleeper: nullable(sleeper, profile),
       };
     }),
     open: nullable(document.open, (names) => list(names, text)),
+  };
+}
+
+function profile(value: unknown): SleeperProfile {
+  const { username, image_url, record, points_for, streak } = row(value);
+  return {
+    username: nullable(username, text),
+    image_url: nullable(image_url, text),
+    record: nullable(record, (found) => {
+      const { wins, losses, ties } = row(found);
+      return {
+        wins: number(wins),
+        losses: number(losses),
+        ties: number(ties),
+      };
+    }),
+    points_for: nullable(points_for, number),
+    streak: nullable(streak, (found) => {
+      const { result, games } = row(found);
+      return { result: oneOf(result, RESULTS), games: number(games) };
+    }),
   };
 }
 

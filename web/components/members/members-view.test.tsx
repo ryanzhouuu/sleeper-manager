@@ -65,6 +65,28 @@ describe("MembersView", () => {
     expect(row(html, "sam@example.com")).toContain("not active yet");
   });
 
+  it("shows each member's season, Sleeper name and join date", () => {
+    const owner = row(render(), "owner@example.com");
+
+    expect(owner).toContain("6-3 · won 2 · 3028.1 pf");
+    expect(owner).toContain("Owner · @theowner");
+    expect(owner).toMatch(/joined Dec (19|20|21), 2026 · active Dec 2[67], /);
+    expect(owner).toContain("abc");
+  });
+
+  it("leaves out what Sleeper has not said", () => {
+    const html = render();
+
+    expect(row(html, "sam@example.com")).toContain("Sam · @sammy");
+    for (const email of ["sam@example.com", "lee@example.com"]) {
+      expect(row(html, email)).not.toMatch(/ pf|null|undefined|· </);
+      expect(row(html, email)).toContain(
+        '<span class="avatar" aria-hidden="true">',
+      );
+    }
+    expect(row(html, "lee@example.com")).not.toContain("joined Dec");
+  });
+
   it("asks before removing someone", () => {
     const sam = row(render(), "sam@example.com");
 
@@ -75,7 +97,11 @@ describe("MembersView", () => {
   });
 
   it("lists the teams nobody joined, or says it cannot", () => {
-    expect(render()).toContain("bigdeeber, geeg");
+    const open = render().split("not joined yet")[1];
+    expect(open.match(/<li.*?<\/li>/g)).toEqual([
+      '<li class="person"><div class="about">bigdeeber</div></li>',
+      '<li class="person"><div class="about">geeg</div></li>',
+    ]);
     expect(render({ members: { ...MEMBERS, open: [] } })).toContain(
       "Every team has joined.",
     );
