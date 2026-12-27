@@ -22,13 +22,15 @@ from sleeper_manager.cloudflare.form_pages import FormPage, message_page, page
 from sleeper_manager.cloudflare.manager_context import load_manager_context
 from sleeper_manager.cloudflare.member_routes import MEMBER_PATHS, member_page
 from sleeper_manager.cloudflare.planning_signal import publish_planning_wake
+from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.cloudflare.trade_routes import TRADE_POST, TRADE_READS, trades
 from sleeper_manager.persistence.lock_in_opportunities import LockInOpportunityKey
 from sleeper_manager.persistence.manager_store import D1ManagerStore
 from sleeper_manager.persistence.members import D1Members
 from sleeper_manager.workflows.manager_decisions import ManagerAction, ManagerEdit
 
-_PATHS = frozenset({"/manage", "/manage/logout", "/manage/replan", "/manage/override"})
+_READS = frozenset({"/manage", "/manage/league"})
+_PATHS = _READS | {"/manage/logout", "/manage/replan", "/manage/override"}
 _OVERRIDES = frozenset({ManagerAction.LOCKABLE, ManagerAction.NOT_LOCKABLE})
 
 
@@ -46,8 +48,10 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
     trade = path in TRADE_READS or path == TRADE_POST
     if not trade and path not in _PATHS | MEMBER_PATHS | ANALYTICS_PATHS:
         return page("Not found", "", status=404)
-    if path in _PATHS and request.method != ("GET" if path == "/manage" else "POST"):
+    if path in _PATHS and request.method != ("GET" if path in _READS else "POST"):
         return page("Method not allowed", "", status=405)
+    if path == "/manage/league":
+        return await _league_name(env, fetcher)
     try:
         viewer = await load_viewer(request, env, now)
     except Exception as error:
@@ -79,6 +83,19 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
         await publish_planning_wake(env, now)
         return _saved()
     return await _override(values, env, fetcher, store, now=now)
+
+
+async def _league_name(env: Any, fetcher: Any) -> FormPage:
+    """Public, because the home page greets people before they sign in."""
+    try:
+        league = await CloudflareSleeperClient(fetcher).league(str(env.SLEEPER_LEAGUE_ID))
+        name = str(league["name"]).strip()
+    except Exception as error:
+        print(f"League name unavailable: {type(error).__name__}")
+        name = ""
+    if not name:
+        return message_page("League unavailable", 503, "Sleeper did not answer. Try again shortly.")
+    return page("League", "", data={"status": "league", "name": name})
 
 
 async def _describe(viewer: Viewer, env: Any) -> dict[str, object]:

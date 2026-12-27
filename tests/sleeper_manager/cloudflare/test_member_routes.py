@@ -206,6 +206,27 @@ def test_members_load_without_sleeper(
     assert len(reply.data["joined"]) == 1  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("cookie", ["", "legends_session=unknown"])
+def test_anyone_can_read_the_league_name(
+    env: SimpleNamespace, sources: FakeSources, cookie: str
+) -> None:
+    sources.league["name"] = " Test League "
+
+    reply = _call(env, "/manage/league", cookie, sources)
+
+    assert (reply.status, reply.data) == (200, {"status": "league", "name": "Test League"})
+    assert _call(env, "/manage/league", cookie, sources, values={}).status == 405
+
+
+@pytest.mark.parametrize(("name", "failing"), [("", None), ("Test League", "/league/L")])
+def test_league_name_can_be_missing(
+    env: SimpleNamespace, sources: FakeSources, name: str, failing: str | None
+) -> None:
+    sources.league["name"], sources.failing = name, failing
+
+    assert _call(env, "/manage/league", "", sources).status == 503
+
+
 def test_each_action_returns_the_new_list(env: SimpleNamespace, owner: str) -> None:
     member_id, _ = add_member(env.sleeper_manager_state, status="pending")
     rival, _ = add_member(env.sleeper_manager_state, status="pending", team="W")

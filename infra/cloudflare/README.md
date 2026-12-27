@@ -76,9 +76,9 @@ The planner decides passes itself; there is no manual Lock or Pass input.
 
 ## Accounts
 
-Everything except `/health` and sign-in needs an account. People sign in with Google, ask for
-a team, and wait for the commissioner to approve it. The Worker enforces these roles; the web
-app only decides what to show.
+Everything except `/health`, sign-in and the league's name needs an account. People sign in
+with Google, ask for a team, and wait for the commissioner to approve it. The Worker enforces
+these roles; the web app only decides what to show.
 
 | Role | Can use |
 |---|---|
@@ -119,6 +119,8 @@ HttpOnly, Secure and SameSite=Lax. D1 keeps only a hash of it.
 
 - `GET /manage` describes the signed-in person and returns the CSRF proof their writes need.
   `POST /manage/logout` ends the session.
+- `GET /manage/league` returns the league's name from Sleeper to anyone, for the home page's
+  greeting. It answers 503 while Sleeper is down.
 - `GET /manage/teams` lists teams nobody has joined. `POST /manage/claim` takes `roster_id`.
   A claim stores the Sleeper user, so it survives a new season's roster numbers.
 - `GET /manage/members` lists who is waiting, who joined, and the teams left.
