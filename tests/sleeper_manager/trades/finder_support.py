@@ -28,6 +28,7 @@ FINDER: dict[str, Any] = {
     "expand_get": True,
     "protected": ["b"],
     "off_limits": [],
+    "on_block": None,
     "favor_recent": False,
 }
 

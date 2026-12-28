@@ -235,3 +235,76 @@ def test_setup_does_not_wait_long_for_the_trade_block(
     monkeypatch.setattr(untouchable_routes, "TRADE_BLOCK_WAIT", 0.01)
 
     assert _on_block(env, SlowBlock()) == (False, set())
+
+
+def test_a_search_can_add_only_players_on_the_trade_block(
+    finder: SimpleNamespace, sources: FakeSources
+) -> None:
+    _mark(finder, "y", cookie=_join(finder))
+    sources.trade_block = [
+        _listing("x", 3),
+        _listing("y", 3),
+        _listing("f1", 7),
+        _listing("a", 6),
+        _listing("b", 3),
+    ]
+
+    assert _find(finder, sources, on_block_only="true").status == 200
+    assert _searched(finder)["on_block"] == ["f1", "x"]
+
+
+def test_only_the_searched_teams_listings_are_sent(
+    finder: SimpleNamespace, sources: FakeSources
+) -> None:
+    sources.trade_block = [_listing("x", 3), _listing("f1", 7)]
+
+    _find(finder, sources, on_block_only="true", their_roster_id="3")
+
+    assert _searched(finder)["on_block"] == ["x"]
+
+
+@pytest.mark.parametrize("setting", [None, "false"])
+def test_an_ordinary_search_never_asks_for_the_trade_block(
+    finder: SimpleNamespace, sources: FakeSources, setting: str | None
+) -> None:
+    _find(finder, sources, on_block_only=setting, on_block="x")
+
+    assert _searched(finder)["on_block"] is None
+    assert not any(url.endswith("/graphql") for url in sources.urls)
+
+
+def _refused_search(env: SimpleNamespace, sources: FakeSources, **changes: str | None) -> object:
+    reply = _find(env, sources, **{"on_block_only": "true", **changes})
+    assert reply.status == 400
+    assert _rows(env, "trade_analyses") == env.TRADE_FINDER_QUEUE.bodies == []
+    return reply.data["message"]
+
+
+def test_a_limited_search_needs_sleepers_answer(
+    finder: SimpleNamespace, sources: FakeSources
+) -> None:
+    sources.failing = "/graphql"
+
+    assert _refused_search(finder, sources) == (
+        "Sleeper's trade block is unavailable. Try again, or turn off that setting."
+    )
+
+
+def test_a_limited_search_needs_someone_to_add(
+    finder: SimpleNamespace, sources: FakeSources
+) -> None:
+    empty = "No one on the trade block matches this search."
+    _mark(finder, "x", cookie=_join(finder))
+    sources.trade_block = [_listing("x", 3), _listing("y", 6)]
+
+    assert _refused_search(finder, sources) == empty
+
+    targeted = _find(finder, sources, on_block_only="true", get="y", their_roster_id="3")
+    assert targeted.status == 200
+    assert _searched(finder)["on_block"] == []
+
+
+def test_an_unclear_trade_block_setting_is_refused(
+    finder: SimpleNamespace, sources: FakeSources
+) -> None:
+    assert _refused_search(finder, sources, on_block_only="yes")

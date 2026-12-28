@@ -34,6 +34,21 @@ def test_older_searches_have_nobody_off_limits() -> None:
     assert parse_finder_request(older).off_limits == ()
 
 
+def test_older_searches_are_not_limited_to_the_trade_block() -> None:
+    older = {key: value for key, value in FINDER.items() if key != "on_block"}
+
+    assert parse_finder_request(older).on_block is None
+
+
+def test_trade_block_players_are_kept_even_when_nobody_or_a_target_is_listed() -> None:
+    target = {"their_roster_id": 3, "get": ["x"], "on_block": ["y", "x"]}
+
+    assert _parse(**target).on_block == ("x", "y")
+    assert trade_payload(_parse(**target))["on_block"] == ["x", "y"]
+    assert _parse(on_block=[]).on_block == ()
+    assert trade_payload(_parse(on_block=[]))["on_block"] == []
+
+
 def test_both_teams_untouchables_are_sorted_and_combined() -> None:
     search = _parse(protected=["d", "c"], off_limits=["y", "x"])
 
@@ -81,6 +96,8 @@ def test_each_side_expands_independently() -> None:
         {"protected": ["c", "c"]},
         {"their_roster_id": 3, "get": ["x"], "protected": ["x"]},
         {"off_limits": "x"},
+        {"on_block": "x"},
+        {"on_block": [1]},
         {"off_limits": ["a"]},
         {"off_limits": ["b"]},
         {"their_roster_id": 3, "get": ["x"], "off_limits": ["x"]},

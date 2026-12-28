@@ -53,18 +53,33 @@ def read_search(
     user_id: str,
     roster_id: int,
     untouchable: ByTeam,
+    on_block: ByTeam | None,
 ) -> FinderRequest:
     """Raise ``TradeRefusal`` with a reason the manager can act on.
 
-    The server decides who is untouchable; any such list in the form is ignored.
+    The server decides who is untouchable or on the trade block; any such list in the form
+    is ignored. ``on_block`` is None when Sleeper did not say.
     """
     mine = _chosen_team(values, "my_roster_id") or roster_id
     theirs = _chosen_team(values, "their_roster_id")
     give, get = _listed(values, "give"), _listed(values, "get")
     protected = _on_teams(untouchable, lambda team: team == mine)
-    off_limits = _on_teams(untouchable, lambda team: team != mine and theirs in (None, team))
+
+    def searched(team: int) -> bool:
+        return team != mine and theirs in (None, team)
+
+    off_limits = _on_teams(untouchable, searched)
     if {*give, *get} & {*protected, *off_limits}:
         raise _invalid("One of those players is now untouchable. Reload the rosters.")
+    listed = None
+    if _only_listed(values):
+        if on_block is None:
+            raise _invalid(
+                "Sleeper's trade block is unavailable. Try again, or turn off that setting."
+            )
+        listed = [player for player in _on_teams(on_block, searched) if player not in off_limits]
+        if not listed and not get:
+            raise _invalid("No one on the trade block matches this search.")
     request = parse_trade_request(
         {
             "schema": 1,
@@ -78,6 +93,7 @@ def read_search(
             "get": get,
             "protected": protected,
             "off_limits": off_limits,
+            "on_block": listed,
             **{side: _flag(values, side) for side in ("expand_give", "expand_get")},
             "favor_recent": _flag({"favor_recent": "false", **values}, "favor_recent"),
             **{field: values.get(field) for field in ("my_drops", "their_drops", "returns")},
@@ -86,6 +102,14 @@ def read_search(
     if not isinstance(request, FinderRequest):
         raise _invalid("Could not read the search.")
     return request
+
+
+def _only_listed(values: Mapping[str, str]) -> bool:
+    """A page loaded before the setting existed leaves it out."""
+    chosen = _flag({"on_block_only": "false", **values}, "on_block_only")
+    if chosen is None:
+        raise _invalid("Say whether to add only players on the trade block.")
+    return chosen
 
 
 def _on_teams(players: ByTeam, included: Callable[[int], bool]) -> list[str]:

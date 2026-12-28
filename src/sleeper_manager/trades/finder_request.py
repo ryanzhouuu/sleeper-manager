@@ -15,6 +15,7 @@ class FinderRequest:
     ``my_roster_id`` of None means the owner's own team; ``their_roster_id`` of None
     searches every opponent. ``protected`` holds the searching team's untouchable players and
     ``off_limits`` the other teams'; none are ever traded or dropped.
+    ``on_block`` names the only players the search may add to ``get``, or is None for anyone.
     ``favor_recent`` weights newer games more in every estimate and player value.
     """
 
@@ -30,6 +31,7 @@ class FinderRequest:
     protected: tuple[str, ...]
     favor_recent: bool = False
     off_limits: tuple[str, ...] = ()
+    on_block: tuple[str, ...] | None = None
 
     @property
     def untouchable(self) -> frozenset[str]:
@@ -74,6 +76,7 @@ def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
         protected=protected,
         favor_recent=favor_recent,
         off_limits=off_limits,
+        on_block=None if payload.get("on_block") is None else _players(payload, "on_block"),
     )
 
 
@@ -93,6 +96,7 @@ def finder_payload(request: FinderRequest) -> dict[str, object]:
         "expand_get": request.expand_get,
         "protected": list(request.protected),
         "off_limits": list(request.off_limits),
+        "on_block": None if request.on_block is None else list(request.on_block),
         "favor_recent": request.favor_recent,
     }
 

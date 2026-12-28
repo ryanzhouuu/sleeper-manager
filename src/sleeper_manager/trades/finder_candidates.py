@@ -70,13 +70,17 @@ def packages(roster: set[str], required: set[str], expand: bool) -> Iterator[Pac
 def candidates(request: FinderRequest, inputs: FinderInputs) -> Iterator[Batch]:
     """Visit opponents in turn for each package sent, so stopping early skips no team."""
     mine = _priced(inputs.mine, inputs.values) - set(request.protected)
-    off_limits = set(request.off_limits)
+
+    def available(team: TeamRoster) -> set[str]:
+        players = _priced(team, inputs.values) - set(request.off_limits)
+        if request.on_block is None:
+            return players
+        return players & {*request.on_block, *request.get}
+
     theirs = {
         opponent: sorted(
             (package_total(pack, inputs.values) or 0, pack)
-            for pack in packages(
-                _priced(team, inputs.values) - off_limits, set(request.get), request.expand_get
-            )
+            for pack in packages(available(team), set(request.get), request.expand_get)
         )
         for opponent, team in inputs.opponents.items()
     }

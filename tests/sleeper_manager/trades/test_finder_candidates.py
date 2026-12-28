@@ -112,6 +112,40 @@ def test_a_fully_untouchable_team_makes_no_offers(changes: dict[str, list[str]])
     assert _found(request, league(TEAMS, LEVELS, opponents=(3,))) == []
 
 
+def test_only_trade_block_players_are_added_from_other_teams() -> None:
+    found = _trades(search(give=["a"], on_block=["p"]), league(TEAMS, LEVELS))
+
+    assert found == {(7, ("a",), ("p",))}
+
+
+@pytest.mark.parametrize(
+    ("on_block", "received"),
+    [(["y"], {("x",), ("x", "y")}), ([], {("x",)})],
+)
+def test_a_target_needs_no_listing_but_players_added_around_him_do(
+    on_block: list[str], received: set[tuple[str, ...]]
+) -> None:
+    request = search(
+        give=[],
+        get=["x"],
+        their_roster_id=3,
+        expand_give=True,
+        expand_get=True,
+        on_block=on_block,
+    )
+
+    found = _found(request, league(TEAMS, LEVELS, opponents=(3,)))
+
+    assert {c.get for c in found} == received
+    assert any("b" in c.give for c in found)
+
+
+def test_an_untouchable_listing_is_still_off_limits() -> None:
+    request = search(give=["a"], on_block=["p", "x"], off_limits=["x"])
+
+    assert _trades(request, league(TEAMS, LEVELS)) == {(7, ("a",), ("p",))}
+
+
 def test_value_window_matches_a_naive_product() -> None:
     random = Random(4)
     mine = [f"m{i}" for i in range(6)]

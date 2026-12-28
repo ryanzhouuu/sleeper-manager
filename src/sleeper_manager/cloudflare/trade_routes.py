@@ -123,20 +123,23 @@ async def _submit(
     search = values.get("mode") == "finder"
     if search and not _finder_enabled(env):
         return _rejected("Trade Finder is unavailable.")
-    sleeper = CloudflareSleeperClient(fetcher)
+    sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
+    trade_block: dict[str, int] | None = None
     try:
         (week, last_start_week), rosters = await asyncio.gather(
-            _weeks(sleeper, env), sleeper.rosters(str(env.SLEEPER_LEAGUE_ID))
+            _weeks(sleeper, env), sleeper.rosters(league_id)
         )
         roster_id = _own_team(rosters, member)
         untouchable = await team_untouchables(env, rosters) if search else {}
+        if search and values.get("on_block_only") == "true":
+            trade_block = await read_trade_block(sleeper, league_id)
     except _TeamGone:
         return _team_gone()
     except Exception as error:
         print(f"Trade was not read: {type(error).__name__}")
         return _unavailable()
     try:
-        league_id, user_id = str(env.SLEEPER_LEAGUE_ID), str(env.SLEEPER_USER_ID)
+        user_id = str(env.SLEEPER_USER_ID)
         request = (
             read_search(
                 values,
@@ -144,6 +147,7 @@ async def _submit(
                 user_id=user_id,
                 roster_id=roster_id,
                 untouchable=untouchable,
+                on_block=None if trade_block is None else current_listings(trade_block, rosters),
             )
             if search
             else read_offer(values, league_id=league_id, user_id=user_id, roster_id=roster_id)
