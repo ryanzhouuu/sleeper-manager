@@ -55,23 +55,28 @@ priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
 **Trade Finder** searches for offers around the players you pick to send, or to receive from
-one team. The gear icon beside the tabs opens two settings, remembered in the browser.
+one team. The gear icon beside the tabs opens its settings, remembered in the browser.
 **Allow adding players**, on by default, lets the finder add players around your picks on
 both sides. **Favor recent games** weights newer games more in that search's projections and
-values. The builder never does, so its numbers differ for those offers. Offers appear one
-deal at a time, with similar packages as versions of the same deal, and can be filtered by
-fit. **Edit this offer** fills in the builder and returns you to the same offer later.
-Searches and browsing never appear under "recent offers"; only **analyze** in the builder
-adds an offer. The page asks for fresh rosters if a player in the offer has moved. A
-repeated search reuses a complete result for ten minutes. The tab appears only when the
-Worker sets `TRADE_FINDER_ENABLED = "1"` and the commissioner has turned Trade Finder on for
-that person.
+values. The builder never does, so its numbers differ for those offers. **Only players on
+the trade block**, off by default, limits who the finder adds to the side you receive.
+Players you pick yourself still count. The setting is hidden and ignored while Sleeper's
+trade block is unavailable. Offers appear one deal at a time, with similar packages as
+versions of the same deal, and can be filtered by fit. **Edit this offer** fills in the
+builder and returns you to the same offer later. Searches and browsing never appear under
+"recent offers"; only **analyze** in the builder adds an offer. The page asks for fresh
+rosters if a player in the offer has moved. A repeated search reuses a complete result for
+ten minutes. The tab appears only when the Worker sets `TRADE_FINDER_ENABLED = "1"` and the
+commissioner has turned Trade Finder on for that person.
 
 The shield icon beside the first two tabs opens **untouchables**, where you mark players on your
 team. Trade Finder never offers, drops or targets them in anyone's search, and rosters
 show everyone a gold outline and shield. Each tap saves at once. An untouchable player cannot be
 picked in Trade Finder, but the builder still accepts and grades him. Changing a mark labels
 finished offers as an earlier search.
+
+Players their own team has listed on Sleeper's trade block get a dashed violet outline and a
+price tag. An untouchable player who is also listed shows only the shield.
 
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking

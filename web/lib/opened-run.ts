@@ -61,6 +61,7 @@ function searchRequest(value: unknown) {
     expand_give: boolean(request.expand_give),
     expand_get: boolean(request.expand_get),
     favor_recent: boolean(request.favor_recent),
+    on_block: nullable(request.on_block ?? null, (ids) => list(ids, text)),
   };
 }
 
@@ -72,7 +73,8 @@ export function openRun(document: RunDocument): OpenedRun {
       analysis: document.analysis,
     };
   const { request, ...job } = document.search;
-  const { my_roster_id, expand_give, expand_get, ...shared } = request;
+  const { my_roster_id, expand_give, expand_get, on_block, ...shared } =
+    request;
   return {
     tool: "search",
     by: document.by,
@@ -84,6 +86,7 @@ export function openRun(document: RunDocument): OpenedRun {
       expand:
         (request.give.length > 0 && expand_give) ||
         (request.get.length > 0 && expand_get),
+      on_block_only: on_block !== null,
     },
   };
 }

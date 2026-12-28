@@ -10,7 +10,8 @@ export const CUE_LABELS: Record<Cue, string> = {
 };
 
 export function cueOf(player: TradePlayer | undefined): Cue | null {
-  return player?.untouchable ? "untouchable" : null;
+  if (player?.untouchable) return "untouchable";
+  return player?.on_block ? "block" : null;
 }
 
 export function cuesIn(teams: TradeTeam[]): (id: string) => Cue | null {

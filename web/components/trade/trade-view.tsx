@@ -2,7 +2,12 @@
 import { LeagueHistory } from "./league-trades";
 import { cuesIn } from "@/lib/cue";
 import { findAnalysis } from "@/lib/trade-draft";
-import { emptyFinder } from "@/lib/finder-draft";
+import {
+  emptyFinder,
+  rememberLimit,
+  usableSearch,
+  type FinderDraft,
+} from "@/lib/finder-draft";
 import { isSearching } from "@/lib/finder-session";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
@@ -84,7 +89,14 @@ export function TradeView({
     ? ["offer", "finder", "league"]
     : ["offer", "league"];
   const view = views.find((key) => key === tab) ?? "offer";
-  const search = finder.session.draft ?? emptyFinder(setup);
+  const chosen = finder.session.draft ?? emptyFinder(setup);
+  const search = usableSearch(chosen, setup);
+  const onDraft = (draft: FinderDraft) =>
+    finder.onDraft(rememberLimit(draft, chosen, setup));
+  const onFind = (draft: FinderDraft) => {
+    finder.onFind(usableSearch(draft, setup));
+    onDraft(draft);
+  };
   const selected = selectedAnalysis(state);
   const mine = setup.teams.find((team) => team.roster_id === setup.me);
   return (
@@ -110,9 +122,8 @@ export function TradeView({
         {view === "finder" ? (
           <FinderSettingsButton
             settings={search}
-            onSettings={(settings) =>
-              finder.onDraft({ ...search, ...settings })
-            }
+            tradeBlock={setup.trade_block}
+            onSettings={(change) => onDraft({ ...search, ...change })}
           />
         ) : null}
         {mine && view !== "league" ? (
@@ -138,23 +149,24 @@ export function TradeView({
                 draft={search}
                 message={finder.session.message}
                 searching={isSearching(finder.session)}
+                limitUnavailable={chosen.on_block_only && !setup.trade_block}
                 onReport={handlers.onReport}
                 onReload={handlers.onReload}
-                onDraft={finder.onDraft}
-                onFind={finder.onFind}
+                onDraft={onDraft}
+                onFind={onFind}
               />
             </div>
             <div className="column trade-side">
               <FinderResults
                 setup={setup}
-                session={finder.session}
+                session={{ ...finder.session, draft: search }}
                 onFilter={finder.onFilter}
                 onChoose={finder.onChoose}
                 onEdit={(draft) => {
                   handlers.onEdit(draft);
                   handlers.onTab("offer");
                 }}
-                onFind={finder.onFind}
+                onFind={onFind}
                 onReload={handlers.onReload}
               />
             </div>

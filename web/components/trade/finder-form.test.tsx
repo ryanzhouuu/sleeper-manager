@@ -20,7 +20,12 @@ const setup = {
 
 function render(
   changes: Partial<FinderDraft> = {},
-  props: { searching?: boolean; week?: number; league?: typeof setup } = {},
+  props: {
+    searching?: boolean;
+    week?: number;
+    league?: typeof setup;
+    limitUnavailable?: boolean;
+  } = {},
 ): string {
   const league = {
     ...(props.league ?? setup),
@@ -32,6 +37,7 @@ function render(
       draft={{ ...emptyFinder(league), ...changes }}
       message={null}
       searching={props.searching ?? false}
+      limitUnavailable={props.limitUnavailable ?? false}
       onReport={vi.fn()}
       onReload={vi.fn()}
       onDraft={vi.fn()}
@@ -90,6 +96,14 @@ describe("the search form", () => {
 
     expect(changed).toContain("favoring recent games · not adding players");
     expect(render()).not.toContain("favoring recent games");
+  });
+
+  it("says when the trade block setting cannot be used", () => {
+    const text =
+      "Sleeper’s trade block is unavailable, so this search isn’t limited to it.";
+
+    expect(render({}, { limitUnavailable: true })).toContain(text);
+    expect(render()).not.toContain(text);
   });
 
   it("stops at three players a side", () => {

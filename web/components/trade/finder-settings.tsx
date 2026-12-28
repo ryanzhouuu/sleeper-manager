@@ -5,15 +5,18 @@ import { PopUp } from "./pop-up";
 import { Toggle } from "./toggle";
 
 export function FinderSettingsButton({
-  settings: { expand, favor_recent },
+  settings: { expand, favor_recent, on_block_only },
+  tradeBlock,
   onSettings,
 }: {
   settings: FinderSettings;
-  onSettings: (settings: FinderSettings) => void;
+  /** Whether Sleeper gave its trade block, which one setting needs. */
+  tradeBlock: boolean;
+  onSettings: (change: Partial<FinderSettings>) => void;
 }) {
-  const change = (settings: FinderSettings) => {
-    saveSettings(settings);
-    onSettings(settings);
+  const save = (change: Partial<FinderSettings>) => {
+    saveSettings(change);
+    onSettings(change);
   };
   return (
     <PopUp title="settings" button={<GearIcon />} className="icon-button">
@@ -21,14 +24,22 @@ export function FinderSettingsButton({
         label="allow adding players"
         hint={`The finder may add players around the ones you pick, up to ${MAX_PICKS} a side.`}
         checked={expand}
-        onChange={(expand) => change({ expand, favor_recent })}
+        onChange={(expand) => save({ expand })}
       />
       <Toggle
         label="favor recent games"
         hint="The last 8 games count for about half of a player’s average."
         checked={favor_recent}
-        onChange={(favor_recent) => change({ expand, favor_recent })}
+        onChange={(favor_recent) => save({ favor_recent })}
       />
+      {tradeBlock ? (
+        <Toggle
+          label="only players on the trade block"
+          hint="The finder adds only listed players to the side you receive. Players you pick yourself still count."
+          checked={on_block_only}
+          onChange={(on_block_only) => save({ on_block_only })}
+        />
+      ) : null}
     </PopUp>
   );
 }

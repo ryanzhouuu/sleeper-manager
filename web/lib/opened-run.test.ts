@@ -50,7 +50,21 @@ describe("opening a saved run", () => {
       get: [],
       expand: true,
       favor_recent: true,
+      on_block_only: false,
     });
+  });
+
+  it.each([
+    [["x"], true],
+    [[], true],
+    [null, false],
+    [undefined, false],
+  ])("restores whether %o limited it to the trade block", (on_block, only) => {
+    const run = search({ on_block });
+
+    if (run.tool !== "search") throw new Error("Expected a search");
+    expect(run.draft.on_block_only).toBe(only);
+    expect(run.draft).not.toHaveProperty("on_block");
   });
 
   it.each([

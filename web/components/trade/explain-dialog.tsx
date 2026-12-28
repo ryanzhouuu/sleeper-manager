@@ -41,6 +41,8 @@ export function ExplainDialog({
           A player his manager will not trade. Trade Finder never offers, drops
           or targets him.
         </dd>
+        <dt>trade block</dt>
+        <dd>A player his manager has listed in Sleeper.</dd>
         <dt>net value</dt>
         <dd>
           Value received minus value sent. Each player is priced separately, so

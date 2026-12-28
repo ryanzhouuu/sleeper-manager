@@ -7,8 +7,10 @@ import {
   emptyFinder,
   finderForm,
   findIssue,
+  rememberLimit,
   sameSearch,
   togglePick,
+  usableSearch,
 } from "./finder-draft";
 import { parseTradeSetup, type TradeSetup } from "./trade";
 
@@ -36,6 +38,7 @@ function team(roster_id: number, ids: string[]) {
       injury_status: null,
       reserve: false,
       untouchable: false,
+      on_block: false,
     })),
   };
 }
@@ -97,6 +100,7 @@ describe("search edits", () => {
       start_week: 11,
       expand: true,
       favor_recent: false,
+      on_block_only: false,
     });
   });
 
@@ -149,7 +153,11 @@ describe("search edits", () => {
   });
 
   it("keeps the settings when the form starts over", () => {
-    const settings = { expand: false, favor_recent: true };
+    const settings = {
+      expand: false,
+      favor_recent: true,
+      on_block_only: true,
+    };
 
     expect(emptyFinder(setup, { ...initial, ...settings })).toEqual({
       ...initial,
@@ -174,6 +182,7 @@ describe("finderForm", () => {
       expand_give: "false",
       expand_get: "true",
       favor_recent: "true",
+      on_block_only: "false",
       start_week: "11",
     });
   });
@@ -200,11 +209,43 @@ describe("finderForm", () => {
   });
 });
 
+describe("limiting a search to the trade block", () => {
+  const limited = { ...initial, give: ["a"], on_block_only: true };
+  const without = { ...setup, trade_block: false };
+
+  it("is sent, and survives choosing other teams", () => {
+    expect(finderForm(limited).get("on_block_only")).toBe("true");
+    expect(chooseSearcher(limited, setup, 7).on_block_only).toBe(true);
+    expect(chooseOpponent(limited, 3).on_block_only).toBe(true);
+  });
+
+  it("is left out while Sleeper's trade block is unavailable", () => {
+    expect(usableSearch(limited, setup)).toEqual(limited);
+    expect(usableSearch(limited, without)).toEqual({
+      ...limited,
+      on_block_only: false,
+    });
+  });
+
+  it("is remembered through edits made while it is unavailable", () => {
+    const edited = { ...usableSearch(limited, without), give: ["b"] };
+
+    expect(rememberLimit(edited, limited, without)).toEqual({
+      ...limited,
+      give: ["b"],
+    });
+    expect(
+      rememberLimit({ ...limited, on_block_only: false }, limited, setup),
+    ).toMatchObject({ on_block_only: false });
+  });
+});
+
 it("ignores pick order when comparing searches", () => {
   const draft = { ...initial, give: ["a", "b"] };
 
   expect(sameSearch(draft, { ...draft, give: ["b", "a"] })).toBe(true);
   expect(sameSearch(draft, { ...draft, expand: false })).toBe(false);
   expect(sameSearch(draft, { ...draft, favor_recent: true })).toBe(false);
+  expect(sameSearch(draft, { ...draft, on_block_only: true })).toBe(false);
   expect(sameSearch(draft, { ...draft, their_roster_id: 3 })).toBe(false);
 });

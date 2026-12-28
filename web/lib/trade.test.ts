@@ -151,11 +151,21 @@ describe("parseTradeSetup", () => {
     expect(setup.teams[0].players.at(-1)?.reserve).toBe(true);
   });
 
-  it("refuses rosters that do not say who is untouchable", () => {
-    const unmarked = structuredClone(setupFixture);
-    Reflect.deleteProperty(unmarked.teams[0].players[0], "untouchable");
+  it.each(["untouchable", "on_block"])(
+    "refuses a player without %s",
+    (field) => {
+      const unmarked = structuredClone(setupFixture);
+      Reflect.deleteProperty(unmarked.teams[0].players[0], field);
 
-    expect(() => parseTradeSetup(unmarked)).toThrow();
+      expect(() => parseTradeSetup(unmarked)).toThrow();
+    },
+  );
+
+  it("needs to know whether Sleeper gave its trade block", () => {
+    expect(parseTradeSetup(setupFixture).trade_block).toBe(true);
+    expect(() =>
+      parseTradeSetup({ ...setupFixture, trade_block: null }),
+    ).toThrow();
   });
 
   it("rejects a setup without the signed-in person's team", () => {

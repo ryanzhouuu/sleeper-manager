@@ -87,6 +87,11 @@ export function UntouchableList({
               <span className="player-name">
                 {player.name}
                 <PlayerDetail player={player} />
+                {marked && player.on_block ? (
+                  <span className="pick-detail">
+                    also on your Sleeper trade block
+                  </span>
+                ) : null}
               </span>
               <ShieldIcon />
             </button>

@@ -16,7 +16,7 @@ export interface FinderDraft extends FinderSettings {
 
 export function emptyFinder(
   setup: TradeSetup,
-  { expand, favor_recent }: FinderSettings = savedSettings(),
+  { expand, favor_recent, on_block_only }: FinderSettings = savedSettings(),
 ): FinderDraft {
   return {
     their_roster_id: null,
@@ -25,6 +25,7 @@ export function emptyFinder(
     get: [],
     expand,
     favor_recent,
+    on_block_only,
   };
 }
 
@@ -41,7 +42,8 @@ export function chooseSearcher(
   setup: TradeSetup,
   id: number,
 ): FinderDraft {
-  const { their_roster_id, start_week, get, expand, favor_recent } = draft;
+  const { their_roster_id, start_week, get } = draft;
+  const { expand, favor_recent, on_block_only } = draft;
   const next = {
     ...searcher(setup, id),
     their_roster_id,
@@ -50,6 +52,7 @@ export function chooseSearcher(
     get,
     expand,
     favor_recent,
+    on_block_only,
   };
   return their_roster_id === id ? chooseOpponent(next, null) : next;
 }
@@ -155,6 +158,28 @@ export function mayGrow(draft: FinderDraft, side: "give" | "get"): boolean {
   return length === 0 || (draft.expand && length < MAX_PICKS);
 }
 
+/** The search as it can run now; without Sleeper's trade block it cannot be limited to it. */
+export function usableSearch(
+  draft: FinderDraft,
+  setup: TradeSetup,
+): FinderDraft {
+  return {
+    ...draft,
+    on_block_only: draft.on_block_only && setup.trade_block,
+  };
+}
+
+/** Edits to a usable search keep the choice it had to leave out. */
+export function rememberLimit(
+  edited: FinderDraft,
+  chosen: FinderDraft,
+  setup: TradeSetup,
+): FinderDraft {
+  return setup.trade_block
+    ? edited
+    : { ...edited, on_block_only: chosen.on_block_only };
+}
+
 export function finderForm(draft: FinderDraft): URLSearchParams {
   const { my_roster_id, their_roster_id } = draft;
   return new URLSearchParams({
@@ -170,6 +195,7 @@ export function finderForm(draft: FinderDraft): URLSearchParams {
     expand_give: String(mayGrow(draft, "give")),
     expand_get: String(mayGrow(draft, "get")),
     favor_recent: String(draft.favor_recent),
+    on_block_only: String(draft.on_block_only),
     start_week: String(draft.start_week),
   });
 }

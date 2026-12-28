@@ -561,3 +561,24 @@ it("lets an untouchable player into an offer you build", () => {
   expect(card).toContain("Luka");
   expect(card).not.toContain("disabled");
 });
+
+it("ignores a saved trade block setting that Sleeper cannot back", () => {
+  const league = { ...setup, finder_enabled: true };
+  const saved = JSON.stringify({ on_block_only: true });
+  vi.stubGlobal("localStorage", { getItem: () => saved });
+  try {
+    const usable = render({ setup: league }, "finder");
+    const ignored = render(
+      { setup: { ...league, trade_block: false } },
+      "finder",
+    );
+
+    expect(withoutDialog(usable)).toContain("only trade block players");
+    expect(usable).not.toContain("trade block is unavailable");
+    expect(withoutDialog(ignored)).not.toContain("only trade block players");
+    expect(ignored).toContain("Sleeper’s trade block is unavailable");
+    expect(ignored).not.toContain("only players on the trade block");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

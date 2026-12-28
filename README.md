@@ -251,6 +251,10 @@ Untouchable players are never sent, targeted or dropped. `protected` lists the s
 team's and `off_limits` the other teams'. The Worker fills in both from the marks members
 save and ignores any the browser sends. Offers graded outside a search are unaffected.
 
+`on_block` names the only players the search may add to the side received. It is null unless
+`on_block_only` was set, and the Worker fills it with the searched teams' current Sleeper
+trade block listings. Players in `get` need no listing. Being listed never changes a rank.
+
 `favor_recent` halves a game's weight in the season average for every eight games the player
 has played since, so the last eight count for about half. It replaces the recent-minutes
 adjustment and changes projections, player values and the free agent benchmark for that

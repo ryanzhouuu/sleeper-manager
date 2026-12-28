@@ -3,6 +3,7 @@
   "week": 10,
   "last_start_week": 21,
   "me": 6,
+  "trade_block": true,
   "teams": [
     {
       "roster_id": 6,
@@ -15,7 +16,8 @@
           "nba_team": "DEN",
           "injury_status": null,
           "reserve": false,
-          "untouchable": false
+          "untouchable": false,
+          "on_block": false
         },
         {
           "id": "b",
@@ -24,7 +26,8 @@
           "nba_team": "DEN",
           "injury_status": null,
           "reserve": false,
-          "untouchable": false
+          "untouchable": false,
+          "on_block": false
         },
         {
           "id": "c",
@@ -33,7 +36,8 @@
           "nba_team": "DEN",
           "injury_status": null,
           "reserve": true,
-          "untouchable": false
+          "untouchable": false,
+          "on_block": false
         }
       ]
     },
@@ -48,7 +52,8 @@
           "nba_team": "DEN",
           "injury_status": null,
           "reserve": false,
-          "untouchable": false
+          "untouchable": false,
+          "on_block": false
         },
         {
           "id": "y",
@@ -57,7 +62,8 @@
           "nba_team": "DEN",
           "injury_status": null,
           "reserve": false,
-          "untouchable": false
+          "untouchable": false,
+          "on_block": false
         }
       ]
     }

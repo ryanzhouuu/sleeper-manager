@@ -183,6 +183,12 @@ their team, so trades and removals need no cleanup. Apply `0012_untouchables.sql
 deploy `infra/compute`, this Worker and the web app in that order. An older container would
 ignore `off_limits` and return untouchable players.
 
+Setup also marks who is `on_block`, from Sleeper's undocumented GraphQL `league_players` query.
+Sleeper keeps a listing after a player changes teams, so one counts only while the team that
+listed him still has him. Nothing is stored. Setup waits at most three seconds and otherwise
+answers with `trade_block` false and nobody listed. A search sent with `on_block_only=true`
+reads the listings again and is refused if Sleeper does not answer or nobody eligible is listed.
+
 The Worker saves the request in `trade_analyses` and sends its id to the `trade-analysis`
 queue. The separate Worker in `infra/compute` runs it in a container and saves the result.
 Before deploying, create the queue and apply `0009_trade_analyses.sql` and

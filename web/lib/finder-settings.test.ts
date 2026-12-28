@@ -21,14 +21,23 @@ describe("finder settings", () => {
   it("adds players and treats every game alike until told otherwise", () => {
     store(null);
 
-    expect(savedSettings()).toEqual({ expand: true, favor_recent: false });
+    expect(savedSettings()).toEqual({
+      expand: true,
+      favor_recent: false,
+      on_block_only: false,
+    });
   });
 
-  it("remembers a change", () => {
+  it("remembers each change without touching the others", () => {
     store(null);
-    saveSettings({ expand: false, favor_recent: true });
+    saveSettings({ on_block_only: true });
+    saveSettings({ expand: false });
 
-    expect(savedSettings()).toEqual({ expand: false, favor_recent: true });
+    expect(savedSettings()).toEqual({
+      expand: false,
+      favor_recent: false,
+      on_block_only: true,
+    });
   });
 
   it.each(["not json", "3", "[]", '{"expand":"no"}', "null"])(
@@ -43,7 +52,11 @@ describe("finder settings", () => {
   it("keeps the readable half of a partly unreadable save", () => {
     store('{"favor_recent":true,"expand":1}');
 
-    expect(savedSettings()).toEqual({ expand: true, favor_recent: true });
+    expect(savedSettings()).toEqual({
+      expand: true,
+      favor_recent: true,
+      on_block_only: false,
+    });
   });
 
   it("works while storage is blocked", () => {
@@ -62,9 +75,16 @@ describe("finder settings", () => {
 
   it("names only what differs from the defaults", () => {
     expect(changedSettings(DEFAULT_SETTINGS)).toEqual([]);
-    expect(changedSettings({ expand: false, favor_recent: true })).toEqual([
+    expect(
+      changedSettings({
+        expand: false,
+        favor_recent: true,
+        on_block_only: true,
+      }),
+    ).toEqual([
       "favoring recent games",
       "not adding players",
+      "only trade block players",
     ]);
   });
 });

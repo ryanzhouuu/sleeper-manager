@@ -50,10 +50,33 @@ describe("an untouchable player's card", () => {
     expect(html).toContain('class="delta"');
   });
 
+  it("wins over the trade block and says nothing about it", () => {
+    const both = card({ untouchable: true, on_block: true });
+
+    expect(both).toBe(html);
+  });
+
   it("leaves other cards without a cue", () => {
     expect(card({})).not.toContain("data-cue");
     expect(card({})).not.toContain("untouchable");
   });
+});
+
+it("a player on the trade block has his own cue and can be picked", () => {
+  const html = card(
+    { on_block: true },
+    { blocked: (player) => player.untouchable },
+  );
+
+  expect(html).toMatch(/^<li[^>]*data-cue="block"/);
+  expect(html).toMatch(/^<li[^>]*title="on the trade block"/);
+  expect(html).toContain(
+    '<span class="visually-hidden">on the trade block</span>',
+  );
+  expect(html.match(/<svg.*?<\/svg>/s)![0]).not.toBe(
+    card({ untouchable: true }).match(/<svg.*?<\/svg>/s)![0],
+  );
+  expect(pickButton(html)).not.toContain("disabled");
 });
 
 describe("picking", () => {

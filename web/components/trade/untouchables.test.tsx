@@ -43,3 +43,16 @@ it("shows a tapped player's new state while it saves, and takes no other tap", (
     row(render({ player: "b", untouchable: false }), "Bench Guard"),
   ).toContain('aria-pressed="false"');
 });
+
+it("notes an untouchable player who is also on your trade block", () => {
+  const listed = structuredClone(team);
+  for (const player of listed.players.slice(0, 2)) player.on_block = true;
+  const html = renderToStaticMarkup(
+    <UntouchableList team={listed} saving={null} onMark={vi.fn()} />,
+  );
+
+  expect(row(html, "Bench Guard")).toContain(
+    "also on your Sleeper trade block",
+  );
+  expect(row(html, "Luka")).not.toContain("trade block");
+});

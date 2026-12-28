@@ -66,6 +66,8 @@ export interface TradePlayer extends NamedPlayer {
   reserve: boolean;
   /** His manager will not trade him, so searches leave him out. */
   untouchable: boolean;
+  /** His own team lists him on its Sleeper trade block. */
+  on_block: boolean;
 }
 
 export interface TradeTeam {
@@ -83,6 +85,8 @@ export interface TradeSetup {
   me: number;
   /** The team shown as "you", which is always `me`. */
   you: number;
+  /** Whether Sleeper gave its trade block; without it nobody is `on_block`. */
+  trade_block: boolean;
   /** Whether this person can search. */
   finder_enabled?: boolean;
   teams: TradeTeam[];
@@ -355,6 +359,7 @@ export function parseTradeSetup(value: unknown): TradeSetup {
           injury_status: nullable(player.injury_status, text),
           reserve: boolean(player.reserve),
           untouchable: boolean(player.untouchable),
+          on_block: boolean(player.on_block),
         };
       }),
     };
@@ -368,6 +373,7 @@ export function parseTradeSetup(value: unknown): TradeSetup {
     last_start_week: number(document.last_start_week),
     me,
     you: me,
+    trade_block: boolean(document.trade_block),
     ...(document.finder_enabled === undefined
       ? {}
       : { finder_enabled: boolean(document.finder_enabled) }),

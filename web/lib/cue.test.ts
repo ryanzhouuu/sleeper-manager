@@ -13,6 +13,13 @@ describe("a player's cue", () => {
     expect(cueOf(undefined)).toBeNull();
   });
 
+  it("marks players on the trade block unless they are untouchable", () => {
+    expect(cueOf({ ...luka, on_block: true })).toBe("block");
+    expect(cueOf({ ...luka, on_block: true, untouchable: true })).toBe(
+      "untouchable",
+    );
+  });
+
   it("is found by id on any roster", () => {
     const marked = structuredClone(teams);
     marked[1].players[0].untouchable = true;

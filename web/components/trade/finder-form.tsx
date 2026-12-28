@@ -26,6 +26,8 @@ export interface FinderFormProps {
   draft: FinderDraft;
   message: string | null;
   searching: boolean;
+  /** The trade block setting is on, but Sleeper did not say who is listed. */
+  limitUnavailable: boolean;
   onReport: (report: SavedReport) => void;
   onReload: () => void;
   onDraft: (draft: FinderDraft) => void;
@@ -37,6 +39,7 @@ export function FinderForm({
   draft,
   message,
   searching,
+  limitUnavailable,
   onReport,
   onReload,
   onDraft,
@@ -72,6 +75,12 @@ export function FinderForm({
     <section className="block">
       {changed.length > 0 ? (
         <p className="pick-detail">{changed.join(" · ")}</p>
+      ) : null}
+      {limitUnavailable ? (
+        <p role="status">
+          Sleeper’s trade block is unavailable, so this search isn’t limited to
+          it.
+        </p>
       ) : null}
       <div className="team-choice finder-teams">
         <TeamSelect
