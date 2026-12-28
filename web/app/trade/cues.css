@@ -62,3 +62,54 @@
 .offer-sides .cued-photo {
   flex-basis: 100%;
 }
+
+/* Untouchables pop-up */
+.mark-list {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+
+.trade-page .mark-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.375rem 0.75rem 0 0.375rem;
+  text-align: left;
+}
+
+.mark-row > :not(.headshot) {
+  padding-bottom: 0.375rem;
+}
+
+.trade-page .mark-row[aria-pressed="true"] {
+  border-color: var(--untouchable);
+}
+
+.trade-page .mark-row[aria-disabled="true"] {
+  cursor: wait;
+}
+
+.mark-row svg {
+  align-self: center;
+  flex: none;
+  width: 1.5rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mark-row[aria-pressed="true"] svg {
+  stroke: var(--untouchable);
+}
+
+/* A long roster scrolls, so a failed save is shown over it. */
+.mark-problem {
+  position: sticky;
+  bottom: 0;
+  padding: 0.75rem 0;
+  background: var(--surface);
+}

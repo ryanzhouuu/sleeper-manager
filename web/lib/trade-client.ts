@@ -1,4 +1,5 @@
 /** Browser requests for trade analyses stay on the app origin. */
+import { parseUntouchables } from "./cue";
 import { finderForm, type FinderDraft } from "./finder-draft";
 import type { Offer } from "./multi-offer";
 import { parseLeagueTrades, type LeagueTrades } from "./league-trades";
@@ -70,6 +71,22 @@ export function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
     start_week: String(draft.start_week),
   });
   return load(() => request("/manage/api/trade", form), "trades", parseTrades);
+}
+
+/** Returns everyone on the person's team who is untouchable after the save. */
+export function saveUntouchable(
+  player: string,
+  untouchable: boolean,
+): Promise<Loaded<string[]>> {
+  const form = new URLSearchParams({
+    player,
+    untouchable: String(untouchable),
+  });
+  return load(
+    () => request("/manage/api/untouchables", form),
+    "untouchables",
+    parseUntouchables,
+  );
 }
 
 /** Only searches can be refused to someone who may still use the rest of the page. */

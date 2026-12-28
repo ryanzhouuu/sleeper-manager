@@ -23,6 +23,7 @@ import { MultiGrades } from "./multi-grades";
 import { failure, Problem } from "./problem";
 import { RunBanner } from "./run-banner";
 import { ResultBlock } from "./trade-result";
+import { UntouchablesButton } from "./untouchables";
 import type { FinderControls } from "./use-trade-finder";
 
 const VIEWS = {
@@ -43,6 +44,8 @@ export interface TradeHandlers {
   onAnalyze: (draft: Offer) => void;
   /** Open an offer in the builder without analyzing it. */
   onEdit: (draft: Offer) => void;
+  /** Show the signed-in person's marks after one was saved. */
+  onUntouchables: (players: string[]) => void;
 }
 
 export function TradeView({
@@ -83,6 +86,7 @@ export function TradeView({
   const view = views.find((key) => key === tab) ?? "offer";
   const search = finder.session.draft ?? emptyFinder(setup);
   const selected = selectedAnalysis(state);
+  const mine = setup.teams.find((team) => team.roster_id === setup.me);
   return (
     <main className="page trade-page">
       <h1 className="visually-hidden">trades</h1>
@@ -110,6 +114,9 @@ export function TradeView({
               finder.onDraft({ ...search, ...settings })
             }
           />
+        ) : null}
+        {mine && view !== "league" ? (
+          <UntouchablesButton team={mine} onSaved={handlers.onUntouchables} />
         ) : null}
         <ExplainDialog
           replacement={setup.league_report?.result.replacement}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/test/fixtures/trade-setup.json";
-import { cueOf, cuesIn } from "./cue";
+import { cueOf, cuesIn, withUntouchables } from "./cue";
 import { parseTradeSetup } from "./trade";
 
 const { teams } = parseTradeSetup(fixture);
@@ -22,4 +22,18 @@ describe("a player's cue", () => {
     expect(cues("a")).toBeNull();
     expect(cues("gone")).toBeNull();
   });
+});
+
+it("saved marks replace only the signed-in person's", () => {
+  const setup = parseTradeSetup(fixture);
+  setup.teams[0].players[1].untouchable = true;
+  setup.teams[1].players[0].untouchable = true;
+
+  const { teams } = withUntouchables(setup, ["a", "y"]);
+
+  expect(
+    teams.map(({ players }) =>
+      players.filter((p) => p.untouchable).map((p) => p.id),
+    ),
+  ).toEqual([["a"], ["x"]]);
 });

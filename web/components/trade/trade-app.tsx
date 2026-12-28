@@ -2,6 +2,7 @@
 
 /** Owns the offer being built and follows its analysis until it finishes. */
 import { useCallback, useEffect, useState } from "react";
+import { withUntouchables } from "@/lib/cue";
 import type { Loaded } from "@/lib/loaded";
 import type { Offer } from "@/lib/multi-offer";
 import { fetchRun, type OpenedRun } from "@/lib/opened-run";
@@ -155,6 +156,13 @@ export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
           message: null,
           selectedId: null,
         }))
+      }
+      onUntouchables={(players) =>
+        setState((current) =>
+          current.setup
+            ? { ...current, setup: withUntouchables(current.setup, players) }
+            : current,
+        )
       }
       finder={{
         ...finder,

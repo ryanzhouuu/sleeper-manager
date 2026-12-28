@@ -8,6 +8,7 @@ import {
   fetchGameLog,
   fetchSetup,
   leagueTrades,
+  saveUntouchable,
   fetchTrades,
   POLL_MS,
   startFinder,
@@ -115,6 +116,36 @@ describe("reads", () => {
     expect(await fetchTrades()).toEqual({
       status: "error",
       message: "Could not reach your league.",
+    });
+  });
+});
+
+describe("saveUntouchable", () => {
+  it("posts one mark and returns every mark left", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ status: "untouchables", players: ["a", "b"] }),
+    );
+
+    expect(await saveUntouchable("a", true)).toEqual({
+      status: "ok",
+      data: ["a", "b"],
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/manage/api/untouchables");
+    expect(String(init.body)).toBe("player=a&untouchable=true");
+  });
+
+  it("explains a mark that was not saved", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { status: "message", title: "Untouchables not saved", message: "Why." },
+        { status: 409 },
+      ),
+    );
+
+    expect(await saveUntouchable("a", false)).toEqual({
+      status: "error",
+      message: "Untouchables not saved. Why.",
     });
   });
 });

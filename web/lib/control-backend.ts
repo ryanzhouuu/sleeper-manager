@@ -2,6 +2,7 @@
 import { parseAnalytics, parseRuns } from "./analytics";
 import { parseControlDocument } from "./control-document";
 import type { ControlDocument } from "./control-types";
+import { parseUntouchables } from "./cue";
 import { parseGameLog } from "./game-log";
 import { parseLeagueTrades } from "./league-trades";
 import { parseRun } from "./opened-run";
@@ -27,7 +28,8 @@ type WorkerPath =
   | "/manage/members"
   | "/manage/analytics"
   | "/manage/runs"
-  | "/manage/run";
+  | "/manage/run"
+  | "/manage/untouchables";
 const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage",
   "/manage/league-trades",
@@ -165,6 +167,8 @@ function parseDocument(value: unknown) {
       return { status: "runs", ...parseRuns(value) };
     case "run":
       return parseRun(value);
+    case "untouchables":
+      return { status: "untouchables", players: parseUntouchables(value) };
     case "viewer":
       return { status: "viewer", ...parseViewer(value) };
     default:

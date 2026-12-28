@@ -22,6 +22,7 @@ const handlers = {
   onSelect: vi.fn(),
   onAnalyze: vi.fn(),
   onEdit: vi.fn(),
+  onUntouchables: vi.fn(),
   finder: idleFinder,
 };
 
@@ -45,9 +46,9 @@ function render(changes: Partial<TradeState>, tab?: string): string {
   ).replaceAll("<!-- -->", "");
 }
 
-/** Everything a reader sees without opening the explanations. */
+/** Everything a reader sees without opening a pop-up. */
 function withoutDialog(html: string): string {
-  return html.replace(/<dialog.*?<\/dialog>/s, "");
+  return html.replace(/<dialog.*?<\/dialog>/gs, "");
 }
 
 function delta(value: string, sign: number): string {
@@ -114,6 +115,17 @@ describe("a session that ended", () => {
     expect(html).toContain(link);
     expect(html).not.toContain("progressbar");
   });
+});
+
+it("opens untouchables beside the tabs where they matter", () => {
+  const button =
+    '<button type="button" class="icon-button" aria-label="untouchables"';
+  const searcher = { setup: { ...setup, finder_enabled: true } };
+
+  expect(render({})).toContain(button);
+  expect(render(searcher, "offer")).toContain(button);
+  expect(render(searcher, "finder")).toContain(button);
+  expect(render(searcher, "league")).not.toContain(button);
 });
 
 describe("picking", () => {

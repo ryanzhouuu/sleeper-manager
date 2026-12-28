@@ -105,6 +105,7 @@ function render(offer: MultiDraft) {
       onSelect={vi.fn()}
       onReport={vi.fn()}
       onEdit={vi.fn()}
+      onUntouchables={vi.fn()}
       finder={idleFinder}
     />,
   );

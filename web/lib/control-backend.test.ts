@@ -436,6 +436,34 @@ describe("server-to-Worker controls", () => {
     );
   });
 
+  it("forwards a mark and passes on only the marks left", async () => {
+    const params = Promise.resolve({ operation: "untouchables" });
+    fetchMock.mockResolvedValue(
+      Response.json({
+        status: "untouchables",
+        players: ["a"],
+        member_id: "private",
+      }),
+    );
+
+    const response = await ownerPost(
+      post("https://app.test", "player=a&untouchable=true"),
+      { params },
+    );
+
+    expect(await response.json()).toEqual({
+      status: "untouchables",
+      players: ["a"],
+    });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://worker.test/manage/untouchables");
+    expect(options?.body).toBe("player=a&untouchable=true");
+    expect(
+      (await ownerPost(post("https://evil.test"), { params })).status,
+    ).toBe(403);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["trades", "trade-setup", "login"])(
     "does not accept a write to %s",
     async (operation) => {

@@ -1,5 +1,6 @@
 /** The visual cue a player gets wherever a live roster decides what he can do. */
-import type { TradePlayer, TradeTeam } from "./trade";
+import { list, row, text } from "./grade-reader";
+import type { TradePlayer, TradeSetup, TradeTeam } from "./trade";
 
 export type Cue = "untouchable" | "block";
 
@@ -17,4 +18,30 @@ export function cuesIn(teams: TradeTeam[]): (id: string) => Cue | null {
     teams.flatMap((team) => team.players.map((p) => [p.id, p] as const)),
   );
   return (id) => cueOf(players.get(id));
+}
+
+/** The signed-in person's marks, as the Worker answers after saving one. */
+export function parseUntouchables(value: unknown): string[] {
+  return list(row(value).players, text);
+}
+
+/** Marks belong to one manager, so only the signed-in person's team changes. */
+export function withUntouchables(
+  setup: TradeSetup,
+  players: string[],
+): TradeSetup {
+  return {
+    ...setup,
+    teams: setup.teams.map((team) =>
+      team.roster_id === setup.me
+        ? {
+            ...team,
+            players: team.players.map((player) => ({
+              ...player,
+              untouchable: players.includes(player.id),
+            })),
+          }
+        : team,
+    ),
+  };
 }

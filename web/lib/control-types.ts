@@ -1,6 +1,12 @@
 /** Writes the browser can make, and the short answers any request can get. */
 export type ControlOperation =
-  "replan" | "logout" | "override" | "trade" | "claim" | "members";
+  | "replan"
+  | "logout"
+  | "override"
+  | "trade"
+  | "claim"
+  | "members"
+  | "untouchables";
 export type OverrideAction = "lockable" | "not_lockable";
 
 export type ControlDocument =
