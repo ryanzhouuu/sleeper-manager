@@ -1,0 +1,64 @@
+/* Outline style and icon differ too, so the cues work without color. */
+.trade-page .picker-players > li[data-cue] {
+  position: relative;
+}
+
+.trade-page .picker-players > li[data-cue="untouchable"] {
+  border-color: var(--untouchable);
+}
+
+.trade-page .picker-players > li[data-cue="block"] {
+  border-color: var(--block);
+  border-style: dashed;
+}
+
+/* His outline already says why he can't be picked, so he is not dimmed as well. */
+.trade-page [data-cue="untouchable"] .pick:disabled {
+  opacity: 1;
+}
+
+/* Clicks on the badge reach the photo under it. */
+.cue-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 0 0 var(--round) 0;
+  color: var(--background);
+  pointer-events: none;
+}
+
+.cue-badge[data-cue="untouchable"] {
+  background: var(--untouchable);
+}
+
+.cue-badge[data-cue="block"] {
+  background: var(--block);
+}
+
+.cue-badge svg {
+  width: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cued-photo {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.player-value > .cued-photo {
+  padding-bottom: 0;
+}
+
+/* A package photo has its own row, and the badge belongs on the photo. */
+.offer-sides .cued-photo {
+  flex-basis: 100%;
+}

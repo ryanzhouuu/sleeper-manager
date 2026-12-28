@@ -111,6 +111,18 @@ describe("browsing offers", () => {
     expect(html).toContain("value gap 13.0%");
   });
 
+  it("marks untouchable players in the packages", () => {
+    const marked = structuredClone(setup);
+    marked.teams[1].players[0].untouchable = true;
+    const card = (html: string) =>
+      html
+        .match(/<li class="player-value">.*?<\/li>/gs)!
+        .find((item) => item.includes("Player w"))!;
+
+    expect(card(render({}, marked))).toContain('data-cue="untouchable"');
+    expect(render()).not.toContain("data-cue");
+  });
+
   it("replaces a leader the filter hides with his deal's next version", () => {
     const html = render({ ...mixed, filter: "strong" });
 

@@ -1,3 +1,4 @@
+import type { Cue } from "@/lib/cue";
 import { packageValue, type PlayerPrices } from "@/lib/league-trades";
 import type { NamedPlayer } from "@/lib/trade";
 import { Delta } from "./delta";
@@ -8,10 +9,12 @@ export function PlayerValues({
   label,
   players,
   prices,
+  cues,
 }: {
   label: string;
   players: NamedPlayer[];
   prices: PlayerPrices;
+  cues?: (id: string) => Cue | null;
 }) {
   const total = packageValue(
     players.map((p) => p.id),
@@ -32,7 +35,7 @@ export function PlayerValues({
           const score = prices.weekly_points[id];
           return (
             <li key={id} className="player-value">
-              <LogPhoto player={{ id, name }} />
+              <LogPhoto player={{ id, name }} cue={cues?.(id)} />
               <span className="player-name">
                 {name}
                 <span className="pick-detail">

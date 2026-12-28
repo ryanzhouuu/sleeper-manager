@@ -1,4 +1,5 @@
 /** One verified offer, with what each team receives side by side. */
+import type { Cue } from "@/lib/cue";
 import type { TeamGrade } from "@/lib/multi-offer";
 import type { FinderOffer, FinderResult, Fit } from "@/lib/trade-finder";
 import { Delta } from "./delta";
@@ -15,10 +16,12 @@ export function FinderOfferCard({
   offer,
   result,
   you,
+  cues,
 }: {
   offer: FinderOffer;
   result: FinderResult;
   you: number | undefined;
+  cues: (id: string) => Cue | null;
 }) {
   const teams = offer.grades.map((grade) => ({
     grade,
@@ -41,6 +44,7 @@ export function FinderOfferCard({
             grade={grade}
             side={side}
             result={result}
+            cues={cues}
           />
         ))}
       </div>
@@ -75,10 +79,12 @@ function TeamSide({
   grade,
   side,
   result,
+  cues,
 }: {
   grade: TeamGrade;
   side: NamedSide;
   result: FinderResult;
+  cues: (id: string) => Cue | null;
 }) {
   const { dropped, added } = grade.changes;
   const reserve = reserveMove(grade.changes);
@@ -101,6 +107,7 @@ function TeamSide({
         label={did(side, "get")}
         players={grade.get}
         prices={result.player_values}
+        cues={cues}
       />
       {moves.map(([label, players]) =>
         players.length > 0 ? (

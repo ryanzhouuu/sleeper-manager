@@ -33,3 +33,19 @@ it("preserves selections and excludes the sender from destinations", () => {
   expect(html).toContain('aria-label="remove Third"');
   expect(html).toContain("receives · Luka Dončić");
 });
+
+it("shows who is untouchable beside added players and inside the menu", () => {
+  const marked = structuredClone(setup);
+  for (const player of marked.teams[0].players)
+    player.untouchable = player.id !== "c";
+  const draft = addTeam(pair, marked, 7);
+  const html = renderToStaticMarkup(
+    <MultiBuilder setup={marked} draft={draft} onDraft={vi.fn()} />,
+  );
+  const [luka, jaren] = html.match(/<div class="route-player">.*?<\/div>/gs)!;
+
+  expect(luka).toContain('data-cue="untouchable"');
+  expect(jaren).not.toContain("data-cue");
+  expect(html).toMatch(/<option value="b">[^<]* · untouchable<\/option>/);
+  expect(html).not.toMatch(/<option value="c">[^<]*untouchable/);
+});

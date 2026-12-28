@@ -1,4 +1,5 @@
 /** Each row names a sender, a player and exactly one other participating team. */
+import { CUE_LABELS, cueOf } from "@/lib/cue";
 import {
   addTeam,
   removeTeam,
@@ -87,7 +88,10 @@ export function MultiBuilder({
               const label = players.get(player)?.name ?? player;
               return (
                 <div className="route-player" key={player}>
-                  <LogPhoto player={{ id: player, name: label }} />
+                  <LogPhoto
+                    player={{ id: player, name: label }}
+                    cue={cueOf(players.get(player))}
+                  />
                   <span className="player-name">
                     {label}
                     {report ? (
@@ -183,20 +187,24 @@ function SendPlayer({
         </option>
         {players
           .filter((p) => !sent.includes(p.id))
-          .map((p) => (
-            <option key={p.id} value={p.id}>
-              {[
-                p.name,
-                report ? valueText(p.id, report) : "",
-                p.nba_team,
-                p.positions.join("/"),
-                p.reserve ? "reserve" : "",
-                p.injury_status,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </option>
-          ))}
+          .map((p) => {
+            const cue = cueOf(p);
+            return (
+              <option key={p.id} value={p.id}>
+                {[
+                  p.name,
+                  report ? valueText(p.id, report) : "",
+                  p.nba_team,
+                  p.positions.join("/"),
+                  p.reserve ? "reserve" : "",
+                  p.injury_status,
+                  cue && CUE_LABELS[cue],
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </option>
+            );
+          })}
       </select>
       <SortSelect team={name} value={sort} onChange={setSort} />
     </div>

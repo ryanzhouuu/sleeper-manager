@@ -12,6 +12,7 @@ const player = (id: string, name: string): TradePlayer => ({
   nba_team: null,
   injury_status: null,
   reserve: false,
+  untouchable: false,
 });
 const roster = [
   player("none", "Émile"),

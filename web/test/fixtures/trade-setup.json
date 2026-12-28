@@ -14,7 +14,8 @@
           "positions": ["PG"],
           "nba_team": "DEN",
           "injury_status": null,
-          "reserve": false
+          "reserve": false,
+          "untouchable": false
         },
         {
           "id": "b",
@@ -22,7 +23,8 @@
           "positions": ["PG"],
           "nba_team": "DEN",
           "injury_status": null,
-          "reserve": false
+          "reserve": false,
+          "untouchable": false
         },
         {
           "id": "c",
@@ -30,7 +32,8 @@
           "positions": ["PG"],
           "nba_team": "DEN",
           "injury_status": null,
-          "reserve": true
+          "reserve": true,
+          "untouchable": false
         }
       ]
     },
@@ -44,7 +47,8 @@
           "positions": ["PG"],
           "nba_team": "DEN",
           "injury_status": null,
-          "reserve": false
+          "reserve": false,
+          "untouchable": false
         },
         {
           "id": "y",
@@ -52,7 +56,8 @@
           "positions": ["PG"],
           "nba_team": "DEN",
           "injury_status": null,
-          "reserve": false
+          "reserve": false,
+          "untouchable": false
         }
       ]
     }

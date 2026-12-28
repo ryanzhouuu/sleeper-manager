@@ -6,6 +6,8 @@
   --text: #e5eaf0;
   --gain: #4ade80;
   --loss: #f87171;
+  --untouchable: #e6b84d;
+  --block: #b79cf2;
   --round: 4px;
   color-scheme: dark;
 }

@@ -1,4 +1,5 @@
 /** Browse verified offers one at a time; looking never starts or shares an analysis. */
+import { cuesIn } from "@/lib/cue";
 import { sameSearch, type FinderDraft } from "@/lib/finder-draft";
 import {
   choiceOf,
@@ -204,7 +205,12 @@ function Browser({
           </select>
         </label>
       ) : null}
-      <FinderOfferCard offer={offer} result={result} you={setup.you} />
+      <FinderOfferCard
+        offer={offer}
+        result={result}
+        you={setup.you}
+        cues={cuesIn(setup.teams)}
+      />
       <EditOffer
         setup={setup}
         draft={offer.draft}

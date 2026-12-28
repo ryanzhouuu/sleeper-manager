@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import fixture from "@/test/fixtures/game-log.json";
 import { parseGameLog } from "@/lib/game-log";
-import { GameGrid, LogPhoto } from "./game-log";
+import { GameGrid, LogDialog, LogPhoto } from "./game-log";
 
 const { games } = parseGameLog(fixture);
 const render = (shown = games) =>
@@ -81,4 +81,22 @@ it("opens from the player's photo, named for screen readers", () => {
 
   expect(html).toMatch(/^<button[^>]*aria-label="game log for Luka"/);
   expect(html).toContain("thumb%2Fa.jpg");
+});
+
+it("shows a player's cue on his photo here and in the pop-up", () => {
+  const player = { id: "a", name: "Luka" };
+  const photo = (cue: "untouchable" | null) =>
+    renderToStaticMarkup(<LogPhoto player={player} cue={cue} />);
+  const dialog = (cue: "untouchable" | null) =>
+    renderToStaticMarkup(
+      <LogDialog player={player} cue={cue} teams={[]} onClose={() => {}} />,
+    );
+
+  for (const html of [photo("untouchable"), dialog("untouchable")]) {
+    expect(html).toContain('data-cue="untouchable"');
+    expect(html).toContain('<span class="visually-hidden">untouchable</span>');
+  }
+  expect(photo("untouchable")).toContain('aria-label="game log for Luka"');
+  expect(photo(null)).not.toContain("data-cue");
+  expect(dialog(null)).not.toContain("data-cue");
 });

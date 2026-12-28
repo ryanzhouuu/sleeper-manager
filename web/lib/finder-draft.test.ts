@@ -36,6 +36,7 @@ function team(roster_id: number, ids: string[]) {
       nba_team: "DEN",
       injury_status: null,
       reserve: false,
+      untouchable: false,
     })),
   };
 }

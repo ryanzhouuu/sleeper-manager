@@ -151,6 +151,13 @@ describe("parseTradeSetup", () => {
     expect(setup.teams[0].players.at(-1)?.reserve).toBe(true);
   });
 
+  it("refuses rosters that do not say who is untouchable", () => {
+    const unmarked = structuredClone(setupFixture);
+    Reflect.deleteProperty(unmarked.teams[0].players[0], "untouchable");
+
+    expect(() => parseTradeSetup(unmarked)).toThrow();
+  });
+
   it("rejects a setup without the signed-in person's team", () => {
     expect(() => parseTradeSetup({ ...setupFixture, me: 99 })).toThrow();
   });

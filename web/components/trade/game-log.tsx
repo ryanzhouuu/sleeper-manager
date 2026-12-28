@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { CUE_LABELS, type Cue } from "@/lib/cue";
 import {
   byWeek,
   form,
@@ -21,6 +22,7 @@ import type { NamedPlayer, TradeTeam } from "@/lib/trade";
 import type { Loaded } from "@/lib/loaded";
 import { fetchGameLog } from "@/lib/trade-client";
 import { Notice } from "../notice";
+import { CueBadge } from "./cue-badge";
 import { Headshot } from "./headshots";
 import { PlayerDetail } from "./player-detail";
 
@@ -29,9 +31,12 @@ const OpenLog = createContext<(player: NamedPlayer) => void>(() => {});
 /** Holds the one pop-up every player photo on the page shares. */
 export function GameLogs({
   teams,
+  cues,
   children,
 }: {
   teams: TradeTeam[];
+  /** Absent where today's cues say nothing about the players shown. */
+  cues?: (id: string) => Cue | null;
   children: ReactNode;
 }) {
   const [player, setPlayer] = useState<NamedPlayer | null>(null);
@@ -41,6 +46,7 @@ export function GameLogs({
       {player ? (
         <LogDialog
           player={player}
+          cue={cues?.(player.id) ?? null}
           teams={teams}
           onClose={() => setPlayer(null)}
         />
@@ -50,27 +56,43 @@ export function GameLogs({
 }
 
 /** The photo is the only way in, since the rest of a roster row picks the player. */
-export function LogPhoto({ player }: { player: NamedPlayer }) {
+export function LogPhoto({
+  player,
+  cue = null,
+}: {
+  player: NamedPlayer;
+  cue?: Cue | null;
+}) {
   const open = useContext(OpenLog);
-  return (
+  const photo = (
     <button
       type="button"
       className="log-photo"
       aria-label={`game log for ${player.name}`}
-      title="game log"
+      title={cue ? `${CUE_LABELS[cue]} · game log` : "game log"}
       onClick={() => open(player)}
     >
       <Headshot id={player.id} />
     </button>
   );
+  return cue ? (
+    <span className="cued-photo">
+      {photo}
+      <CueBadge cue={cue} />
+    </span>
+  ) : (
+    photo
+  );
 }
 
-function LogDialog({
+export function LogDialog({
   player,
+  cue,
   teams,
   onClose,
 }: {
   player: NamedPlayer;
+  cue: Cue | null;
   teams: TradeTeam[];
   onClose: () => void;
 }) {
@@ -106,7 +128,10 @@ function LogDialog({
     >
       <div>
         <header>
-          <Headshot id={player.id} size="medium" />
+          <span className="cued-photo">
+            <Headshot id={player.id} size="medium" />
+            <CueBadge cue={cue} />
+          </span>
           <h2 id="game-log-title" className="player-name">
             {player.name}
             {rostered ? <PlayerDetail player={rostered} /> : null}

@@ -1,5 +1,6 @@
 /** The offer builder, the finder and league history share one league report. */
 import { LeagueHistory } from "./league-trades";
+import { cuesIn } from "@/lib/cue";
 import { findAnalysis } from "@/lib/trade-draft";
 import { emptyFinder } from "@/lib/finder-draft";
 import { isSearching } from "@/lib/finder-session";
@@ -116,7 +117,10 @@ export function TradeView({
         />
       </div>
       {run ? <RunBanner run={run} setup={setup} /> : null}
-      <GameLogs teams={setup.teams}>
+      <GameLogs
+        teams={setup.teams}
+        cues={view === "league" ? undefined : cuesIn(setup.teams)}
+      >
         {view === "league" ? (
           <LeagueHistory setup={setup} onReport={handlers.onReport} />
         ) : view === "finder" ? (

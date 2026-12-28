@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { CUE_LABELS, cueOf } from "@/lib/cue";
 import { packageValue, type Report } from "@/lib/league-trades";
 import { SORTS, sortPlayers, type Sort } from "@/lib/roster-sort";
-import type { TradeTeam } from "@/lib/trade";
+import type { TradePlayer, TradeTeam } from "@/lib/trade";
 import { ReportAmount } from "./delta";
+import { CueBadge } from "./cue-badge";
 import { LogPhoto } from "./game-log";
 import { PlayerDetail } from "./player-detail";
 
@@ -12,6 +14,7 @@ export function PlayerPicker({
   report,
   chosen,
   full = false,
+  blocked = () => false,
   onToggle,
 }: {
   team: TradeTeam | undefined;
@@ -19,6 +22,8 @@ export function PlayerPicker({
   chosen: string[];
   /** No one else can be added, only removed. */
   full?: boolean;
+  /** Players who cannot be added, though one already chosen can be removed. */
+  blocked?: (player: TradePlayer) => boolean;
   onToggle: (player: string) => void;
 }) {
   const [sort, setSort] = useState<Sort>("value_desc");
@@ -27,29 +32,38 @@ export function PlayerPicker({
     <div role="group" aria-label={`players from ${team.name}`}>
       <SortSelect team={team.name} value={sort} onChange={setSort} />
       <ul className="picker-players">
-        {sortPlayers(team.players, sort, report).map((player) => (
-          <li key={player.id}>
-            <LogPhoto player={player} />
-            <button
-              type="button"
-              className="pick"
-              aria-pressed={chosen.includes(player.id)}
-              disabled={full && !chosen.includes(player.id)}
-              onClick={() => onToggle(player.id)}
+        {sortPlayers(team.players, sort, report).map((player) => {
+          const cue = cueOf(player);
+          const picked = chosen.includes(player.id);
+          return (
+            <li
+              key={player.id}
+              data-cue={cue ?? undefined}
+              title={cue ? CUE_LABELS[cue] : undefined}
             >
-              <span className="player-name">
-                {player.name}
-                <PlayerDetail player={player} />
-              </span>
-              {report ? (
-                <ReportAmount
-                  value={packageValue([player.id], report)}
-                  report={report}
-                />
-              ) : null}
-            </button>
-          </li>
-        ))}
+              <LogPhoto player={player} />
+              <CueBadge cue={cue} />
+              <button
+                type="button"
+                className="pick"
+                aria-pressed={picked}
+                disabled={!picked && (full || blocked(player))}
+                onClick={() => onToggle(player.id)}
+              >
+                <span className="player-name">
+                  {player.name}
+                  <PlayerDetail player={player} />
+                </span>
+                {report ? (
+                  <ReportAmount
+                    value={packageValue([player.id], report)}
+                    report={report}
+                  />
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

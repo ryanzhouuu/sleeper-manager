@@ -64,6 +64,8 @@ export interface TradePlayer extends NamedPlayer {
   nba_team: string | null;
   injury_status: string | null;
   reserve: boolean;
+  /** His manager will not trade him, so searches leave him out. */
+  untouchable: boolean;
 }
 
 export interface TradeTeam {
@@ -352,6 +354,7 @@ export function parseTradeSetup(value: unknown): TradeSetup {
           nba_team: nullable(player.nba_team, text),
           injury_status: nullable(player.injury_status, text),
           reserve: boolean(player.reserve),
+          untouchable: boolean(player.untouchable),
         };
       }),
     };

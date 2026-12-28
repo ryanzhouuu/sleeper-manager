@@ -37,6 +37,18 @@ it("prices the newest trade in the side panel until another is chosen", () => {
   expect(html).toContain("40.2 projected");
 });
 
+it("shows no cues on finished trades", () => {
+  const marked = structuredClone(setup);
+  for (const team of marked.teams)
+    for (const player of team.players) player.untouchable = true;
+  const html = renderToStaticMarkup(
+    <LeagueReport setup={marked} report={report} />,
+  );
+
+  expect(html).toContain("game log for");
+  expect(html).not.toContain("data-cue");
+});
+
 it("shows what each team sent when more than two teams trade", () => {
   const html = render({ ...report, trades: [report.trades[1]] });
   expect(html).toContain("them sent");

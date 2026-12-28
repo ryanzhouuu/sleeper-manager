@@ -36,6 +36,11 @@ export function ExplainDialog({
           Click a player’s photo to see every game this season and its fantasy
           points.
         </dd>
+        <dt>untouchable</dt>
+        <dd>
+          A player his manager will not trade. Trade Finder never offers, drops
+          or targets him.
+        </dd>
         <dt>net value</dt>
         <dd>
           Value received minus value sent. Each player is priced separately, so
