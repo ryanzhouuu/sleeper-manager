@@ -9,7 +9,6 @@ import {
   findIssue,
   sameSearch,
   togglePick,
-  toggleProtected,
 } from "./finder-draft";
 import { parseTradeSetup, type TradeSetup } from "./trade";
 
@@ -53,11 +52,9 @@ describe("canFind", () => {
   });
 
   it.each([
-    [{ give: ["a"], protected: ["a"] }, "keep"],
     [{ give: ["a", "b", "c", "d"] }, "3"],
     [{ get: ["x"] }, "team"],
     [{ give: ["x"] }, "Rosters changed"],
-    [{ give: ["a"], protected: ["gone"] }, "Rosters changed"],
     [{ give: ["a"], their_roster_id: 3, get: ["p"] }, "Rosters changed"],
     [{ give: ["a"], their_roster_id: 6 }, "different"],
     [{ give: ["a"], their_roster_id: 99 }, "different"],
@@ -68,6 +65,21 @@ describe("canFind", () => {
 
     expect(canFind(draft, setup)).toBe(false);
     expect(findIssue(draft, setup)).toContain(reason);
+  });
+
+  it.each([
+    ["e", { give: ["e"] }],
+    ["x", { give: ["a"], their_roster_id: 3, get: ["x"] }],
+  ])("refuses %s once he is untouchable", (id, change) => {
+    const marked = structuredClone(setup);
+    for (const { players } of marked.teams)
+      for (const player of players) player.untouchable = player.id === id;
+    const draft = { ...initial, ...change };
+
+    expect(findIssue(draft, setup)).toBeNull();
+    expect(findIssue(draft, marked)).toBe(
+      "untouchable players cannot be picked",
+    );
   });
 
   it("stops searching once no start week remains", () => {
@@ -96,7 +108,6 @@ describe("search edits", () => {
       get: ["x"],
       expand: false,
       favor_recent: true,
-      protected: ["b"],
     };
 
     expect(chooseOpponent(draft, 7)).toMatchObject({
@@ -105,7 +116,6 @@ describe("search edits", () => {
       get: [],
       expand: false,
       favor_recent: true,
-      protected: ["b"],
     });
     expect(chooseOpponent(draft, null).get).toEqual([]);
     expect(chooseSearcher(draft, setup, 7)).toMatchObject({
@@ -115,7 +125,6 @@ describe("search edits", () => {
       get: ["x"],
       expand: false,
       favor_recent: true,
-      protected: [],
     });
   });
 
@@ -129,16 +138,13 @@ describe("search edits", () => {
     });
   });
 
-  it("holds three players a side and never one that is protected", () => {
+  it("holds three players a side", () => {
     const picked = ["a", "b", "c", "d"].reduce(
       (draft, id) => togglePick(draft, "give", id),
-      toggleProtected(initial, "a"),
+      initial,
     );
 
     expect(picked.give).toEqual(["a", "b", "c"]);
-    expect(picked.protected).toEqual([]);
-    expect(toggleProtected(picked, "a").protected).toEqual([]);
-    expect(toggleProtected(picked, "d").protected).toEqual(["d"]);
     expect(togglePick(picked, "give", "b").give).toEqual(["a", "c"]);
   });
 
@@ -157,7 +163,6 @@ describe("finderForm", () => {
     const form = finderForm({
       ...initial,
       give: ["a", "b"],
-      protected: ["c"],
       expand: false,
       favor_recent: true,
     });
@@ -168,7 +173,6 @@ describe("finderForm", () => {
       get: "",
       expand_give: "false",
       expand_get: "true",
-      protected: "c",
       favor_recent: "true",
       start_week: "11",
     });
@@ -197,11 +201,9 @@ describe("finderForm", () => {
 });
 
 it("ignores pick order when comparing searches", () => {
-  const draft = { ...initial, give: ["a", "b"], protected: ["c", "d"] };
+  const draft = { ...initial, give: ["a", "b"] };
 
-  expect(
-    sameSearch(draft, { ...draft, give: ["b", "a"], protected: ["d", "c"] }),
-  ).toBe(true);
+  expect(sameSearch(draft, { ...draft, give: ["b", "a"] })).toBe(true);
   expect(sameSearch(draft, { ...draft, expand: false })).toBe(false);
   expect(sameSearch(draft, { ...draft, favor_recent: true })).toBe(false);
   expect(sameSearch(draft, { ...draft, their_roster_id: 3 })).toBe(false);

@@ -550,3 +550,14 @@ describe("the finder tab", () => {
     expect(render({})).not.toContain("Strong fit");
   });
 });
+
+it("lets an untouchable player into an offer you build", () => {
+  const marked = structuredClone(setup);
+  marked.teams[0].players[0].untouchable = true;
+  const card = withoutDialog(render({ setup: marked })).match(
+    /<li[^>]*data-cue="untouchable".*?<\/li>/s,
+  )![0];
+
+  expect(card).toContain("Luka");
+  expect(card).not.toContain("disabled");
+});

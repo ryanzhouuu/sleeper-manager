@@ -8,7 +8,6 @@ import {
   movedPlayers,
   searchingTeam,
   togglePick,
-  toggleProtected,
   withoutPlayers,
   type FinderDraft,
 } from "@/lib/finder-draft";
@@ -62,6 +61,7 @@ export function FinderForm({
         report={setup.league_report?.result}
         chosen={draft[side]}
         full={draft[side].length >= MAX_PICKS}
+        blocked={(player) => player.untouchable}
         onToggle={(id) => onDraft(togglePick(draft, side, id))}
       />
     </div>
@@ -103,7 +103,6 @@ export function FinderForm({
           </p>
         )}
       </div>
-      {mine ? <KeepList draft={draft} team={mine} onDraft={onDraft} /> : null}
       <div className="offer-submit">
         <MovedPlayers
           setup={setup}
@@ -142,43 +141,6 @@ function sideRule(draft: FinderDraft, side: "give" | "get"): string {
   return mayGrow(draft, side)
     ? "the finder may add players"
     : "only these players";
-}
-
-function KeepList({
-  draft,
-  team,
-  onDraft,
-}: {
-  draft: FinderDraft;
-  team: TradeTeam;
-  onDraft: (draft: FinderDraft) => void;
-}) {
-  const kept = draft.protected.length;
-  return (
-    <details className="day">
-      <summary className="label">
-        players to keep{kept > 0 ? ` · ${kept}` : ""}
-      </summary>
-      <p className="pick-detail">
-        Never sent in a trade or dropped to make room for one.
-      </p>
-      <ul className="keep-list">
-        {team.players.map(({ id, name }) => (
-          <li key={id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={draft.protected.includes(id)}
-                disabled={draft.give.includes(id)}
-                onChange={() => onDraft(toggleProtected(draft, id))}
-              />
-              {name}
-            </label>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
 }
 
 function MovedPlayers({

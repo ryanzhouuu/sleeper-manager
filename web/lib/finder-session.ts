@@ -1,5 +1,5 @@
 /** One browser's search: what is being set up, what was searched, and where it is read. */
-import { searchTeams, type FinderDraft } from "./finder-draft";
+import { searchTeams, withoutPlayers, type FinderDraft } from "./finder-draft";
 import type { Choice, FitFilter } from "./finder-groups";
 import { isUnfinished } from "./trade";
 import type { Loaded } from "./loaded";
@@ -13,6 +13,8 @@ export interface FinderSession {
   /** The search that ``job`` answers, which the form may have moved on from. */
   searched: FinderDraft | null;
   job: FinderJob | null;
+  /** Untouchables changed since that search was sent, so its offers may be wrong. */
+  outdated: boolean;
   message: string | null;
   filter: FitFilter;
   choice: Choice | null;
@@ -23,6 +25,7 @@ export const EMPTY_SESSION: FinderSession = {
   starting: null,
   searched: null,
   job: null,
+  outdated: false,
   message: null,
   filter: "all",
   choice: null,
@@ -62,9 +65,29 @@ export function withSearch(
   session: FinderSession,
   draft: FinderDraft,
 ): FinderSession {
-  return { ...session, draft, starting: draft, message: null };
+  return {
+    ...session,
+    draft,
+    starting: draft,
+    outdated: false,
+    message: null,
+  };
 }
 
+/** The signed-in person's marks changed; newly untouchable picks leave the search. */
+export function withMarks(
+  session: FinderSession,
+  players: string[],
+): FinderSession {
+  const { draft, starting, job } = session;
+  return {
+    ...session,
+    draft: draft && withoutPlayers(draft, players),
+    outdated: session.outdated || starting !== null || job !== null,
+  };
+}
+
+/** A search that fails to start leaves the offers of the one before it. */
 export function withStarted(
   session: FinderSession,
   loaded: Loaded<FinderJob>,
@@ -79,7 +102,12 @@ export function withStarted(
         filter: "all",
         choice: null,
       }
-    : { ...session, starting: null, message: loaded.message };
+    : {
+        ...session,
+        starting: null,
+        outdated: session.job !== null,
+        message: loaded.message,
+      };
 }
 
 export function withPoll(

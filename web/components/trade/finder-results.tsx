@@ -93,11 +93,11 @@ function Offers({
   result,
   ...props
 }: FinderResultsProps & { result: FinderResult }) {
-  const { draft, searched } = props.session;
+  const { draft, searched, outdated } = props.session;
   const { offers } = result;
   return (
     <>
-      {draft && searched && !sameSearch(draft, searched) ? (
+      {outdated || (draft && searched && !sameSearch(draft, searched)) ? (
         <p role="status">
           These offers are for an earlier search. Find trades again to update
           them.

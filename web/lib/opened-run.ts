@@ -58,7 +58,6 @@ function searchRequest(value: unknown) {
     start_week: number(request.start_week),
     give: list(request.give, text),
     get: list(request.get, text),
-    protected: list(request.protected, text),
     expand_give: boolean(request.expand_give),
     expand_get: boolean(request.expand_get),
     favor_recent: boolean(request.favor_recent),

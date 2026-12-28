@@ -173,6 +173,16 @@ offer from another team's side; without it, the caller's roster is used. Deploy
 `infra/compute` before this Worker, since an older container ignores the field. League and user ids come from the
 environment and are never returned.
 
+`POST /manage/untouchables` takes `player` and `untouchable` (`true` or `false`) and saves the
+mark for the caller's team. It answers with every player that member still has marked, or 409 for
+a player on another team. Any approved member can use it. Setup marks each player as
+`untouchable` or not, and every search gets the current marks as `protected` and `off_limits`.
+
+Marks are saved in `untouchables` and count only while the member is approved and the player is on
+their team, so trades and removals need no cleanup. Apply `0012_untouchables.sql` first, then
+deploy `infra/compute`, this Worker and the web app in that order. An older container would
+ignore `off_limits` and return untouchable players.
+
 The Worker saves the request in `trade_analyses` and sends its id to the `trade-analysis`
 queue. The separate Worker in `infra/compute` runs it in a container and saves the result.
 Before deploying, create the queue and apply `0009_trade_analyses.sql` and

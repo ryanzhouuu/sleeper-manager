@@ -8,6 +8,7 @@ import {
   EMPTY_SESSION,
   openedSession,
   withDraft,
+  withMarks,
   withPoll,
   withSearch,
   withStarted,
@@ -25,6 +26,7 @@ export interface FinderControls {
   onOpen: (job: FinderJob, draft: FinderDraft) => void;
   onFilter: (filter: FitFilter) => void;
   onChoose: (choice: Choice) => void;
+  onUntouchables: (players: string[]) => void;
 }
 
 export function useTradeFinder(): FinderControls {
@@ -76,5 +78,7 @@ export function useTradeFinder(): FinderControls {
     onFind: (draft) => void onFind(draft),
     onFilter: (filter) => setSession((current) => ({ ...current, filter })),
     onChoose: (choice) => setSession((current) => ({ ...current, choice })),
+    onUntouchables: (players) =>
+      setSession((current) => withMarks(current, players)),
   };
 }

@@ -7,6 +7,7 @@ import {
   isSearching,
   openedSession,
   withDraft,
+  withMarks,
   withPoll,
   withSearch,
   withStarted,
@@ -92,7 +93,7 @@ describe("a search session", () => {
   it("stops following a job when its teams change, but not for other edits", () => {
     expect(withDraft(started, { ...draft, their_roster_id: 3 }).job).toBeNull();
     expect(withDraft(started, { ...draft, my_roster_id: 3 }).job).toBeNull();
-    expect(withDraft(started, { ...draft, protected: ["b"] }).job).toBe(
+    expect(withDraft(started, { ...draft, expand: false }).job).toBe(
       started.job,
     );
   });
@@ -102,7 +103,7 @@ describe("a search session", () => {
     const moved = withDraft(starting, { ...draft, their_roster_id: 3 });
 
     expect(isSearching(moved)).toBe(false);
-    expect(withDraft(starting, { ...draft, protected: ["b"] })).toMatchObject({
+    expect(withDraft(starting, { ...draft, expand: false })).toMatchObject({
       starting: draft,
     });
   });
@@ -136,5 +137,60 @@ describe("a search session", () => {
     expect(opened).toMatchObject({ job: done, draft, searched: draft });
     expect(isSearching(opened)).toBe(false);
     expect(isSearching(openedSession(queued, draft))).toBe(true);
+  });
+});
+
+describe("marks changed after a search", () => {
+  const starting = withSearch(EMPTY_SESSION, draft);
+  const finished = withPoll(started, queued.id, { status: "ok", data: done });
+
+  it("take newly untouchable players out of the picks", () => {
+    const picked = {
+      ...EMPTY_SESSION,
+      draft: { ...draft, give: ["a", "b"], get: ["x", "c"] },
+    };
+
+    expect(withMarks(picked, ["a", "c"]).draft).toMatchObject({
+      give: ["b"],
+      get: ["x"],
+    });
+  });
+
+  it.each([
+    ["starting", starting],
+    ["running", started],
+    ["finished", finished],
+  ])("make a %s search an earlier one", (_, session) => {
+    expect(session.outdated).toBe(false);
+    expect(withMarks(session, ["b"])).toMatchObject({
+      outdated: true,
+      job: session.job,
+      starting: session.starting,
+    });
+  });
+
+  it("change nothing before the finder is used", () => {
+    expect(withMarks(EMPTY_SESSION, ["a"])).toEqual(EMPTY_SESSION);
+  });
+
+  it("count against a search that was on its way, until the next one", () => {
+    const answered = withStarted(withMarks(starting, ["b"]), {
+      status: "ok",
+      data: queued,
+    });
+
+    expect(answered.outdated).toBe(true);
+    expect(
+      withPoll(answered, queued.id, { status: "ok", data: done }).outdated,
+    ).toBe(true);
+    expect(withSearch(answered, draft).outdated).toBe(false);
+  });
+
+  it("still count when the search that would replace old offers fails", () => {
+    const retried = withSearch(withMarks(finished, ["b"]), draft);
+    const failed = { status: "error", message: "Try again." } as const;
+
+    expect(withStarted(retried, failed).outdated).toBe(true);
+    expect(withStarted(starting, failed).outdated).toBe(false);
   });
 });

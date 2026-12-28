@@ -254,9 +254,10 @@ describe("results that need care", () => {
   });
 
   it("keeps offers from an earlier search but says so", () => {
-    expect(render({ draft: { ...searched, protected: ["b"] } })).toContain(
-      "These offers are for an earlier search.",
-    );
+    const notice = "These offers are for an earlier search.";
+
+    expect(render({ draft: { ...searched, expand: false } })).toContain(notice);
+    expect(render({ outdated: true })).toContain(notice);
     expect(render()).not.toContain("earlier search");
   });
 

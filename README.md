@@ -244,9 +244,12 @@ has no projection. Members can search by team or player and filter to their own 
 A request with `mode=finder` searches for two-team offers instead of grading one. It
 needs at least one player to send (`give`) or receive (`get`, with `their_roster_id`).
 Those players appear in every offer. `expand_give` and `expand_get` let the search add
-players to a side, up to three each, and an empty side is always open. `protected`
-players are never sent, and an offer that would drop one is left out. So is an even swap
-that forces either team to drop anyone.
+players to a side, up to three each, and an empty side is always open. An even swap that
+forces either team to drop anyone is left out.
+
+Untouchable players are never sent, targeted or dropped. `protected` lists the searching
+team's and `off_limits` the other teams'. The Worker fills in both from the marks members
+save and ignores any the browser sends. Offers graded outside a search are unaffected.
 
 `favor_recent` halves a game's weight in the season average for every eight games the player
 has played since, so the last eight count for about half. It replaces the recent-minutes

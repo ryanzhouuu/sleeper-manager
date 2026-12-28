@@ -31,6 +31,7 @@ export const OPENED_SEARCH = {
       expand_give: true,
       expand_get: true,
       protected: ["b"],
+      off_limits: ["x"],
       favor_recent: true,
     },
   },

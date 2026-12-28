@@ -10,4 +10,5 @@ export const idleFinder: FinderControls = {
   onOpen: vi.fn(),
   onFilter: vi.fn(),
   onChoose: vi.fn(),
+  onUntouchables: vi.fn(),
 };

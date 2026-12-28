@@ -54,19 +54,24 @@ one shared pool in waiver order, with a visible fallback to roster ID order if
 priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
-**Trade Finder** searches for offers around the players you pick to send, or to receive
-from one team. The gear icon beside the tabs opens two
-settings, remembered in the browser. **Allow
-adding players**, on by default, lets the finder add players around your picks on both
-sides. **Favor recent games** weights newer games more in that search's projections and
-values. The builder never does, so its numbers differ for those offers.
-**Players to keep** are never sent or dropped. Offers appear one deal at a time, with
-similar packages as versions of the same deal, and can be filtered by fit. **Edit this
-offer** fills in the builder and returns you to the same offer later. Searches and
-browsing never appear under "recent offers"; only **analyze** in the builder adds an
-offer. The page asks for fresh rosters if a player in the offer has moved. A repeated
-search reuses a complete result for ten minutes. The tab appears only when the Worker
-sets `TRADE_FINDER_ENABLED = "1"` and the commissioner has turned Trade Finder on for that person.
+**Trade Finder** searches for offers around the players you pick to send, or to receive from
+one team. The gear icon beside the tabs opens two settings, remembered in the browser.
+**Allow adding players**, on by default, lets the finder add players around your picks on
+both sides. **Favor recent games** weights newer games more in that search's projections and
+values. The builder never does, so its numbers differ for those offers. Offers appear one
+deal at a time, with similar packages as versions of the same deal, and can be filtered by
+fit. **Edit this offer** fills in the builder and returns you to the same offer later.
+Searches and browsing never appear under "recent offers"; only **analyze** in the builder
+adds an offer. The page asks for fresh rosters if a player in the offer has moved. A
+repeated search reuses a complete result for ten minutes. The tab appears only when the
+Worker sets `TRADE_FINDER_ENABLED = "1"` and the commissioner has turned Trade Finder on for
+that person.
+
+The shield icon beside the first two tabs opens **untouchables**, where you mark players on your
+team. Trade Finder never offers, drops or targets them in anyone's search, and rosters
+show everyone a gold outline and shield. Each tap saves at once. An untouchable player cannot be
+picked in Trade Finder, but the builder still accepts and grades him. Changing a mark labels
+finished offers as an earlier search.
 
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking
@@ -88,14 +93,14 @@ redirects to Google or this app's own pages.
 The home page reads the league's name from the Worker's `/manage/league` and keeps it for an
 hour. Without it, the greeting says Locksmith.
 
-`GET /manage/api` reads who is signed in. Trade pages read
-`GET /manage/api/{trade-setup,trades,league-trades,game-log,trade-finder}`, and the home, members
-and analytics pages read `GET /manage/api/{teams,members,analytics,runs,run}`. Writes use
-`POST /manage/api/{trade,claim,members,override,replan,logout}`. These fixed server routes validate
-browser POST origins, forward only the session cookie, named query fields and bounded URL-encoded
-forms, and request JSON from the Worker. Each answer is parsed before it reaches the browser, so
-unexpected fields are dropped. Private HTTP responses use `no-store`. Worker
-sessions, CSRF proofs, and row versions remain authoritative.
+`GET /manage/api` reads who is signed in. Trade pages read `GET
+/manage/api/{trade-setup,trades,league-trades,game-log,trade-finder}`, and the home, members and
+analytics pages read `GET /manage/api/{teams,members,analytics,runs,run}`. Writes use `POST
+/manage/api/{trade,untouchables,claim,members,override,replan,logout}`. These fixed server routes
+validate browser POST origins, forward only the session cookie, named query fields and bounded
+URL-encoded forms, and request JSON from the Worker. Each answer is parsed before it reaches the
+browser, so unexpected fields are dropped. Private HTTP responses use `no-store`. Worker sessions,
+CSRF proofs, and row versions remain authoritative.
 
 Deploy the updated Worker and web app together, Worker first. For trades between two other teams,
 deploy `infra/compute` before both: older servers ignore the first team and analyze yours.

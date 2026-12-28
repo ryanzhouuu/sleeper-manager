@@ -12,8 +12,6 @@ export interface FinderDraft extends FinderSettings {
   start_week: number;
   give: string[];
   get: string[];
-  /** Players of the searching team who are never traded or dropped. */
-  protected: string[];
 }
 
 export function emptyFinder(
@@ -25,7 +23,6 @@ export function emptyFinder(
     start_week: setup.week + 1,
     give: [],
     get: [],
-    protected: [],
     expand,
     favor_recent,
   };
@@ -51,7 +48,6 @@ export function chooseSearcher(
     start_week,
     give: [],
     get,
-    protected: [],
     expand,
     favor_recent,
   };
@@ -65,7 +61,6 @@ export function chooseOpponent(
   return { ...draft, their_roster_id: id, get: [] };
 }
 
-/** Picking a protected player releases him, since the two choices conflict. */
 export function togglePick(
   draft: FinderDraft,
   side: "give" | "get",
@@ -75,23 +70,10 @@ export function togglePick(
   if (!picks.includes(player) && picks.length >= MAX_PICKS) return draft;
   return {
     ...draft,
-    [side]: toggled(picks, player),
-    protected: draft.protected.filter((id) => id !== player),
+    [side]: picks.includes(player)
+      ? picks.filter((id) => id !== player)
+      : [...picks, player],
   };
-}
-
-export function toggleProtected(
-  draft: FinderDraft,
-  player: string,
-): FinderDraft {
-  if (draft.give.includes(player)) return draft;
-  return { ...draft, protected: toggled(draft.protected, player) };
-}
-
-function toggled(players: string[], player: string): string[] {
-  return players.includes(player)
-    ? players.filter((id) => id !== player)
-    : [...players, player];
 }
 
 /** What stops this search, in the words of the button that would start it. */
@@ -121,12 +103,17 @@ export function findIssue(
   if (Math.max(give.length, get.length) > MAX_PICKS)
     return `pick at most ${MAX_PICKS} players a side`;
   if (get.length > 0 && !theirs) return "pick the team that has your target";
-  if (give.some((id) => draft.protected.includes(id)))
-    return "send only players you do not keep";
   const missing = (ids: string[], players: { id: string }[] = []) =>
     ids.some((id) => !players.some((player) => player.id === id));
-  if (missing([...give, ...draft.protected], mine) || missing(get, theirs))
+  if (missing(give, mine) || missing(get, theirs))
     return "Rosters changed. Remove the players who moved";
+  if (
+    [...mine, ...(theirs ?? [])].some(
+      ({ id, untouchable }) =>
+        untouchable && (give.includes(id) || get.includes(id)),
+    )
+  )
+    return "untouchable players cannot be picked";
   return null;
 }
 
@@ -145,7 +132,7 @@ export function movedPlayers(draft: FinderDraft, setup: TradeSetup): string[] {
   const mine = rostered(searchingTeam(draft, setup));
   const theirs = rostered(draft.their_roster_id);
   return [
-    ...[...draft.give, ...draft.protected].filter((id) => !mine.has(id)),
+    ...draft.give.filter((id) => !mine.has(id)),
     ...draft.get.filter((id) => !theirs.has(id)),
   ];
 }
@@ -159,7 +146,6 @@ export function withoutPlayers(
     ...draft,
     give: kept(draft.give),
     get: kept(draft.get),
-    protected: kept(draft.protected),
   };
 }
 
@@ -183,7 +169,6 @@ export function finderForm(draft: FinderDraft): URLSearchParams {
     get: draft.get.join(),
     expand_give: String(mayGrow(draft, "give")),
     expand_get: String(mayGrow(draft, "get")),
-    protected: draft.protected.join(),
     favor_recent: String(draft.favor_recent),
     start_week: String(draft.start_week),
   });
@@ -195,7 +180,6 @@ export function sameSearch(a: FinderDraft, b: FinderDraft): boolean {
       ...draft,
       give: draft.give.toSorted(),
       get: draft.get.toSorted(),
-      protected: draft.protected.toSorted(),
     }).toString();
   return canonical(a) === canonical(b);
 }

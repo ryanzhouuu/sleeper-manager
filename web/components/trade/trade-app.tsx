@@ -157,13 +157,14 @@ export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
           selectedId: null,
         }))
       }
-      onUntouchables={(players) =>
+      onUntouchables={(players) => {
         setState((current) =>
           current.setup
             ? { ...current, setup: withUntouchables(current.setup, players) }
             : current,
-        )
-      }
+        );
+        finder.onUntouchables(players);
+      }}
       finder={{
         ...finder,
         onFind: (draft) => {

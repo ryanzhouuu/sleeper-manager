@@ -20,9 +20,12 @@ const setup = {
 
 function render(
   changes: Partial<FinderDraft> = {},
-  props: { searching?: boolean; week?: number } = {},
+  props: { searching?: boolean; week?: number; league?: typeof setup } = {},
 ): string {
-  const league = { ...setup, week: props.week ?? setup.week };
+  const league = {
+    ...(props.league ?? setup),
+    week: props.week ?? setup.week,
+  };
   return renderToStaticMarkup(
     <FinderForm
       setup={league}
@@ -99,17 +102,25 @@ describe("the search form", () => {
     );
   });
 
-  it("keeps protected players apart from the ones you send", () => {
-    const html = render({ give: ["a"], protected: ["b"] });
-    const keep = html.slice(html.indexOf("players to keep"));
+  it("blocks untouchable players on both sides but lets a pick go", () => {
+    const marked = structuredClone(setup);
+    marked.teams[0].players[0].untouchable = true;
+    marked.teams[1].players[0].untouchable = true;
+    const html = render({ their_roster_id: 3 }, { league: marked });
+    const picked = render({ give: ["a"] }, { league: marked });
 
-    expect(keep).toContain("players to keep · 1");
-    expect(keep).toMatch(/<input[^>]*disabled=""[^>]*\/>Luka/);
-    expect(keep).toMatch(/<input[^>]*checked=""[^>]*\/>Bench Guard/);
+    expect(pick(html, "Luka")).toContain("disabled");
+    expect(pick(html, "Jaren")).toContain("disabled");
+    expect(pick(html, "Bench Guard")).not.toContain("disabled");
+    expect(html).not.toContain("players to keep");
+    expect(pick(picked, "Luka")).not.toContain("disabled");
+    expect(find(picked)).toMatch(
+      /disabled.*untouchable players cannot be picked/,
+    );
   });
 
   it("names a pick who changed teams instead of dropping him", () => {
-    const html = render({ give: ["a", "x"], protected: ["gone"] });
+    const html = render({ give: ["a", "x", "gone"] });
 
     expect(html).toContain(
       "Jaren Jackson Jr. and a player on no roster changed teams.",

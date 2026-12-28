@@ -48,7 +48,6 @@ describe("opening a saved run", () => {
       start_week: 11,
       give: ["a"],
       get: [],
-      protected: ["b"],
       expand: true,
       favor_recent: true,
     });
