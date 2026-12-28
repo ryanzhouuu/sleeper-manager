@@ -13,6 +13,11 @@ from sleeper_manager.cloudflare.access import Viewer, denied
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.cloudflare.trade_forms import read_offer, read_search
+from sleeper_manager.cloudflare.untouchable_routes import (
+    UNTOUCHABLES_POST,
+    save_untouchable,
+    team_untouchables,
+)
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.persistence.members import D1Members, Member
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
@@ -23,7 +28,7 @@ from sleeper_manager.trades.league import owned_roster_id, player_name, team_nam
 from sleeper_manager.trades.models import LeagueValues, Offer, TradeRefusal
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
-TRADE_POST = "/manage/trade"
+TRADE_POSTS = frozenset({"/manage/trade", UNTOUCHABLES_POST})
 WARM_SIGNAL = "warm"
 """Queue message that starts the compute Worker's container before a trade is picked."""
 GAME_LOG = "/manage/game-log"
@@ -42,7 +47,7 @@ async def trades(
     request: Any, path: str, env: Any, fetcher: Any, viewer: Viewer, *, now: datetime
 ) -> FormPage:
     """Answer one trade route; writes must still come from the app's own origin."""
-    if request.method != ("POST" if path == TRADE_POST else "GET"):
+    if request.method != ("POST" if path in TRADE_POSTS else "GET"):
         return page("Method not allowed", "", status=405)
     member = viewer.member
     if member is None or not member.approved or (path == TRADE_FINDER and not member.can_search):
@@ -62,6 +67,8 @@ async def trades(
         values = await form_values(request)
     except (ValueError, UnicodeError):
         return _rejected("Reload the page and try again.")
+    if path == UNTOUCHABLES_POST:
+        return await save_untouchable(values, env, fetcher, member, now=now)
     if values.get("mode") == "league_values":
         await _enqueue(_league_values(env), env, env.TRADE_QUEUE, now)
         return await _history(env, now)
@@ -120,17 +127,24 @@ async def _submit(
             _weeks(sleeper, env), sleeper.rosters(str(env.SLEEPER_LEAGUE_ID))
         )
         roster_id = _own_team(rosters, member)
+        untouchable = await team_untouchables(env, rosters) if search else {}
     except _TeamGone:
         return _team_gone()
     except Exception as error:
-        print(f"Trade weeks unavailable: {type(error).__name__}")
+        print(f"Trade was not read: {type(error).__name__}")
         return _unavailable()
     try:
-        request = (read_search if search else read_offer)(
-            values,
-            league_id=str(env.SLEEPER_LEAGUE_ID),
-            user_id=str(env.SLEEPER_USER_ID),
-            roster_id=roster_id,
+        league_id, user_id = str(env.SLEEPER_LEAGUE_ID), str(env.SLEEPER_USER_ID)
+        request = (
+            read_search(
+                values,
+                league_id=league_id,
+                user_id=user_id,
+                roster_id=roster_id,
+                untouchable=untouchable,
+            )
+            if search
+            else read_offer(values, league_id=league_id, user_id=user_id, roster_id=roster_id)
         )
     except TradeRefusal as refusal:
         return _rejected(refusal.text)
@@ -273,6 +287,7 @@ async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
     )
     me = _own_team(rosters, member)
     await D1Members(env.sleeper_manager_state).refresh_team_names(team_names(rosters, users))
+    untouchable = frozenset().union(*(await team_untouchables(env, rosters)).values())
 
     def player(player_id: str, *, reserve: bool) -> dict[str, object]:
         record = catalog.get(player_id, {})
@@ -283,6 +298,7 @@ async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
             "nba_team": record.get("team"),
             "injury_status": record.get("injury_status"),
             "reserve": reserve,
+            "untouchable": player_id in untouchable,
         }
 
     return {
@@ -334,4 +350,4 @@ def _unavailable(message: str = "Sleeper did not answer. Try again shortly.") ->
     )
 
 
-__all__ = ("TRADE_POST", "TRADE_READS", "trades")
+__all__ = ("TRADE_POSTS", "TRADE_READS", "trades")

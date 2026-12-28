@@ -100,6 +100,7 @@ def test_setup_lists_every_team_with_the_owner_marked(env: SimpleNamespace) -> N
         "nba_team": "DEN",
         "injury_status": "Out",
         "reserve": False,
+        "untouchable": False,
     }
     assert mine["players"][-1]["reserve"] is True
 
@@ -417,7 +418,6 @@ def test_search_scope_comes_from_the_environment(finder: SimpleNamespace) -> Non
         {"their_roster_id": "x"},
         {"their_roster_id": "-3"},
         {"get": "x"},
-        {"protected": "a"},
         {"give": "a,b,c,d"},
         {"returns": "x:2027-01-09"},
         {"my_drops": "b"},

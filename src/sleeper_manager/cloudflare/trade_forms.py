@@ -5,7 +5,7 @@ request parsing rejects, so nothing falls back to a different trade.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.models import (
@@ -14,6 +14,8 @@ from sleeper_manager.trades.models import (
     TradeRefusal,
     parse_trade_request,
 )
+
+type ByTeam = Mapping[int, frozenset[str]]
 
 
 def read_offer(values: Mapping[str, str], *, league_id: str, user_id: str, roster_id: int) -> Offer:
@@ -45,19 +47,37 @@ def read_offer(values: Mapping[str, str], *, league_id: str, user_id: str, roste
 
 
 def read_search(
-    values: Mapping[str, str], *, league_id: str, user_id: str, roster_id: int
+    values: Mapping[str, str],
+    *,
+    league_id: str,
+    user_id: str,
+    roster_id: int,
+    untouchable: ByTeam,
 ) -> FinderRequest:
-    """Raise ``TradeRefusal`` with a reason the manager can act on."""
+    """Raise ``TradeRefusal`` with a reason the manager can act on.
+
+    The server decides who is untouchable; any such list in the form is ignored.
+    """
+    mine = _chosen_team(values, "my_roster_id") or roster_id
+    theirs = _chosen_team(values, "their_roster_id")
+    give, get = _listed(values, "give"), _listed(values, "get")
+    protected = _on_teams(untouchable, lambda team: team == mine)
+    off_limits = _on_teams(untouchable, lambda team: team != mine and theirs in (None, team))
+    if {*give, *get} & {*protected, *off_limits}:
+        raise _invalid("One of those players is now untouchable. Reload the rosters.")
     request = parse_trade_request(
         {
             "schema": 1,
             "mode": "finder",
             "league_id": league_id,
             "user_id": user_id,
-            "my_roster_id": _chosen_team(values, "my_roster_id") or roster_id,
-            "their_roster_id": _chosen_team(values, "their_roster_id"),
+            "my_roster_id": mine,
+            "their_roster_id": theirs,
             "start_week": _integer(values, "start_week"),
-            **{side: _listed(values, side) for side in ("give", "get", "protected")},
+            "give": give,
+            "get": get,
+            "protected": protected,
+            "off_limits": off_limits,
             **{side: _flag(values, side) for side in ("expand_give", "expand_get")},
             "favor_recent": _flag({"favor_recent": "false", **values}, "favor_recent"),
             **{field: values.get(field) for field in ("my_drops", "their_drops", "returns")},
@@ -66,6 +86,10 @@ def read_search(
     if not isinstance(request, FinderRequest):
         raise _invalid("Could not read the search.")
     return request
+
+
+def _on_teams(players: ByTeam, included: Callable[[int], bool]) -> list[str]:
+    return sorted(player for team, marked in players.items() if included(team) for player in marked)
 
 
 def _invalid(text: str) -> TradeRefusal:
@@ -96,4 +120,4 @@ def _return_dates(values: Mapping[str, str]) -> dict[str, str]:
     return {player: day for player, _, day in pairs}
 
 
-__all__ = ("read_offer", "read_search")
+__all__ = ("ByTeam", "read_offer", "read_search")

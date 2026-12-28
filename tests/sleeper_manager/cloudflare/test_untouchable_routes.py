@@ -1,0 +1,191 @@
+"""Members mark their own players, and every search follows everyone's saved marks."""
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from sleeper_manager.cloudflare.form_pages import FormPage
+from tests.sleeper_manager.cloudflare.access_support import add_member
+from tests.sleeper_manager.cloudflare.test_trade_access import sources as sources
+from tests.sleeper_manager.cloudflare.test_trade_routes import _call, _find, _get, _post
+from tests.sleeper_manager.cloudflare.test_trade_routes import env as env
+from tests.sleeper_manager.cloudflare.test_trade_routes import finder as finder
+from tests.sleeper_manager.trades.fake_sources import FakeSources
+
+MARK = "/manage/untouchables"
+
+
+def _mark(
+    env: SimpleNamespace,
+    player: str,
+    untouchable: str = "true",
+    sources: FakeSources | None = None,
+    *,
+    cookie: str | None = None,
+) -> FormPage:
+    values = {"player": player, "untouchable": untouchable}
+    return _call(env, MARK, sources, method="POST", values=values, cookie=cookie)
+
+
+def _join(env: SimpleNamespace, team: str = "V", name: str = "them") -> str:
+    return add_member(env.sleeper_manager_state, team=team, name=name)[1]
+
+
+def _shown(env: SimpleNamespace, sources: FakeSources | None = None) -> dict[str, bool]:
+    """Each rostered player and whether the commissioner's setup calls him untouchable."""
+    teams: Any = _get(env, "/manage/trade-setup", sources).data["teams"]
+    return {p["id"]: p["untouchable"] for team in teams for p in team["players"]}
+
+
+def _rows(env: SimpleNamespace, table: str) -> list[dict[str, Any]]:
+    rows = env.sleeper_manager_state.connection.execute(f"SELECT * FROM {table}").fetchall()
+    return [dict(row) for row in rows]
+
+
+def _searched(env: SimpleNamespace) -> dict[str, Any]:
+    (row,) = _rows(env, "trade_analyses")
+    request: dict[str, Any] = json.loads(row["request_json"])
+    return request
+
+
+def test_a_mark_reaches_everyones_setup(env: SimpleNamespace) -> None:
+    reply = _mark(env, "x", cookie=_join(env))
+
+    assert (reply.status, reply.data) == (200, {"status": "untouchables", "players": ["x"]})
+    assert _shown(env) == {"a": False, "b": False, "c": False, "x": True, "y": False}
+
+
+def test_a_save_answers_with_every_mark_left(env: SimpleNamespace) -> None:
+    _mark(env, "b")
+
+    assert _mark(env, "a").data["players"] == ["a", "b"]
+    assert _mark(env, "b", "false").data["players"] == ["a"]
+
+
+def test_an_injured_reserve_player_can_be_marked(env: SimpleNamespace) -> None:
+    assert _mark(env, "c").status == 200
+    assert _shown(env)["c"] is True
+
+
+def test_a_traded_player_is_not_untouchable_anymore(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    _mark(env, "x", cookie=_join(env))
+    sources.rosters[0]["players"].append("x")
+    sources.rosters[1]["players"].remove("x")
+
+    assert not any(_shown(env, sources).values())
+
+
+@pytest.mark.parametrize(
+    ("values", "status"),
+    [
+        ({"player": "x", "untouchable": "true"}, 409),
+        ({"player": "f1", "untouchable": "true"}, 409),
+        ({"untouchable": "true"}, 400),
+        ({"player": "a", "untouchable": "yes"}, 400),
+        ({"player": "a"}, 400),
+    ],
+)
+def test_unusable_marks_are_refused(
+    env: SimpleNamespace, values: dict[str, str], status: int
+) -> None:
+    reply = _call(env, MARK, method="POST", values=values)
+
+    assert (reply.status, reply.data["status"]) == (status, "message")
+    assert _rows(env, "untouchables") == []
+
+
+def test_marks_need_an_approved_member_on_the_apps_own_page(env: SimpleNamespace) -> None:
+    pending = add_member(env.sleeper_manager_state, status="pending")[1]
+    values = {"player": "a", "untouchable": "true"}
+
+    foreign = _call(env, MARK, method="POST", origin="https://evil.test", values=values)
+
+    assert foreign.status == 403
+    assert _mark(env, "x", cookie=pending).status == 403
+    assert _mark(env, "a", cookie="").status == 401
+    assert _call(env, MARK).status == 405
+    assert _rows(env, "untouchables") == []
+
+
+def test_a_mark_is_not_saved_while_sleeper_is_down(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.failing = "/rosters"
+
+    assert _mark(env, "a", sources=sources).status == 503
+    assert _rows(env, "untouchables") == []
+
+
+def test_a_member_without_a_team_cannot_mark(env: SimpleNamespace) -> None:
+    reply = _mark(env, "x", cookie=_join(env, team="gone"))
+
+    assert (reply.status, reply.data["title"]) == (403, "No team")
+
+
+def test_searches_use_saved_marks_not_the_browsers(finder: SimpleNamespace) -> None:
+    _mark(finder, "b")
+    _mark(finder, "x", cookie=_join(finder))
+
+    assert _find(finder, give="a", protected="a", off_limits="y").status == 200
+
+    request = _searched(finder)
+    assert (request["protected"], request["off_limits"]) == (["b"], ["x"])
+
+
+def test_a_search_for_another_team_uses_its_marks(finder: SimpleNamespace) -> None:
+    _mark(finder, "b")
+    _mark(finder, "x", cookie=_join(finder))
+
+    _find(finder, my_roster_id="3", give="y")
+
+    request = _searched(finder)
+    assert (request["protected"], request["off_limits"]) == (["x"], ["b"])
+
+
+def test_only_searched_teams_marks_are_sent(finder: SimpleNamespace, sources: FakeSources) -> None:
+    _mark(finder, "x", sources=sources, cookie=_join(finder))
+    _mark(finder, "f1", sources=sources, cookie=_join(finder, "W", "others"))
+
+    _find(finder, sources, their_roster_id="3")
+
+    assert _searched(finder)["off_limits"] == ["x"]
+
+
+@pytest.mark.parametrize("picks", [{"give": "b"}, {"get": "x", "their_roster_id": "3"}])
+def test_an_untouchable_pick_is_refused(finder: SimpleNamespace, picks: dict[str, str]) -> None:
+    _mark(finder, "b")
+    _mark(finder, "x", cookie=_join(finder))
+
+    reply = _find(finder, **picks)
+
+    assert reply.status == 400
+    assert reply.data["message"] == ("One of those players is now untouchable. Reload the rosters.")
+    assert _rows(finder, "trade_analyses") == finder.TRADE_FINDER_QUEUE.bodies == []
+
+
+def test_changing_a_mark_starts_a_new_search(finder: SimpleNamespace) -> None:
+    first = _find(finder).data["id"]
+    _mark(finder, "b")
+    second = _find(finder).data["id"]
+    _mark(finder, "b", "false")
+
+    assert second != first
+    assert _find(finder).data["id"] == first
+
+
+def test_unreadable_marks_stop_the_page_and_the_search(finder: SimpleNamespace) -> None:
+    finder.sleeper_manager_state.connection.execute("DROP TABLE untouchables")
+
+    assert _get(finder, "/manage/trade-setup").status == 503
+    assert _find(finder).status == 503
+    assert finder.TRADE_FINDER_QUEUE.bodies == []
+    assert _mark(finder, "a").status == 503
+
+
+def test_an_untouchable_player_can_still_be_in_an_offer(env: SimpleNamespace) -> None:
+    _mark(env, "a")
+
+    assert _post(env).status == 200
+    assert len(env.TRADE_QUEUE.bodies) == 1

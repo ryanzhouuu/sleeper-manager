@@ -23,7 +23,7 @@ from sleeper_manager.cloudflare.manager_context import load_manager_context
 from sleeper_manager.cloudflare.member_routes import MEMBER_PATHS, member_page
 from sleeper_manager.cloudflare.planning_signal import publish_planning_wake
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
-from sleeper_manager.cloudflare.trade_routes import TRADE_POST, TRADE_READS, trades
+from sleeper_manager.cloudflare.trade_routes import TRADE_POSTS, TRADE_READS, trades
 from sleeper_manager.persistence.lock_in_opportunities import LockInOpportunityKey
 from sleeper_manager.persistence.manager_store import D1ManagerStore
 from sleeper_manager.persistence.members import D1Members
@@ -45,7 +45,7 @@ def _saved(cookie: str | None = None) -> FormPage:
 async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> FormPage:
     """GET describes the viewer. Every write needs permission and the session's CSRF proof."""
     path = urlparse(str(request.url)).path
-    trade = path in TRADE_READS or path == TRADE_POST
+    trade = path in TRADE_READS | TRADE_POSTS
     if not trade and path not in _PATHS | MEMBER_PATHS | ANALYTICS_PATHS:
         return page("Not found", "", status=404)
     if path in _PATHS and request.method != ("GET" if path in _READS else "POST"):
