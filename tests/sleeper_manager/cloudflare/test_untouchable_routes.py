@@ -1,18 +1,20 @@
 """Members mark their own players, and every search follows everyone's saved marks."""
 
+import asyncio
 import json
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from sleeper_manager.cloudflare import untouchable_routes
 from sleeper_manager.cloudflare.form_pages import FormPage
 from tests.sleeper_manager.cloudflare.access_support import add_member
 from tests.sleeper_manager.cloudflare.test_trade_access import sources as sources
 from tests.sleeper_manager.cloudflare.test_trade_routes import _call, _find, _get, _post
 from tests.sleeper_manager.cloudflare.test_trade_routes import env as env
 from tests.sleeper_manager.cloudflare.test_trade_routes import finder as finder
-from tests.sleeper_manager.trades.fake_sources import FakeSources
+from tests.sleeper_manager.trades.fake_sources import FakeResponse, FakeSources
 
 MARK = "/manage/untouchables"
 
@@ -37,6 +39,19 @@ def _shown(env: SimpleNamespace, sources: FakeSources | None = None) -> dict[str
     """Each rostered player and whether the commissioner's setup calls him untouchable."""
     teams: Any = _get(env, "/manage/trade-setup", sources).data["teams"]
     return {p["id"]: p["untouchable"] for team in teams for p in team["players"]}
+
+
+def _listing(player: str, roster_id: int) -> dict[str, Any]:
+    return {"player_id": player, "settings": {"otb": roster_id, "otb_added_at": 1798422224337}}
+
+
+def _on_block(env: SimpleNamespace, sources: FakeSources) -> tuple[object, set[str]]:
+    """Whether setup has the trade block, and who it says is on it."""
+    reply = _get(env, "/manage/trade-setup", sources)
+    assert reply.status == 200
+    teams: Any = reply.data["teams"]
+    listed = {p["id"] for team in teams for p in team["players"] if p["on_block"]}
+    return reply.data["trade_block"], listed
 
 
 def _rows(env: SimpleNamespace, table: str) -> list[dict[str, Any]]:
@@ -189,3 +204,34 @@ def test_an_untouchable_player_can_still_be_in_an_offer(env: SimpleNamespace) ->
 
     assert _post(env).status == 200
     assert len(env.TRADE_QUEUE.bodies) == 1
+
+
+def test_a_listing_counts_only_while_that_team_has_the_player(env: SimpleNamespace) -> None:
+    sources = FakeSources()
+    sources.trade_block = [_listing("x", 3), _listing("y", 6), _listing("f1", 3)]
+
+    assert _on_block(env, sources) == (True, {"x"})
+
+
+def test_setup_works_without_sleepers_trade_block(env: SimpleNamespace) -> None:
+    failing, malformed = FakeSources(), FakeSources()
+    failing.trade_block = [_listing("x", 3)]
+    failing.failing = "/graphql"
+    malformed.trade_block = [_listing("x", 3), {"settings": {}}]
+
+    assert _on_block(env, failing) == (False, set())
+    assert _on_block(env, malformed) == (False, set())
+
+
+def test_setup_does_not_wait_long_for_the_trade_block(
+    env: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class SlowBlock(FakeSources):
+        async def __call__(self, url: str, **options: object) -> FakeResponse:
+            if url.endswith("/graphql"):
+                await asyncio.sleep(30)
+            return await super().__call__(url, **options)
+
+    monkeypatch.setattr(untouchable_routes, "TRADE_BLOCK_WAIT", 0.01)
+
+    assert _on_block(env, SlowBlock()) == (False, set())

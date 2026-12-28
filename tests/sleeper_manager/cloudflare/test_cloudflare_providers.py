@@ -121,6 +121,36 @@ def test_sleeper_matchup_legs_graphql_errors_raise_payload_error(payload: Any) -
         asyncio.run(CloudflareSleeperClient(fetch).matchup_legs("L", 3))
 
 
+def test_sleeper_league_players_posts_unauthenticated_graphql() -> None:
+    fetch = RecordingFetch(Response(200, {"data": {"league_players": []}}))
+
+    assert asyncio.run(CloudflareSleeperClient(fetch).league_players("L")) == []
+
+    (request,) = fetch.requests
+    assert (request["url"], request["method"]) == ("https://sleeper.com/graphql", "POST")
+    assert "authorization" not in {key.lower() for key in request["headers"]}
+    query = json.loads(request["body"])["query"]
+    assert 'league_players(league_id: "L") { player_id settings }' in query
+    assert "mutation" not in query
+
+
+@pytest.mark.parametrize(
+    "payload",
+    (
+        {"data": {"league_players": []}, "errors": [{"message": "x"}]},
+        {"data": {"league_players": None}},
+        {"data": {"matchup_legs_raw": []}},
+        {"data": None},
+        [],
+    ),
+)
+def test_sleeper_league_players_graphql_errors_raise_payload_error(payload: Any) -> None:
+    fetch = RecordingFetch(Response(200, payload))
+
+    with pytest.raises(ProviderPayloadError):
+        asyncio.run(CloudflareSleeperClient(fetch).league_players("L"))
+
+
 def test_sleeper_matchup_legs_retries_transient_http_once() -> None:
     fetch = RecordingFetch(Response(503, {}), Response(200, {"data": {"matchup_legs_raw": []}}))
 

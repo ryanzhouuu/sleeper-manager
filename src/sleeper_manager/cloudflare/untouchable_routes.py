@@ -1,16 +1,20 @@
-"""Save a member's untouchable players, and read everyone's for the trade page and searches."""
+"""Save a member's untouchable players, and read who is untouchable or on the trade block."""
 
+import asyncio
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
 from sleeper_manager.cloudflare.form_pages import FormPage, message_page, page
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
+from sleeper_manager.integrations.sleeper.trade_block import parse_trade_block
 from sleeper_manager.persistence.members import Member
 from sleeper_manager.persistence.untouchables import D1Untouchables
 from sleeper_manager.trades.league import owned_roster_id
 
 UNTOUCHABLES_POST = "/manage/untouchables"
+TRADE_BLOCK_WAIT = 3.0
+"""Seconds. The trade page works without the trade block, so it never waits long for it."""
 _NOT_SAVED = "Untouchables not saved"
 
 
@@ -24,6 +28,28 @@ async def team_untouchables(
         roster_id: marked & players[roster_id]
         for user, marked in marks.items()
         if (roster_id := owned_roster_id(rosters, user)) is not None
+    }
+
+
+async def read_trade_block(
+    sleeper: CloudflareSleeperClient, league_id: str
+) -> dict[str, int] | None:
+    """None when Sleeper does not give a usable answer in time."""
+    try:
+        rows = await asyncio.wait_for(sleeper.league_players(league_id), TRADE_BLOCK_WAIT)
+        return parse_trade_block(rows)
+    except Exception as error:
+        print(f"Trade block unavailable: {type(error).__name__}")
+        return None
+
+
+def current_listings(
+    trade_block: Mapping[str, int], rosters: Sequence[Mapping[str, Any]]
+) -> dict[int, frozenset[str]]:
+    """Listed players by roster id. Sleeper keeps a listing after the player leaves the team."""
+    return {
+        roster_id: frozenset(player for player in players if trade_block.get(player) == roster_id)
+        for roster_id, players in _players_by_team(rosters).items()
     }
 
 
@@ -62,4 +88,10 @@ def _players_by_team(rosters: Sequence[Mapping[str, Any]]) -> dict[int, frozense
     }
 
 
-__all__ = ("UNTOUCHABLES_POST", "save_untouchable", "team_untouchables")
+__all__ = (
+    "UNTOUCHABLES_POST",
+    "current_listings",
+    "read_trade_block",
+    "save_untouchable",
+    "team_untouchables",
+)

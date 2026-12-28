@@ -191,12 +191,23 @@ class CloudflareSleeperClient:
             f"query matchup_legs {{ matchup_legs_raw(league_id: {json.dumps(league_id)}, "
             f"round: {int(week)}) {{ roster_id matchup_id points starters starters_games }} }}"
         )
+        return await self._graphql_list(query, "matchup_legs_raw")
+
+    async def league_players(self, league_id: str) -> object:
+        """Read each player's league settings, which hold trade block listings."""
+        query = (
+            f"query league_players {{ league_players(league_id: {json.dumps(league_id)}) "
+            "{ player_id settings } }"
+        )
+        return await self._graphql_list(query, "league_players")
+
+    async def _graphql_list(self, query: str, field: str) -> list[Any]:
         payload = await self._client.post_object(self._graphql_url, {"query": query})
         data = payload.get("data")
-        legs = data.get("matchup_legs_raw") if isinstance(data, dict) else None
-        if payload.get("errors") or not isinstance(legs, list):
-            raise ProviderPayloadError("Sleeper GraphQL did not return matchup legs")
-        return legs
+        rows = data.get(field) if isinstance(data, dict) else None
+        if payload.get("errors") or not isinstance(rows, list):
+            raise ProviderPayloadError(f"Sleeper GraphQL did not return {field}")
+        return rows
 
 
 class CloudflareESPNProvider:

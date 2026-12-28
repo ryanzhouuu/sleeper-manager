@@ -41,6 +41,7 @@ class FakeSources:
         self.failing: str | None = None
         self.urls: list[str] = []
         self.transactions: dict[int, list[dict[str, Any]]] = {}
+        self.trade_block: list[dict[str, Any]] = []
         self.injuries: list[dict[str, object]] = []
         self.league: dict[str, Any] = {
             "season": "2026",
@@ -93,6 +94,8 @@ class FakeSources:
             return self.league
         if "/transactions/" in path:
             return self.transactions.get(int(path.rsplit("/", 1)[1]), [])
+        if path.endswith("/graphql"):
+            return {"data": {"league_players": self.trade_block}}
         if path.endswith("/rosters"):
             return self.rosters
         if path.endswith("/users"):

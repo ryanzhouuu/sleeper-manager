@@ -101,6 +101,7 @@ def test_setup_lists_every_team_with_the_owner_marked(env: SimpleNamespace) -> N
         "injury_status": "Out",
         "reserve": False,
         "untouchable": False,
+        "on_block": False,
     }
     assert mine["players"][-1]["reserve"] is True
 

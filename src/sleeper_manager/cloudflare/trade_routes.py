@@ -15,6 +15,8 @@ from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.cloudflare.trade_forms import read_offer, read_search
 from sleeper_manager.cloudflare.untouchable_routes import (
     UNTOUCHABLES_POST,
+    current_listings,
+    read_trade_block,
     save_untouchable,
     team_untouchables,
 )
@@ -279,15 +281,17 @@ async def _history(env: Any, now: datetime) -> FormPage:
 
 async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
     sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
-    (week, last_start_week), rosters, users, catalog = await asyncio.gather(
+    (week, last_start_week), rosters, users, catalog, trade_block = await asyncio.gather(
         _weeks(sleeper, env),
         sleeper.rosters(league_id),
         sleeper.users(league_id),
         sleeper.players(),
+        read_trade_block(sleeper, league_id),
     )
     me = _own_team(rosters, member)
     await D1Members(env.sleeper_manager_state).refresh_team_names(team_names(rosters, users))
     untouchable = frozenset().union(*(await team_untouchables(env, rosters)).values())
+    on_block = frozenset().union(*current_listings(trade_block or {}, rosters).values())
 
     def player(player_id: str, *, reserve: bool) -> dict[str, object]:
         record = catalog.get(player_id, {})
@@ -299,6 +303,7 @@ async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
             "injury_status": record.get("injury_status"),
             "reserve": reserve,
             "untouchable": player_id in untouchable,
+            "on_block": player_id in on_block,
         }
 
     return {
@@ -306,6 +311,7 @@ async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
         "week": week,
         "last_start_week": last_start_week,
         "me": me,
+        "trade_block": trade_block is not None,
         "finder_enabled": _finder_enabled(env) and member.can_search,
         "teams": [
             {
