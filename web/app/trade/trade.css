@@ -639,6 +639,14 @@
 }
 
 @media (max-width: 34rem) {
+  .tabs-row {
+    gap: 0;
+  }
+
+  .trade-page .trade-switch button {
+    padding-inline: 0.25rem;
+  }
+
   .deal-filter {
     grid-template-columns: minmax(0, 1fr) auto;
   }
