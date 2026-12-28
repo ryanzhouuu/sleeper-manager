@@ -13,7 +13,8 @@ class FinderRequest:
     """Selections are sorted, so equal searches hash alike.
 
     ``my_roster_id`` of None means the owner's own team; ``their_roster_id`` of None
-    searches every opponent. ``protected`` players are never traded or dropped.
+    searches every opponent. ``protected`` holds the searching team's untouchable players and
+    ``off_limits`` the other teams'; none are ever traded or dropped.
     ``favor_recent`` weights newer games more in every estimate and player value.
     """
 
@@ -28,6 +29,11 @@ class FinderRequest:
     expand_get: bool
     protected: tuple[str, ...]
     favor_recent: bool = False
+    off_limits: tuple[str, ...] = ()
+
+    @property
+    def untouchable(self) -> frozenset[str]:
+        return frozenset((*self.protected, *self.off_limits))
 
 
 def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
@@ -37,14 +43,16 @@ def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
     mine, theirs = _team(payload, "my_roster_id"), _team(payload, "their_roster_id")
     if mine is not None and mine == theirs:
         raise ValueError("Pick two different teams.")
-    give, get, protected = (_players(payload, field) for field in ("give", "get", "protected"))
+    give, get, protected, off_limits = (
+        _players(payload, field) for field in ("give", "get", "protected", "off_limits")
+    )
     if not give and not get:
         raise ValueError("Pick at least one player to send or receive.")
     if max(len(give), len(get)) > MAX_FINDER_PLAYERS:
         raise ValueError(f"A search can have at most {MAX_FINDER_PLAYERS} players a side.")
     if get and theirs is None:
         raise ValueError("Pick the team that has the players you want.")
-    named = (*give, *get, *protected)
+    named = (*give, *get, *protected, *off_limits)
     if len(set(named)) != len(named):
         raise ValueError("A player can only appear once.")
     start_week = payload.get("start_week")
@@ -65,6 +73,7 @@ def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
         expand_get=_expands(payload, "expand_get", get),
         protected=protected,
         favor_recent=favor_recent,
+        off_limits=off_limits,
     )
 
 
@@ -83,6 +92,7 @@ def finder_payload(request: FinderRequest) -> dict[str, object]:
         "expand_give": request.expand_give,
         "expand_get": request.expand_get,
         "protected": list(request.protected),
+        "off_limits": list(request.off_limits),
         "favor_recent": request.favor_recent,
     }
 

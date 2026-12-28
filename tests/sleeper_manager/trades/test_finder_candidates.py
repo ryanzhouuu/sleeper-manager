@@ -93,6 +93,25 @@ def test_protected_and_unpriced_players_are_never_offered() -> None:
     assert {c.get for c in found} == {("x",)}
 
 
+def test_other_teams_untouchables_are_never_targeted() -> None:
+    found = _trades(search(give=["a"], off_limits=["x", "q"]), league(TEAMS, LEVELS))
+
+    assert found == {(7, ("a",), ("p",))}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"give": ["a"], "off_limits": ["x", "y"]},
+        {"give": [], "get": ["x"], "protected": ["a", "b", "c"]},
+    ],
+)
+def test_a_fully_untouchable_team_makes_no_offers(changes: dict[str, list[str]]) -> None:
+    request = search(their_roster_id=3, **changes)
+
+    assert _found(request, league(TEAMS, LEVELS, opponents=(3,))) == []
+
+
 def test_value_window_matches_a_naive_product() -> None:
     random = Random(4)
     mine = [f"m{i}" for i in range(6)]

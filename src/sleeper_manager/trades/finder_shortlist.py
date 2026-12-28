@@ -124,7 +124,7 @@ class _Scorer:
         team_scale: float,
     ) -> None:
         self._inputs = inputs
-        self._protected = frozenset(request.protected)
+        self._untouchable = request.untouchable
         self._lineups = lineups
         self._weight = weight
         self._team_scale = team_scale
@@ -137,7 +137,7 @@ class _Scorer:
         """None when settlement needs a drop we never show or neither fit is within ``slack``."""
         changes = _settle(swap, self._inputs)
         dropped = (change.dropped for change in changes)
-        if not acceptable_drops(swap.give, swap.get, self._protected, *dropped):
+        if not acceptable_drops(swap.give, swap.get, self._untouchable, *dropped):
             return None
         mine, theirs = (self._gain(change) for change in changes)
         if min(mine, theirs) < -1.0 - slack or max(mine, theirs) <= 1.0 - slack:

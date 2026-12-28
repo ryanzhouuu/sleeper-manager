@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from sleeper_manager.trades.finder_request import FinderRequest
+from sleeper_manager.trades.finder_request import FinderRequest, parse_finder_request
 from sleeper_manager.trades.models import TradeRefusal, parse_trade_request, trade_payload
 from tests.sleeper_manager.trades.finder_support import FINDER
 from tests.sleeper_manager.trades.support import request
@@ -26,6 +26,19 @@ def test_favoring_recent_games_is_optional_and_part_of_the_search() -> None:
     assert parse_trade_request(older) == _parse()
     assert _parse(favor_recent=True) != _parse()
     assert trade_payload(_parse(favor_recent=True)) == {**FINDER, "favor_recent": True}
+
+
+def test_older_searches_have_nobody_off_limits() -> None:
+    older = {key: value for key, value in FINDER.items() if key != "off_limits"}
+
+    assert parse_finder_request(older).off_limits == ()
+
+
+def test_both_teams_untouchables_are_sorted_and_combined() -> None:
+    search = _parse(protected=["d", "c"], off_limits=["y", "x"])
+
+    assert search.off_limits == ("x", "y")
+    assert search.untouchable == {"c", "d", "x", "y"}
 
 
 def test_owner_and_opponent_are_optional_when_shopping() -> None:
@@ -67,6 +80,10 @@ def test_each_side_expands_independently() -> None:
         {"protected": ["a"]},
         {"protected": ["c", "c"]},
         {"their_roster_id": 3, "get": ["x"], "protected": ["x"]},
+        {"off_limits": "x"},
+        {"off_limits": ["a"]},
+        {"off_limits": ["b"]},
+        {"their_roster_id": 3, "get": ["x"], "off_limits": ["x"]},
         {"their_roster_id": 6},
         {"their_roster_id": "3"},
         {"their_roster_id": 0},

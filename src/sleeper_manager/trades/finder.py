@@ -1,7 +1,7 @@
 """Search for trades that suit both rosters, showing only fully simulated offers."""
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -68,7 +68,7 @@ def find_trades(
         )
         verified += 1
         longest = max(longest, clock() - began)
-        tier = _tier(grades, swap, request.protected)
+        tier = _tier(grades, swap, request.untouchable)
         if tier is None:
             continue
         mine, theirs = (_weekly_change(grade) for grade in grades)
@@ -125,10 +125,10 @@ def rank_key(
 
 
 def _tier(
-    grades: Sequence[dict[str, Any]], swap: Candidate, protected: Sequence[str]
+    grades: Sequence[dict[str, Any]], swap: Candidate, untouchable: Collection[str]
 ) -> Tier | None:
     mine, theirs = ({p["id"] for p in grade["changes"]["dropped"]} for grade in grades)
-    if not acceptable_drops(swap.give, swap.get, protected, mine, theirs):
+    if not acceptable_drops(swap.give, swap.get, untouchable, mine, theirs):
         return None
     first, second = (tenths(_weekly_change(grade)) for grade in grades)
     return fit(first, second)

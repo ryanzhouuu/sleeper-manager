@@ -80,7 +80,7 @@ def test_tenths_reads_a_displayed_number(shown: float, expected: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ("give", "get", "protected", "mine", "theirs", "expected"),
+    ("give", "get", "untouchable", "mine", "theirs", "expected"),
     [
         ("a", "x", "", "", "", True),
         ("a", "x", "", "b", "", False),
@@ -90,11 +90,11 @@ def test_tenths_reads_a_displayed_number(shown: float, expected: int) -> None:
         ("a", "xy", "", "y", "", False),
         ("ab", "x", "", "", "z", True),
         ("ab", "x", "", "", "b", False),
-        ("ab", "x", "z", "", "z", True),
+        ("ab", "x", "z", "", "z", False),
     ],
 )
-def test_only_uneven_swaps_may_drop_and_never_a_kept_player(
-    give: str, get: str, protected: str, mine: str, theirs: str, expected: bool
+def test_only_uneven_swaps_may_drop_and_never_an_untouchable_player(
+    give: str, get: str, untouchable: str, mine: str, theirs: str, expected: bool
 ) -> None:
     """Each letter is one player."""
-    assert acceptable_drops(give, get, protected, mine, theirs) is expected
+    assert acceptable_drops(give, get, untouchable, mine, theirs) is expected

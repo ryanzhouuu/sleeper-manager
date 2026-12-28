@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from sleeper_manager.trades import finder
+from sleeper_manager.trades import finder, finder_shortlist
 from sleeper_manager.trades.comparison import compare
 from sleeper_manager.trades.finder import SearchLimits, find_trades, rank_key
 from sleeper_manager.trades.finder_candidates import Candidate
@@ -146,6 +146,43 @@ def test_only_qualifying_offers_are_listed_but_all_are_counted() -> None:
 
     assert (result["screened"], result["verified"], result["offers"]) == (1, 1, [])
     assert result["incomplete"] is False
+
+
+@pytest.mark.parametrize(("off_limits", "listed"), [([], True), (["w"], False)])
+def test_no_finished_offer_drops_an_opponents_untouchable(
+    off_limits: list[str], listed: bool
+) -> None:
+    levels = {
+        **{"a": 20.0, "b": 20.0, "c": 18.0, "d": 17.0},
+        **{"x": 36.0, "y": 2.0, "z": 1.0, "w": 0.5},
+    }
+    teams = {6: ("a", "b", "c", "d"), 3: ("x", "y", "z", "w")}
+    inputs = league(teams, levels, slots=("PG", "UTIL", "UTIL"), active_limit=4)
+
+    offers = _find(search(give=["a", "b"], off_limits=off_limits), inputs)["offers"]
+
+    drafts = [(offer["draft"]["give"], offer["draft"]["get"]) for offer in offers]
+    assert ((["a", "b"], ["x"]) in drafts) is listed
+
+
+def test_the_final_check_catches_an_untouchable_the_estimate_missed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The full simulation settles rosters again, so it applies the rule again."""
+    levels = {
+        **{"a": 20.0, "b": 20.0, "c": 18.0, "d": 17.0},
+        **{"x": 36.0, "y": 2.0, "z": 1.0, "w": 0.5},
+    }
+    teams = {6: ("a", "b", "c", "d"), 3: ("x", "y", "z", "w")}
+    inputs = league(teams, levels, slots=("PG", "UTIL", "UTIL"), active_limit=4)
+    monkeypatch.setattr(finder_shortlist, "acceptable_drops", lambda *_: True)
+
+    result = _find(
+        search(give=["a", "b"], get=["x"], their_roster_id=3, expand_get=False, off_limits=["w"]),
+        inputs,
+    )
+
+    assert (result["verified"], result["offers"]) == (1, [])
 
 
 def test_offers_are_ordered_and_groups_keep_every_alternative(complete: dict[str, Any]) -> None:

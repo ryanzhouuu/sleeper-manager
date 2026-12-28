@@ -145,6 +145,20 @@ def test_offer_that_drops_a_protected_player_is_rejected() -> None:
     assert offer not in _trades(_shortlist(search(give=["a"], protected=["d"]), inputs))
 
 
+def test_offer_that_drops_an_opponents_untouchable_is_rejected() -> None:
+    """One star for two starters forces out the other team's worst player."""
+    levels = {
+        **{"a": 20.0, "b": 20.0, "c": 18.0, "d": 17.0},
+        **{"x": 36.0, "y": 2.0, "z": 1.0, "w": 0.5},
+    }
+    teams = {6: ("a", "b", "c", "d"), 3: ("x", "y", "z", "w")}
+    inputs = league(teams, levels, slots=("PG", "UTIL", "UTIL"), active_limit=4)
+    offer = (3, ("a", "b"), ("x",))
+
+    assert offer in _trades(_shortlist(search(give=["a", "b"], off_limits=[]), inputs))
+    assert offer not in _trades(_shortlist(search(give=["a", "b"], off_limits=["w"]), inputs))
+
+
 @pytest.mark.parametrize(("injured", "listed"), [((), False), (("c",), True)])
 def test_even_swap_is_offered_only_when_an_injured_player_spares_a_drop(
     injured: tuple[str, ...], listed: bool

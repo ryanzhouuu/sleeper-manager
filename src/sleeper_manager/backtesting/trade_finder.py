@@ -279,7 +279,7 @@ def _graded(
     )
     mine, theirs = (_overall(grade) for grade in grades)
     dropped = ({p["id"] for p in grade["changes"]["dropped"]} for grade in grades)
-    allowed = acceptable_drops(swap.give, swap.get, request.protected, *dropped)
+    allowed = acceptable_drops(swap.give, swap.get, request.untouchable, *dropped)
     return GradedOffer(
         swap.opponent,
         swap.give,

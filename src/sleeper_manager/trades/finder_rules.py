@@ -30,14 +30,14 @@ def parity(mine: int, theirs: int) -> tuple[bool, float]:
 def acceptable_drops(
     give: Collection[str],
     get: Collection[str],
-    protected: Collection[str],
+    untouchable: Collection[str],
     mine: Collection[str],
     theirs: Collection[str],
 ) -> bool:
-    """An even swap may drop nobody; no swap may drop a protected player or an arrival."""
+    """An even swap may drop nobody; no swap may drop an untouchable player or an arrival."""
     if len(give) == len(get):
         return not mine and not theirs
-    return not ({*mine} & {*get, *protected} or {*theirs} & {*give})
+    return not ({*mine} & {*get, *untouchable} or {*theirs} & {*give, *untouchable})
 
 
 def package_total(players: Sequence[str], values: Mapping[str, float | None]) -> int | None:
