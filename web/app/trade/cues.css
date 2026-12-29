@@ -111,6 +111,7 @@
 }
 
 .mark-row[aria-pressed="true"] svg {
+  fill: var(--untouchable);
   stroke: var(--untouchable);
 }
 
