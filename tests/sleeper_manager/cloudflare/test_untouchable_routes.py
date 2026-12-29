@@ -129,7 +129,11 @@ def test_a_mark_is_not_saved_while_sleeper_is_down(env: SimpleNamespace) -> None
     sources = FakeSources()
     sources.failing = "/rosters"
 
-    assert _mark(env, "a", sources=sources).status == 503
+    reply = _mark(env, "a", sources=sources)
+
+    assert reply.status == 503
+    assert reply.data["title"] == "Untouchables not saved"
+    assert reply.data["message"] == "Try again shortly."
     assert _rows(env, "untouchables") == []
 
 

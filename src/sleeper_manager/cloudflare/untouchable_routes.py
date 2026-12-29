@@ -74,7 +74,7 @@ async def save_untouchable(
         )
     except Exception as error:
         print(f"Untouchables unavailable: {type(error).__name__}")
-        return message_page(_NOT_SAVED, 503, "That could not be saved. Try again shortly.")
+        return message_page(_NOT_SAVED, 503, "Try again shortly.")
     data: dict[str, object] = {"status": "untouchables", "players": sorted(marks)}
     return page("Untouchables", "", data=data)
 
