@@ -212,9 +212,11 @@ The league report and offer `player_values` include projected Lock-In scores
 week the model compares adding a player versus the best available free agent to
 every other team's legal starting lineup. It includes reserves, accounts for the
 number of games and return dates, and weights playoff weeks 10% more. An average
-gain of 30 weekly lineup points is worth 100, with no cap. The internal price also
-retains raw lineup gain and the composite rating. Package totals sum displayed
-tenths. Offer grades still use the participating teams’ simulated weekly points.
+gain of 30 weekly lineup points is worth 100, with no cap. Displayed prices stop at 0,
+since a player worth less than the best free agent could be dropped for him. The
+internal price keeps the unclipped raw lineup gain and the composite rating. Package
+totals sum displayed tenths. Offer grades still use the participating teams’ simulated
+weekly points.
 
 The benchmark comes from up to 60 unrostered players by blended per-game score,
 ranked by remaining average weekly projections. Players ruled out without a game

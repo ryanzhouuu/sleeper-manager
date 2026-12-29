@@ -248,6 +248,14 @@ def test_values_share_the_pickup_pool_before_an_uneven_trade() -> None:
     assert _period(result, "all")["change"] == 12.0
 
 
+def test_a_player_who_helps_less_than_the_best_free_agent_is_worth_zero() -> None:
+    league = inputs({"a": 30.0, "x": 42.0, "f": 35.0, "z": 20.0})
+    market = replace(league.market, teams=(("a",), ("x",), ("z",)))
+    result = _compare(replace(league, free_agents=("f",), market=market))
+
+    assert result["player_values"]["trade_values"]["a"] == 0.0
+
+
 def test_no_replacement_still_reports_weekly_scores_including_missed_weeks() -> None:
     result = _compare(inputs({"a": 30.0, "x": 42.0}, returns={"x": PLAYOFFS_BEGIN}))
 

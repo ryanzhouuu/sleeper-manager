@@ -27,9 +27,9 @@ export function ExplainDialog({
           {replacement
             ? `. Right now that is ${replacement.name} (${replacement.weekly_points.toFixed(1)}).`
             : "."}{" "}
-          A gain of 30 points per week is worth 100, with no cap. Playoff weeks
-          count 10% more. Extra games give a player more chances to lock in a
-          high score.
+          A gain of 30 points per week is worth 100, with no cap. A player who
+          helps less than that free agent is worth 0. Playoff weeks count 10%
+          more. Extra games give a player more chances to lock in a high score.
         </dd>
         <dt>game log</dt>
         <dd>

@@ -81,5 +81,8 @@ class Market:
 
 
 def displayed(prices: Mapping[str, Price], players: Sequence[str]) -> dict[str, float | None]:
-    """Expose one price per player, preserving missing estimates separately from zero."""
-    return {p: prices[p].display() if p in prices else None for p in players}
+    """Expose one price per player, preserving missing estimates separately from zero.
+
+    A player worth less than the benchmark could be dropped for him, so no price is negative.
+    """
+    return {p: max(0.0, prices[p].display()) if p in prices else None for p in players}
