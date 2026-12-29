@@ -17,7 +17,7 @@ from sleeper_manager.cloudflare.google_sign_in import (
 )
 from sleeper_manager.persistence.members import D1Members, GoogleProfile
 
-RETURN_PAGES = ("/", "/trade", "/dashboard", "/members", "/analytics")
+RETURN_PAGES = ("/", "/trade", "/plan", "/members", "/analytics")
 _ATTEMPT_COOKIE = "legends_signin"
 _ATTEMPT_SECONDS = 600
 _SETTINGS = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "APP_ORIGIN", "COMMISSIONER_EMAIL")

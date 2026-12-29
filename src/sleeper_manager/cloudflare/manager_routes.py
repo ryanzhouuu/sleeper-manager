@@ -78,7 +78,7 @@ async def manage(request: Any, env: Any, fetcher: Any, *, now: datetime) -> Form
         try:
             request_id = UUID(values["request_id"]).hex
         except (ValueError, KeyError):
-            return message_page("Invalid retry", 400, "Reload the dashboard.")
+            return message_page("Invalid retry", 400, "Reload the page.")
         await store.retry_manager_plan(request_id, now)
         await publish_planning_wake(env, now)
         return _saved()
@@ -127,7 +127,7 @@ async def _override(
             raise ValueError("Invalid override")
         player_id, game_id = values["player_id"], values["game_id"]
     except (KeyError, ValueError):
-        return message_page("Override not saved", 400, "Reload the dashboard and try again.")
+        return message_page("Override not saved", 400, "Reload the page and try again.")
     try:
         context = await load_manager_context(env, fetcher, store, now)
     except Exception as error:
@@ -138,7 +138,7 @@ async def _override(
     )
     current = await store.get_lock_in_opportunity(key)
     if current is None:
-        return message_page("Game unavailable", 404, "Reload the dashboard.")
+        return message_page("Game unavailable", 404, "Reload the page.")
     if current.row_version != version:
         return message_page("Game changed", 409, "Reload and review the latest status.")
     try:

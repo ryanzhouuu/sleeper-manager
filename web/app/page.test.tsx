@@ -101,7 +101,7 @@ describe("HomePage", () => {
       "/trade?tab=offer",
       "/trade?tab=finder",
       "/trade?tab=league",
-      "/dashboard",
+      "/plan",
       "/members",
       "/analytics",
     ]);

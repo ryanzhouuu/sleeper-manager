@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
       ],
     }));
   },
+  async redirects() {
+    return [{ source: "/dashboard", destination: "/plan", permanent: true }];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "a.espncdn.com" },

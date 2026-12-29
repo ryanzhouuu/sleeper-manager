@@ -50,7 +50,7 @@ Settings load from environment variables or `.env`.
 | `MANAGER_POLICY_PATH` | Manager policy TOML | `.local/policy.toml` |
 | `SQLITE_PATH` | Local state database | `.local/state.db` |
 | `DISCORD_WEBHOOK_URL` | Enables Discord delivery | Empty |
-| `DASHBOARD_URL` | Dashboard link attached to notifications | Empty |
+| `DASHBOARD_URL` | Plan page link attached to notifications | Empty |
 
 Notification commands need `DISCORD_WEBHOOK_URL`. Notifications are
 informational: lock state is read from Sleeper, so they carry no Locked/Pass actions.
@@ -87,7 +87,7 @@ advice; hybrid advice requires an explicit selection and pinned history.
 Current-week starters come from Sleeper's weekly matchup, while ownership and
 injured reserve come from its roster endpoint. Missing or invalid weekly lineup
 evidence blocks in-season advice and owner controls rather than falling back to
-the general roster's starters. The dashboard uses that same weekly lineup.
+the general roster's starters. The plan page uses that same weekly lineup.
 
 Notifications group game-specific availability warnings by status and game time,
 summarize repeated unscoped designations once per player, and count players with
@@ -119,7 +119,7 @@ the manager's decision not to lock that game. Passing allows the planner to subs
 the player without requiring a substitution. Delivering advice never records a
 decision or proves that a lineup move or lock occurred. Discord links
 open a review screen; only submitting its form records
-a decision. The dashboard
+a decision. The plan page
 links to commissioner-only controls for recording or correcting each player/game's
 Lock/Pass status. The editor shows each player's latest finalized, still-lockable game,
 with the advisor's recommendation separate from the recorded Wait/Locked/Passed state.
@@ -133,7 +133,7 @@ A game whose tipoff eligibility could not be verified still gets advice and asks
 to check that Sleeper shows a lock. **Not lockable** settles it as ineligible, and
 **Sleeper shows a lock** reopens an ineligible game before its deadline.
 
-The Next.js app, with its trade, dashboard, members and analytics pages, deploys
+The Next.js app, with its trade, plan, members and analytics pages, deploys
 on Vercel; Python planning, scheduling, and persistence stay on Cloudflare.
 See [web deployment](web/README.md) for the project root and environment variable, and
 [accounts](infra/cloudflare/README.md#accounts) for roles and Google sign-in.

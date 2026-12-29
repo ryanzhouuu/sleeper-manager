@@ -54,7 +54,7 @@ describe("viewer on the server", () => {
     async (_, implementation) => {
       fetchMock.mockImplementation(implementation);
 
-      expect(await requirePage("/dashboard")).toBe("unavailable");
+      expect(await requirePage("/plan")).toBe("unavailable");
     },
   );
 
@@ -75,7 +75,7 @@ describe("viewer on the server", () => {
 
   it("sends everyone else home", async () => {
     answer(member);
-    await expect(requirePage("/dashboard")).rejects.toThrow("redirect /");
+    await expect(requirePage("/plan")).rejects.toThrow("redirect /");
     answer(newcomer);
     await expect(requirePage("/trade")).rejects.toThrow(/^redirect \/$/);
   });

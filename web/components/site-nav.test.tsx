@@ -27,7 +27,7 @@ describe("SiteNav", () => {
     expect(links(render(commissioner))).toEqual([
       "locksmith /",
       "trades /trade",
-      "dashboard /dashboard",
+      "plan /plan",
       "members /members",
       "analytics /analytics",
     ]);

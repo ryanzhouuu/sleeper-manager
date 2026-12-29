@@ -70,7 +70,7 @@ describe("sign-in through the Worker", () => {
 
   it.each([
     "/",
-    "/dashboard",
+    "/plan",
     "/members",
     "/analytics",
     "/?sign-in=expired",

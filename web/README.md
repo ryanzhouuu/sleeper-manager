@@ -2,13 +2,14 @@
 
 Every page needs an account. People sign in with Google and pick their team on the home page
 (`/`), and the commissioner approves each claim. Members can then use the trade page. The
-commissioner also has the dashboard, members and analytics pages, and can see every offer and
+commissioner also has the plan, members and analytics pages, and can see every offer and
 search anyone runs. The Worker enforces the same rules on every request; see
 [accounts](../infra/cloudflare/README.md#accounts) for roles and Google setup.
 
-The dashboard (`/dashboard`) is a single page: the live lock-in score for both sides, the
-plan's projected team total before and after its advice, each lineup slot with this
-week's games and their lock states, and the planner's decision on the row it affects.
+The plan page (`/plan`) shows the live lock-in score for both sides, the week's plan, and each
+lineup slot with this week's games, lock states and a short decision. The plan lists its steps in
+order with the evidence for each, then calls left to the manager, what to check back on, and notes.
+When a plan cannot be split into steps, its message is shown instead. `/dashboard` redirects here.
 Lock state comes from Sleeper; the only manual input is the tipoff-eligibility
 override shown on an unverified game.
 
@@ -129,12 +130,12 @@ Trade Finder needs the updated `infra/compute`, then the Worker, then this app; 
    league IDs, or notification secrets to Vercel.
 4. Deploy the Vercel project, then
    [set up Google sign-in](../infra/cloudflare/README.md#google-setup) with its address.
-5. Optionally set the Worker's `DASHBOARD_URL` to `https://<app-host>/dashboard` and redeploy
-   the Worker so notifications link to the dashboard. Do not run the planner on
+5. Optionally set the Worker's `DASHBOARD_URL` to `https://<app-host>/plan` and redeploy
+   the Worker so notifications link to the plan. Do not run the planner on
    Vercel or configure duplicate cron jobs.
 
 The trade page also needs the `trade-analysis` queue, migrations `0009_trade_analyses.sql`
-and `0010_trade_snapshots.sql`, and the container Worker in `infra/compute`; the dashboard works without them.
+and `0010_trade_snapshots.sql`, and the container Worker in `infra/compute`; the plan page works without them.
 The app server forwards all Worker traffic, so no browser CORS configuration or
 cross-site cookies are needed. Preview deployments cannot sign in, because Google
 accepts only the addresses it was given. Use the live site or localhost.

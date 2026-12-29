@@ -1,10 +1,5 @@
 /** Who is looking, and which pages they can open. The Worker enforces the same rules. */
-export const PAGES = [
-  "/trade",
-  "/dashboard",
-  "/members",
-  "/analytics",
-] as const;
+export const PAGES = ["/trade", "/plan", "/members", "/analytics"] as const;
 export type Page = (typeof PAGES)[number];
 
 const ROLES = ["member", "commissioner"] as const;

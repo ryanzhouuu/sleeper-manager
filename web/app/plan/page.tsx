@@ -9,7 +9,7 @@ import { requirePage } from "@/lib/viewer-server";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
-export const metadata: Metadata = { title: "Dashboard · Locksmith" };
+export const metadata: Metadata = { title: "Plan · Locksmith" };
 
 function HelpPanel() {
   return (
@@ -36,8 +36,8 @@ function HelpPanel() {
   );
 }
 
-export default async function DashboardPage() {
-  const viewer = await requirePage("/dashboard");
+export default async function PlanPage() {
+  const viewer = await requirePage("/plan");
   if (viewer === "unavailable") return <Unreachable />;
   const result = await loadHome(
     process.env.HOME_URL,

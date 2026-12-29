@@ -17,7 +17,7 @@ npx wrangler d1 create sleeper-manager-forecast-archive
 ```
 
 Copy the returned database ID to `wrangler.toml`. Optionally set `DASHBOARD_URL`
-to the dashboard so notifications include an "Open dashboard" link.
+to the plan page so notifications include an "Open dashboard" link.
 
 Store these as Worker secrets rather than committing them:
 
@@ -133,11 +133,11 @@ once. A member whose Sleeper user no longer owns a team loses the trade tools, b
 outage never counts as a lost team.
 
 Apply `0011_members.sql` before deploying. It only adds tables. Then deploy this Worker and the
-web app together: between the two, the trade tools and dashboard are unavailable.
+web app together: between the two, the trade tools and plan page are unavailable.
 
 ## Commissioner controls
 
-The only manual input is the tipoff-eligibility override, shown on the dashboard for
+The only manual input is the tipoff-eligibility override, shown on the plan page for
 an unverified game: "Was starting at tipoff" or "Was benched at tipoff". A Sleeper
 lock always outranks the answer. Apply `0006_manager_decision_changes.sql` and
 `0007_tipoff_evidence.sql` before deploying; each override is audited, guarded by

@@ -9,7 +9,7 @@ import { canOpen, PAGES, type Page, type Viewer } from "@/lib/viewer";
 
 const LABELS: Record<Page, string> = {
   "/trade": "trades",
-  "/dashboard": "dashboard",
+  "/plan": "plan",
   "/members": "members",
   "/analytics": "analytics",
 };

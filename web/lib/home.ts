@@ -213,7 +213,7 @@ export function parseHomeDocument(value: unknown): HomeDocument {
       items: gamesStatus === "ready" ? array(games.items).map(gameItem) : [],
     },
     recommendation: recommendation(root.recommendation),
-    // Workers deployed before the single dashboard omit these sections.
+    // Workers deployed before the single page omit these sections.
     lineup: root.lineup === undefined ? [] : array(root.lineup).map(lineupRow),
     plan: planSummary(root.plan),
     // Workers deployed before the plan page omit the steps.

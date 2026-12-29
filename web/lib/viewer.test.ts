@@ -12,7 +12,7 @@ describe("canOpen", () => {
   it("opens every page to the commissioner and only trades to members", () => {
     expect(opened(commissioner)).toEqual([
       "/trade",
-      "/dashboard",
+      "/plan",
       "/members",
       "/analytics",
     ]);

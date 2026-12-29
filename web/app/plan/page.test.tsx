@@ -4,7 +4,7 @@ import fixture from "@/test/fixtures/home.json";
 import { parseHomeDocument, type HomeResult } from "@/lib/home";
 import type { Viewer } from "@/lib/viewer";
 import { commissioner } from "@/test/viewers";
-import DashboardPage from "./page";
+import PlanPage from "./page";
 
 const loadHome = vi.hoisted(() => vi.fn<() => Promise<HomeResult>>());
 const requirePage = vi.hoisted(() =>
@@ -12,7 +12,7 @@ const requirePage = vi.hoisted(() =>
 );
 
 vi.mock("@/lib/viewer-server", () => ({ requirePage }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/plan" }));
 
 vi.mock("@/lib/home", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/home")>()),
@@ -29,10 +29,10 @@ vi.mock("next/image", () => ({
 }));
 
 async function render(): Promise<string> {
-  return renderToStaticMarkup(await DashboardPage());
+  return renderToStaticMarkup(await PlanPage());
 }
 
-describe("DashboardPage", () => {
+describe("PlanPage", () => {
   beforeEach(() => {
     loadHome.mockReset();
     requirePage.mockReset().mockResolvedValue(commissioner);
@@ -42,7 +42,7 @@ describe("DashboardPage", () => {
     requirePage.mockRejectedValue(new Error("redirected"));
 
     await expect(render()).rejects.toThrow("redirected");
-    expect(requirePage).toHaveBeenCalledWith("/dashboard");
+    expect(requirePage).toHaveBeenCalledWith("/plan");
     expect(loadHome).not.toHaveBeenCalled();
   });
 

@@ -37,11 +37,11 @@ export function Doors({
           name="league trades"
           detail="Every completed deal and who came out ahead."
         />
-        {canOpen(viewer, "/dashboard") ? (
+        {canOpen(viewer, "/plan") ? (
           <Door
-            href="/dashboard"
-            name="dashboard"
-            detail="Your matchup, lineup and this week’s plan."
+            href="/plan"
+            name="plan"
+            detail="What to do this week, your matchup and lineup."
           />
         ) : null}
         {canOpen(viewer, "/members") ? (

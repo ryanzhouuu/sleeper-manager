@@ -96,7 +96,7 @@ def test_the_commissioner_is_recognized(env: SimpleNamespace) -> None:
     assert viewer.member.sleeper_user_id == "U"
 
 
-@pytest.mark.parametrize("page", ["/", "/trade", "/dashboard", "/members", "/analytics"])
+@pytest.mark.parametrize("page", ["/", "/trade", "/plan", "/members", "/analytics"])
 def test_every_page_can_be_returned_to(env: SimpleNamespace, page: str) -> None:
     assert _finish(env, page)[0].headers["location"] == page
 
