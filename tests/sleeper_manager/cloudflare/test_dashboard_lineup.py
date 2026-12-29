@@ -288,6 +288,12 @@ def test_plan_summary_names_the_games_a_partial_total_leaves_out() -> None:
     assert summary["unscored"] == ["Ann", None]
 
 
+def test_a_blocked_plan_leaves_every_row_without_a_decision() -> None:
+    blocked = {**trace(score_actions=[action("lock")]), "status": "blocked"}
+
+    assert all(row["decision"] is None for row in document(blocked))
+
+
 def test_unreadable_plan_trace_yields_no_decisions() -> None:
     rows = document({"schema_version": 3, "score_actions": "bad"})
 

@@ -200,8 +200,11 @@ def _decisions(
     names: Mapping[str, str | None],
     current: Mapping[str, str],
 ) -> dict[str, dict[str, Any]]:
-    """One decision per player: a score action outranks a plain lineup move."""
-    if plan_trace is None:
+    """One decision per player: a score action outranks a plain lineup move.
+
+    Blocked plans can retain moves, but none of them are advice.
+    """
+    if plan_trace is None or plan_trace.get("status") == "blocked":
         return {}
     try:
         desired = {
