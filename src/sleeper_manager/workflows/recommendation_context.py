@@ -146,9 +146,13 @@ def recommendation_follow_up(
 
 
 def slot_labels(plan: WeeklyPlan) -> dict[int, str]:
-    positions = {
-        assignment.slot_index: assignment.slot_position for assignment in plan.desired_assignments
-    }
+    return numbered_slots(
+        {assignment.slot_index: assignment.slot_position for assignment in plan.desired_assignments}
+    )
+
+
+def numbered_slots(positions: Mapping[int, str]) -> dict[int, str]:
+    """Number only repeated positions, so two UTIL slots read UTIL 1 and UTIL 2."""
     counts: dict[str, int] = {}
     for position in positions.values():
         counts[position] = counts.get(position, 0) + 1

@@ -39,6 +39,7 @@ from sleeper_manager.cloudflare.home_roster import (
 )
 from sleeper_manager.cloudflare.home_win_probability import dashboard_win_probability
 from sleeper_manager.cloudflare.live_score import home_matchup_scores, scored_sides
+from sleeper_manager.cloudflare.plan_advice import plan_advice
 from sleeper_manager.cloudflare.providers import CloudflareProviderError
 from sleeper_manager.cloudflare.routes import RouteResponse
 from sleeper_manager.domain.nba import (
@@ -227,6 +228,7 @@ async def build_home(
             recommendation_deadline=recommendation[4],
             lineup=lineup,
             plan=plan,
+            advice=plan_advice(trace, rows),
             lock_data=manager_side.lock_data,
             win_probability=win_probability,
         ),

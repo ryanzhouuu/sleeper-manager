@@ -168,6 +168,7 @@ async def _run_weekly_lineup_workflow(
     trace = json.dumps(
         {
             **json.loads(trace),
+            "availability_summary": [line.removeprefix("• ") for line in summary],
             "input_fingerprint": decision_input_fingerprint(state, policy or _DEFAULT_POLICY),
             **({"manager_decision_version": version} if version is not None else {}),
         },

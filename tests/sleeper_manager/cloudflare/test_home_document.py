@@ -172,6 +172,7 @@ def test_assemble_home_game_row_uses_player_image_fields() -> None:
         "recommendation",
         "lineup",
         "plan",
+        "advice",
         "lock_data",
     }
 

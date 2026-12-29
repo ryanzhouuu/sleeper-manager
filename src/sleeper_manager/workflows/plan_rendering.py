@@ -122,7 +122,7 @@ def _static_message(plan: WeeklyPlan) -> str:
         return "Your lineup is set."
     if plan.status is PlanStatus.DEGRADED:
         return "Lineup advice is limited right now."
-    phrases = _reason_phrases(plan.blocking_reasons)
+    phrases = reason_phrases(plan.blocking_reasons)
     blocked_clause = (
         f"Advice is blocked: {'; '.join(phrases)}." if phrases else "Advice is blocked."
     )
@@ -206,7 +206,7 @@ def _risk_clause(plan: WeeklyPlan) -> str:
     return _notes_clause(plan.explanation_reasons + plan.warnings)
 
 
-def _reason_phrases(reasons: Iterable[PlanningReasonCode]) -> list[str]:
+def reason_phrases(reasons: Iterable[PlanningReasonCode]) -> list[str]:
     phrases: list[str] = []
     for reason in reasons:
         phrase = _REASON_PHRASES.get(reason, str(reason.value).replace("_", " "))
@@ -216,7 +216,7 @@ def _reason_phrases(reasons: Iterable[PlanningReasonCode]) -> list[str]:
 
 
 def _notes_clause(reasons: Iterable[PlanningReasonCode]) -> str:
-    phrases = _reason_phrases(reasons)
+    phrases = reason_phrases(reasons)
     return f"Notes: {'; '.join(phrases)}." if phrases else ""
 
 
@@ -393,6 +393,7 @@ def serialize_weekly_plan_trace(
 __all__ = (
     "WEEKLY_LINEUP_DECISION_TYPE",
     "RenderedPlanNotification",
+    "reason_phrases",
     "render_weekly_plan",
     "serialize_weekly_plan_trace",
 )

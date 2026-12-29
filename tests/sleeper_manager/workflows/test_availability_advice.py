@@ -97,6 +97,10 @@ def test_changed_questionable_warning_revises_advice_and_identical_warning_dedup
         assert first.recommendation.idempotency_key != uncertain.recommendation.idempotency_key
         trace = json.loads(uncertain.recommendation.trace_json)
         assert trace["availability_notes"]
+        assert any("Questionable: " in line for line in trace["availability_summary"])
+        assert all(
+            f"• {line}" in uncertain.notification.message for line in trace["availability_summary"]
+        )
         assert trace["availability_material_hash"] != trace["material_hash"]
 
     asyncio.run(exercise())

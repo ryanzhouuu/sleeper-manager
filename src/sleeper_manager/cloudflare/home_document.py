@@ -178,6 +178,7 @@ def assemble_home(
     recommendation_deadline: datetime | None = None,
     lineup: Sequence[dict[str, Any]] = (),
     plan: dict[str, Any] | None = None,
+    advice: dict[str, Any] | None = None,
     lock_data: Literal["ready", "pending", "unavailable"] = "unavailable",
     win_probability: float | None = None,
 ) -> dict[str, Any]:
@@ -210,6 +211,7 @@ def assemble_home(
         "recommendation": recommendation,
         "lineup": list(lineup),
         "plan": plan or {},
+        "advice": advice,
         "lock_data": lock_data,
     }
 
