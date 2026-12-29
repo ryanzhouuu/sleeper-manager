@@ -1,3 +1,18 @@
+import {
+  array,
+  flag,
+  instant,
+  integer,
+  InvalidDocument,
+  member,
+  nullableInteger,
+  nullableNumber,
+  nullableString,
+  probability,
+  record,
+  string,
+  timezone,
+} from "./document-fields";
 import { pickCookie } from "./worker-cookies";
 
 export type SectionStatus = "ready" | "empty" | "unavailable";
@@ -165,8 +180,6 @@ const PLAN_STATUSES: readonly string[] = [
   "blocked",
 ];
 
-class InvalidDocument extends Error {}
-
 export async function loadHome(
   url: string | undefined,
   cookie: string,
@@ -309,20 +322,6 @@ function undecidedFinal(value: unknown): UndecidedFinal {
   };
 }
 
-function member(value: unknown, allowed: readonly string[]): string {
-  if (typeof value !== "string" || !allowed.includes(value)) {
-    throw new InvalidDocument("member");
-  }
-  return value;
-}
-
-function flag(value: unknown): boolean {
-  if (typeof value !== "boolean") {
-    throw new InvalidDocument("flag");
-  }
-  return value;
-}
-
 function side(value: unknown): MatchupSide {
   const fields = record(value);
   return {
@@ -421,76 +420,4 @@ function sectionStatus(value: unknown): SectionStatus {
     throw new InvalidDocument("status");
   }
   return value as SectionStatus;
-}
-
-function timezone(value: unknown): string {
-  const name = string(value);
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: name });
-  } catch {
-    throw new InvalidDocument("timezone");
-  }
-  return name;
-}
-
-function instant(value: unknown): Date {
-  const date = new Date(string(value));
-  if (Number.isNaN(date.getTime())) {
-    throw new InvalidDocument("instant");
-  }
-  return date;
-}
-
-function record(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new InvalidDocument("object");
-  }
-  return value as Record<string, unknown>;
-}
-
-function array(value: unknown): unknown[] {
-  if (!Array.isArray(value)) {
-    throw new InvalidDocument("array");
-  }
-  return value;
-}
-
-function string(value: unknown): string {
-  if (typeof value !== "string") {
-    throw new InvalidDocument("string");
-  }
-  return value;
-}
-
-function integer(value: unknown): number {
-  if (typeof value !== "number" || !Number.isInteger(value)) {
-    throw new InvalidDocument("integer");
-  }
-  return value;
-}
-
-function nullableString(value: unknown): string | null {
-  return value === null || value === undefined ? null : string(value);
-}
-
-function nullableInteger(value: unknown): number | null {
-  return value === null || value === undefined ? null : integer(value);
-}
-
-function probability(value: unknown): number | null {
-  const parsed = nullableNumber(value);
-  if (parsed !== null && (parsed < 0 || parsed > 1)) {
-    throw new InvalidDocument("probability");
-  }
-  return parsed;
-}
-
-function nullableNumber(value: unknown): number | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new InvalidDocument("number");
-  }
-  return value;
 }
