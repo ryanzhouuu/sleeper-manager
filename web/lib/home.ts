@@ -13,6 +13,7 @@ import {
   string,
   timezone,
 } from "./document-fields";
+import { planAdvice, type PlanAdvice } from "./plan-advice";
 import { pickCookie } from "./worker-cookies";
 
 export type SectionStatus = "ready" | "empty" | "unavailable";
@@ -97,14 +98,6 @@ export interface LineupGame {
 export interface Decision {
   kind: DecisionKind;
   text: string;
-  game_id: string | null;
-  score: number | null;
-  alternative_expected: number | null;
-  confidence: number | null;
-  alternative_confidence: number | null;
-  deadline: Date | null;
-  team_before: number | null;
-  team_after: number | null;
 }
 
 export interface LineupRow {
@@ -118,13 +111,6 @@ export interface LineupRow {
   decision: Decision | null;
 }
 
-export interface UndecidedFinal {
-  name: string | null;
-  pass_confidence: number | null;
-  lock_confidence: number | null;
-  lock_vs_best_pass_confidence: number | null;
-}
-
 export interface PlanSummary {
   status: PlanStatus | null;
   team_before: number | null;
@@ -132,7 +118,6 @@ export interface PlanSummary {
   confidence: string | null;
   p10: number | null;
   p90: number | null;
-  undecided: UndecidedFinal[];
   team_partial: number | null;
   unscored: (string | null)[];
 }
@@ -149,6 +134,8 @@ export interface HomeDocument {
   recommendation: Recommendation;
   lineup: LineupRow[];
   plan: PlanSummary;
+  /** The plan as separate steps, or null when only its message can be shown. */
+  advice: PlanAdvice | null;
   lock_data: LockData;
 }
 
@@ -229,6 +216,8 @@ export function parseHomeDocument(value: unknown): HomeDocument {
     // Workers deployed before the single dashboard omit these sections.
     lineup: root.lineup === undefined ? [] : array(root.lineup).map(lineupRow),
     plan: planSummary(root.plan),
+    // Workers deployed before the plan page omit the steps.
+    advice: root.advice == null ? null : planAdvice(root.advice),
     lock_data: lockData(root.lock_data),
   };
 }
@@ -273,17 +262,6 @@ function decision(value: unknown): Decision {
   return {
     kind: member(fields.kind, DECISION_KINDS) as DecisionKind,
     text: string(fields.text),
-    game_id: nullableString(fields.game_id),
-    score: nullableNumber(fields.score),
-    alternative_expected: nullableNumber(fields.alternative_expected),
-    confidence: nullableNumber(fields.confidence),
-    alternative_confidence: nullableNumber(fields.alternative_confidence),
-    deadline:
-      fields.deadline === null || fields.deadline === undefined
-        ? null
-        : instant(fields.deadline),
-    team_before: nullableNumber(fields.team_before),
-    team_after: nullableNumber(fields.team_after),
   };
 }
 
@@ -296,29 +274,12 @@ function planSummary(value: unknown): PlanSummary {
     confidence: nullableString(fields.confidence),
     p10: nullableNumber(fields.p10),
     p90: nullableNumber(fields.p90),
-    // Workers deployed before undecided finals were reported omit the field.
-    undecided:
-      fields.undecided === undefined
-        ? []
-        : array(fields.undecided).map(undecidedFinal),
     // Workers deployed before partial totals were reported omit both fields.
     team_partial: nullableNumber(fields.team_partial),
     unscored:
       fields.unscored === undefined
         ? []
         : array(fields.unscored).map(nullableString),
-  };
-}
-
-function undecidedFinal(value: unknown): UndecidedFinal {
-  const fields = record(value);
-  return {
-    name: nullableString(fields.name),
-    pass_confidence: nullableNumber(fields.pass_confidence),
-    lock_confidence: nullableNumber(fields.lock_confidence),
-    lock_vs_best_pass_confidence: nullableNumber(
-      fields.lock_vs_best_pass_confidence,
-    ),
   };
 }
 

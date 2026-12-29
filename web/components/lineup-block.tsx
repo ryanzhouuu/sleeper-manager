@@ -2,95 +2,13 @@ import type { CSSProperties } from "react";
 import {
   MISSING,
   formatGameMoment,
-  formatPercent,
   formatScore,
-  formatTotals,
   opponentLabel,
   GAME_STATE_LABELS,
 } from "@/lib/format";
-import type {
-  Decision,
-  LineupGame,
-  LineupRow,
-  PlanSummary,
-  UndecidedFinal,
-} from "@/lib/home";
+import type { Decision, LineupGame, LineupRow } from "@/lib/home";
 import { Mark } from "./mark";
 import { OverrideControl } from "./override-control";
-
-export function PlanBlock({ plan }: { plan: PlanSummary }) {
-  const total = plan.team_after ?? plan.team_partial;
-  if (total === null) return <WithheldPlanBlock plan={plan} />;
-  const range =
-    plan.p10 === null || plan.p90 === null
-      ? null
-      : `${formatScore(plan.p10)}–${formatScore(plan.p90)} range`;
-  return (
-    <section className="block">
-      <h2 className="label">plan</h2>
-      <p className="plan-total">team {formatTotals(plan.team_before, total)}</p>
-      <p className="plan-detail">
-        {[plan.confidence && `${plan.confidence} confidence`, range]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      <UnscoredLine names={plan.unscored} />
-    </section>
-  );
-}
-
-function UnscoredLine({ names }: { names: PlanSummary["unscored"] }) {
-  if (names.length === 0) return null;
-  return (
-    <p className="plan-detail">
-      not counting, no final score yet:{" "}
-      {names.map((name) => name ?? MISSING).join(", ")}
-    </p>
-  );
-}
-
-// The planner withholds its total while finals are undecided; team_before is then the all-pass total.
-function WithheldPlanBlock({ plan }: { plan: PlanSummary }) {
-  if (plan.team_before === null || plan.undecided.length === 0) return null;
-  const subject =
-    plan.undecided.length === 1 ? "undecided final" : "undecided finals";
-  return (
-    <section className="block">
-      <h2 className="label">plan</h2>
-      <p className="plan-total">
-        team {formatScore(plan.team_before)} if passed
-      </p>
-      <p className="plan-detail">
-        projection withheld: {subject} too close to call
-      </p>
-      <UnscoredLine names={plan.unscored} />
-      {plan.undecided.map((final, index) => (
-        <p className="plan-detail" key={index}>
-          {undecidedLine(final)}
-        </p>
-      ))}
-    </section>
-  );
-}
-
-// A side is advised once it finishes ahead in half the simulations; ties favor neither.
-function undecidedLine(final: UndecidedFinal): string {
-  const versusPass =
-    final.lock_confidence === null
-      ? null
-      : `lock beats pass ${formatPercent(final.lock_confidence)}`;
-  const versusBest =
-    final.lock_vs_best_pass_confidence === null
-      ? null
-      : `beats best plan without ${formatPercent(final.lock_vs_best_pass_confidence)}`;
-  const passShare =
-    final.pass_confidence === null
-      ? null
-      : `pass wins ${formatPercent(final.pass_confidence)}`;
-  return [final.name ?? MISSING, versusPass, versusBest, passShare]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 export function LineupBlock({
   lineup,
@@ -117,9 +35,7 @@ export function LineupBlock({
                 <span className="text">{row.name ?? MISSING}</span>
                 <span className="text">{row.nba_team ?? ""}</span>
               </div>
-              {row.decision ? (
-                <DecisionLine decision={row.decision} timeZone={timeZone} />
-              ) : null}
+              {row.decision ? <DecisionLine decision={row.decision} /> : null}
               <ul className="lineup-games">
                 {row.games.map((game, gameIndex) => (
                   <GameBox
@@ -190,40 +106,10 @@ function GameBox({
   );
 }
 
-// Workers deployed before the opposing share was reported send only the advised side's.
-function simulationShares(decision: Decision): string | null {
-  if (decision.confidence === null) return null;
-  if (decision.alternative_confidence === null) {
-    return formatPercent(decision.confidence);
-  }
-  return `wins ${formatPercent(decision.confidence)} vs ${formatPercent(decision.alternative_confidence)}`;
-}
-
-function DecisionLine({
-  decision,
-  timeZone,
-}: {
-  decision: Decision;
-  timeZone: string;
-}) {
-  const evidence = [
-    decision.team_after === null
-      ? null
-      : `team ${formatTotals(decision.team_before, decision.team_after)}`,
-    decision.alternative_expected === null
-      ? null
-      : `alt ${formatScore(decision.alternative_expected)}`,
-    simulationShares(decision),
-    decision.deadline === null
-      ? null
-      : `by ${formatGameMoment(decision.deadline, timeZone)}`,
-  ].filter(Boolean);
+function DecisionLine({ decision }: { decision: Decision }) {
   return (
-    <div className="decision" data-decision={decision.kind}>
-      <p className="heading">→ {decision.text}</p>
-      {evidence.length > 0 ? (
-        <p className="decision-evidence">{evidence.join(" · ")}</p>
-      ) : null}
-    </div>
+    <p className="decision" data-decision={decision.kind}>
+      → {decision.text}
+    </p>
   );
 }

@@ -11,18 +11,8 @@ import {
   openDayKey,
   opponentLabel,
 } from "@/lib/format";
-import type {
-  HomeDocument,
-  MatchupSide,
-  Recommendation,
-  SectionStatus,
-} from "@/lib/home";
+import type { HomeDocument, MatchupSide, SectionStatus } from "@/lib/home";
 import { Mark } from "./mark";
-
-const RECOMMENDATION_SENTENCES = {
-  empty: "no lineup recommendation yet.",
-  unavailable: "recommendation could not be loaded.",
-} as const;
 
 const GAMES_SENTENCES: Record<Exclude<SectionStatus, "ready">, string> = {
   empty: "no games this week.",
@@ -84,30 +74,6 @@ function SideRow({ side }: { side: MatchupSide }) {
         )}
       </span>
     </li>
-  );
-}
-
-export function RecommendationBlock({
-  recommendation,
-}: {
-  recommendation: Recommendation;
-}) {
-  if (recommendation.status !== "ready") {
-    return (
-      <section className="block">
-        <p>{RECOMMENDATION_SENTENCES[recommendation.status]}</p>
-      </section>
-    );
-  }
-  const urgent = recommendation.plan_status === "action_required";
-  return (
-    <section className="block">
-      <h2 className={urgent ? "heading urgent" : "heading"}>
-        {urgent ? "! " : null}
-        {recommendation.title}
-      </h2>
-      <p className="message">{recommendation.message}</p>
-    </section>
   );
 }
 

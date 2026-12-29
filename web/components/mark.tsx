@@ -10,7 +10,7 @@ export function Mark({
 }: {
   src: string | null;
   alt: string;
-  size: 16 | 20;
+  size: 16 | 20 | 32;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!src || failedSrc === src) {

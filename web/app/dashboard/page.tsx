@@ -1,11 +1,7 @@
-import {
-  GamesBlock,
-  RecommendationBlock,
-  UnavailableBlock,
-  WeekBlock,
-} from "@/components/blocks";
+import { GamesBlock, UnavailableBlock, WeekBlock } from "@/components/blocks";
 import { InfoTabs } from "@/components/info-tabs";
-import { LineupBlock, PlanBlock } from "@/components/lineup-block";
+import { LineupBlock } from "@/components/lineup-block";
+import { PlanBlock } from "@/components/plan-block";
 import { SiteNav } from "@/components/site-nav";
 import { Unreachable } from "@/components/unreachable";
 import { loadHome } from "@/lib/home";
@@ -28,8 +24,13 @@ function HelpPanel() {
         the player was starting at tipoff — answer below the game.
       </p>
       <p>
-        Decisions are the planner’s advice: lock now, keep starting to stay
-        lockable, or bench for a substitute and give up that game.
+        The plan lists what to do in the Sleeper app, in order. Passing means
+        leaving a finished game unlocked. A passed player who keeps starting can
+        still be locked later; benching gives that game up.
+      </p>
+      <p>
+        wins: how often a choice finishes ahead across simulated weeks. The two
+        sides fall short of 100% by the weeks that tie.
       </p>
     </div>
   );
@@ -52,8 +53,16 @@ export default async function DashboardPage() {
       </>
     );
   }
-  const { league, matchup, games, recommendation, lineup, plan, lock_data } =
-    result.document;
+  const {
+    league,
+    matchup,
+    games,
+    recommendation,
+    lineup,
+    plan,
+    advice,
+    lock_data,
+  } = result.document;
   return (
     <>
       <SiteNav viewer={viewer} />
@@ -68,8 +77,12 @@ export default async function DashboardPage() {
               </p>
             </section>
           ) : null}
-          <PlanBlock plan={plan} />
-          <RecommendationBlock recommendation={recommendation} />
+          <PlanBlock
+            plan={plan}
+            advice={advice}
+            recommendation={recommendation}
+            timeZone={league.timezone}
+          />
           <LineupBlock lineup={lineup} timeZone={league.timezone} />
         </div>
         <div className="column">

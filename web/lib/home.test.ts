@@ -82,7 +82,6 @@ describe("parseHomeDocument", () => {
       confidence: "medium",
       p10: 290,
       p90: 335,
-      undecided: [],
       team_partial: null,
       unscored: [],
     });
@@ -94,23 +93,43 @@ describe("parseHomeDocument", () => {
       score: 41.5,
       deadline: new Date("2026-10-23T23:20:00Z"),
     });
-    expect(first.decision).toMatchObject({
-      kind: "lock",
-      confidence: 0.81,
-      alternative_confidence: 0.16,
-    });
+    expect(first.decision).toEqual({ kind: "lock", text: "Lock 41.5" });
     expect(bench.games[0]).toMatchObject({ overridable: true, version: 3 });
   });
 
-  it("defaults the dashboard sections an older worker omits", () => {
+  it("defaults the plan page sections an older worker omits", () => {
     const document = parseHomeDocument(
-      withFields({ lineup: REMOVE, plan: REMOVE, lock_data: REMOVE }),
+      withFields({
+        lineup: REMOVE,
+        plan: REMOVE,
+        advice: REMOVE,
+        lock_data: REMOVE,
+      }),
     );
 
     expect(document.lineup).toEqual([]);
     expect(document.plan.team_after).toBeNull();
-    expect(document.plan.undecided).toEqual([]);
+    expect(document.advice).toBeNull();
     expect(document.lock_data).toBe("ready");
+  });
+
+  it("reads each plan step with its deadline", () => {
+    const advice = parseHomeDocument(fixture).advice;
+
+    expect(advice?.deadline).toEqual(new Date("2026-10-22T23:50:00Z"));
+    expect(advice?.steps.map((step) => step.kind)).toEqual([
+      "pass",
+      "start",
+      "lock",
+    ]);
+    expect(advice?.steps[1]).toEqual({
+      kind: "start",
+      player: { name: "Cal Bench", image_url: null },
+      other: { name: "Jayson Tatum", image_url: null },
+      slot: "UTIL",
+      from_slot: null,
+      deadline: new Date("2026-10-22T23:50:00Z"),
+    });
   });
 
   it("reads a partial total and the games it leaves out", () => {
@@ -124,37 +143,6 @@ describe("parseHomeDocument", () => {
 
     expect(document.plan.team_partial).toBe(360.2);
     expect(document.plan.unscored).toEqual(["LaMelo Ball", null]);
-  });
-
-  it("reads undecided finals from the plan summary", () => {
-    const document = parseHomeDocument(
-      withFields({
-        "plan.undecided": [
-          {
-            name: "LaMelo Ball",
-            pass_confidence: 0.27,
-            lock_confidence: 0.73,
-            lock_vs_best_pass_confidence: 0.55,
-          },
-          { name: "Ace Bailey", pass_confidence: 0.66, lock_confidence: 0.34 },
-        ],
-      }),
-    );
-
-    expect(document.plan.undecided).toEqual([
-      {
-        name: "LaMelo Ball",
-        pass_confidence: 0.27,
-        lock_confidence: 0.73,
-        lock_vs_best_pass_confidence: 0.55,
-      },
-      {
-        name: "Ace Bailey",
-        pass_confidence: 0.66,
-        lock_confidence: 0.34,
-        lock_vs_best_pass_confidence: null,
-      },
-    ]);
   });
 
   it("defaults fields an older worker omits", () => {
@@ -236,6 +224,8 @@ describe("parseHomeDocument", () => {
     ["an unknown game state", { "lineup.0.games.0.state": "maybe" }],
     ["an unknown decision kind", { "lineup.0.decision.kind": "guess" }],
     ["an override without a version", { "lineup.2.games.0.version": null }],
+    ["an unknown plan step", { "advice.steps.0.kind": "trade" }],
+    ["a plan step without its player", { "advice.steps.1.player": REMOVE }],
     ["a non-string position", { "roster.0.positions": ["PG", 3] }],
   ])("rejects %s", (_, changes) => {
     expect(() => parseHomeDocument(withFields(changes))).toThrow();

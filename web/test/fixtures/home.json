@@ -122,6 +122,57 @@
     "p10": 290.0,
     "p90": 335.0
   },
+  "advice": {
+    "status": "action_required",
+    "deadline": "2026-10-22T23:50:00Z",
+    "steps": [
+      {
+        "kind": "pass",
+        "player": {
+          "name": "Jayson Tatum",
+          "image_url": null
+        },
+        "score": 19.1,
+        "stays": false,
+        "confidence": 0.7,
+        "alternative_confidence": 0.22,
+        "alternative_expected": 304.1,
+        "deadline": "2026-10-22T23:50:00Z"
+      },
+      {
+        "kind": "start",
+        "player": {
+          "name": "Cal Bench",
+          "image_url": null
+        },
+        "other": {
+          "name": "Jayson Tatum",
+          "image_url": null
+        },
+        "slot": "UTIL",
+        "from_slot": null,
+        "deadline": "2026-10-22T23:50:00Z"
+      },
+      {
+        "kind": "lock",
+        "player": {
+          "name": "Jalen Brunson",
+          "image_url": "https://a.espncdn.com/i/headshots/nba/players/full/3934672.png"
+        },
+        "score": 41.5,
+        "slot": "PG",
+        "confidence": 0.81,
+        "alternative_confidence": 0.16,
+        "alternative_expected": 303.0,
+        "deadline": "2026-10-23T23:20:00Z"
+      }
+    ],
+    "choices": [],
+    "reviews": [],
+    "forfeited": [],
+    "notes": ["Out: Joel Embiid — Fri 6:30 PM CDT."],
+    "blocked": []
+  },
   "lock_data": "ready",
   "lineup": [
     {
@@ -159,15 +210,7 @@
       ],
       "decision": {
         "kind": "lock",
-        "text": "Lock 41.5 vs TOR",
-        "game_id": "g1",
-        "score": 41.5,
-        "alternative_expected": 30.2,
-        "confidence": 0.81,
-        "alternative_confidence": 0.16,
-        "deadline": "2026-10-23T23:20:00Z",
-        "team_before": 300.0,
-        "team_after": 312.5
+        "text": "Lock 41.5"
       }
     },
     {
@@ -193,14 +236,7 @@
       ],
       "decision": {
         "kind": "sacrifice",
-        "text": "Bench for Cal — gives up 19.1 vs PHI",
-        "game_id": "g3",
-        "score": 19.1,
-        "alternative_expected": 27.4,
-        "confidence": 0.7,
-        "deadline": "2026-10-22T23:50:00Z",
-        "team_before": 300.0,
-        "team_after": 312.5
+        "text": "Bench for Cal Bench"
       }
     },
     {

@@ -67,7 +67,7 @@ describe("DashboardPage", () => {
     expect(columns[0]).toContain('href="/analytics"');
     expect(columns).toHaveLength(3);
     expect(columns[1]).toContain("week 3");
-    expect(columns[1]).toContain("300.0 → 312.5");
+    expect(columns[1]).toContain("do this, in order");
     expect(columns[1]).toContain("lineup");
     expect(columns[1]).not.toContain('role="tablist"');
     expect(columns[2]).toContain('role="tablist"');

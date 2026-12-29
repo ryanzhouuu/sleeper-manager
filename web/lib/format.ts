@@ -121,12 +121,6 @@ export function formatGameMoment(moment: Date, timeZone: string): string {
   return `${day} ${formatLocalTime(moment, timeZone)}`;
 }
 
-export function formatTotals(before: number | null, after: number): string {
-  return before === null
-    ? formatScore(after)
-    : `${formatScore(before)} → ${formatScore(after)}`;
-}
-
 export function formatPercent(fraction: number): string {
   return `${Math.round(fraction * 100)}%`;
 }

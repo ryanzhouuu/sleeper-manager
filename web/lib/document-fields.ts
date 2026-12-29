@@ -77,12 +77,17 @@ export function probability(value: unknown): number | null {
   return parsed;
 }
 
-export function nullableNumber(value: unknown): number | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
+export function number(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new InvalidDocument("number");
   }
   return value;
+}
+
+export function nullableNumber(value: unknown): number | null {
+  return value === null || value === undefined ? null : number(value);
+}
+
+export function nullableInstant(value: unknown): Date | null {
+  return value === null || value === undefined ? null : instant(value);
 }
