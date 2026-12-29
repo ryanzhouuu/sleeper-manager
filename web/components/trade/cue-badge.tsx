@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CUE_LABELS, type Cue } from "@/lib/cue";
 
-/** Sits in the top left corner of whatever positioned element holds it. */
+/** Sits in the top right corner of whatever positioned element holds it. */
 export function CueBadge({ cue }: { cue: Cue | null }): ReactNode {
   if (cue === null) return null;
   return (
