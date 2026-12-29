@@ -68,14 +68,13 @@ async def home_lineup(
 def plan_summary(
     plan_trace: Mapping[str, Any] | None, names: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
-    """Team totals, the plan's 10th-90th range, and finals too close to call.
+    """Team totals and the plan's 10th-90th range.
 
     With undecided finals the planner withholds ``team_after``; ``team_before`` is then the
     expected total if every undecided final is passed. While the ``unscored`` starters have a
     game without a final score, ``team_partial`` is the total that leaves those games out.
     """
     trace = plan_trace or {}
-    undecided = trace.get("undecided_scores")
     unscored = trace.get("unscored_starter_ids")
     return {
         "status": _text(trace.get("status")),
@@ -84,27 +83,12 @@ def plan_summary(
         "confidence": _text(trace.get("confidence")),
         "p10": _number(trace.get("terminal_score_p10")),
         "p90": _number(trace.get("terminal_score_p90")),
-        "undecided": [
-            _undecided(row, names or {})
-            for row in (undecided if isinstance(undecided, list) else ())
-            if isinstance(row, Mapping)
-        ],
         "team_partial": _number(trace.get("partial_expected_score")),
         "unscored": [
             (names or {}).get(player_id)
             for player_id in (unscored if isinstance(unscored, list) else ())
             if isinstance(player_id, str)
         ],
-    }
-
-
-def _undecided(row: Mapping[str, Any], names: Mapping[str, str]) -> dict[str, Any]:
-    player_id = row.get("player_id")
-    return {
-        "name": names.get(player_id) if isinstance(player_id, str) else None,
-        "pass_confidence": _number(row.get("pass_confidence")),
-        "lock_confidence": _number(row.get("lock_confidence")),
-        "lock_vs_best_pass_confidence": _number(row.get("lock_vs_best_pass_confidence")),
     }
 
 
@@ -121,7 +105,6 @@ def lineup_document(
     names = {row.player_id: row.name for row in rows if row.player_id}
     current = {row.player_id: row.slot for row in rows if row.player_id}
     decisions = _decisions(plan_trace, names, current)
-    summary = plan_summary(plan_trace)
     items: list[dict[str, Any]] = []
     starting_index = 0
     for row in rows:
@@ -133,10 +116,6 @@ def lineup_document(
             if row.player_id
             else []
         )
-        decision = decisions.get(row.player_id or "")
-        if decision is not None:
-            decision = _with_opponent(decision, player_games)
-            decision.update(team_before=summary["team_before"], team_after=summary["team_after"])
         items.append(
             {
                 "slot": row.slot,
@@ -146,7 +125,7 @@ def lineup_document(
                 "nba_team": row.nba_team,
                 "image_url": player_image_url(row.espn_id),
                 "games": player_games,
-                "decision": decision,
+                "decision": decisions.get(row.player_id or ""),
             }
         )
     return items
@@ -252,17 +231,8 @@ def _score_decision(
     current: Mapping[str, str],
 ) -> dict[str, Any]:
     player_id = action["player_id"]
-    score = float(action["score"])
-    decision: dict[str, Any] = {
-        "game_id": action["game_id"],
-        "score": score,
-        "alternative_expected": _number(action.get("alternative_expected_score")),
-        "confidence": _number(action.get("confidence")),
-        "alternative_confidence": _number(action.get("alternative_confidence")),
-        "deadline": _text(action.get("deadline")),
-    }
     if action["kind"] == "lock":
-        return {**decision, "kind": "lock", "text": f"Lock {score:.1f}"}
+        return {"kind": "lock", "text": f"Lock {float(action['score']):.1f}"}
     target = desired.get(player_id)
     if target is None:
         substitute = next(
@@ -273,35 +243,17 @@ def _score_decision(
             ),
             None,
         )
-        bench = f"Bench for {substitute}" if substitute else "Bench"
-        return {**decision, "kind": "sacrifice", "text": f"{bench} — gives up {score:.1f}"}
-    text = (
-        f"Keep starting — move to {target} to stay lockable"
-        if current.get(player_id) != target
-        else "Keep starting to stay lockable"
-    )
-    return {**decision, "kind": "preserve", "text": text}
+        return {
+            "kind": "sacrifice",
+            "text": f"Bench for {substitute}" if substitute else "Bench",
+        }
+    text = f"Move to {target}" if current.get(player_id) != target else "Keep starting"
+    return {"kind": "preserve", "text": text}
 
 
 def _move_decision(move: Mapping[str, Any], desired: Mapping[str, str]) -> dict[str, Any]:
     target = desired.get(move["player_id"])
-    return {
-        "kind": "move",
-        "text": f"Start at {target}" if target else "Bench",
-        "game_id": None,
-        "score": None,
-        "alternative_expected": None,
-        "confidence": None,
-        "alternative_confidence": None,
-        "deadline": _text(move.get("deadline")),
-    }
-
-
-def _with_opponent(decision: dict[str, Any], games: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    game = next((item for item in games if item["game_id"] == decision["game_id"]), None)
-    if game is not None and game["opponent"] and decision["kind"] in {"lock", "sacrifice"}:
-        decision["text"] = f"{decision['text']} vs {game['opponent']}"
-    return decision
+    return {"kind": "move", "text": f"Start at {target}" if target else "Bench"}
 
 
 def _number(value: object) -> float | None:

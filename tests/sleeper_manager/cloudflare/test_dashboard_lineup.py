@@ -191,15 +191,7 @@ def test_lineup_orders_by_sleeper_slot_then_bench() -> None:
 def test_lock_action_attaches_to_its_player_row() -> None:
     rows = document(trace(score_actions=[action("lock")]))
 
-    decision = rows[0]["decision"]
-    assert decision["kind"] == "lock"
-    assert decision["text"] == "Lock 41.5 vs TOR"
-    assert decision["game_id"] == "g1"
-    assert decision["alternative_expected"] == 30.2
-    assert decision["confidence"] == 0.81
-    assert decision["alternative_confidence"] == 0.16
-    assert decision["deadline"] == DEADLINE.isoformat()
-    assert (decision["team_before"], decision["team_after"]) == (300.0, 312.5)
+    assert rows[0]["decision"] == {"kind": "lock", "text": "Lock 41.5"}
     assert rows[1]["decision"] is None
 
 
@@ -225,7 +217,7 @@ def test_pass_with_bench_move_is_a_sacrifice() -> None:
     rows = document(plan)
 
     assert rows[0]["decision"]["kind"] == "sacrifice"
-    assert rows[0]["decision"]["text"] == "Bench for Cal — gives up 41.5 vs TOR"
+    assert rows[0]["decision"]["text"] == "Bench for Cal"
     assert rows[2]["decision"]["kind"] == "move"
     assert rows[2]["decision"]["text"] == "Start at PG"
 
@@ -242,13 +234,13 @@ def test_pass_kept_in_lineup_is_preserve_with_slot_move_text() -> None:
     decision = document(plan)[0]["decision"]
 
     assert decision["kind"] == "preserve"
-    assert decision["text"] == "Keep starting — move to UTIL to stay lockable"
+    assert decision["text"] == "Move to UTIL"
 
 
 def test_pass_kept_in_the_same_slot_is_plain_preserve() -> None:
     decision = document(trace(score_actions=[action("pass")]))[0]["decision"]
 
-    assert (decision["kind"], decision["text"]) == ("preserve", "Keep starting to stay lockable")
+    assert (decision["kind"], decision["text"]) == ("preserve", "Keep starting")
 
 
 def test_unverified_game_exposes_override_version() -> None:
@@ -267,7 +259,6 @@ def test_plan_summary_reads_before_and_after_totals() -> None:
         "confidence": "medium",
         "p10": 290.0,
         "p90": 335.0,
-        "undecided": [],
         "team_partial": None,
         "unscored": [],
     }
@@ -278,7 +269,6 @@ def test_plan_summary_reads_before_and_after_totals() -> None:
         "confidence": None,
         "p10": None,
         "p90": None,
-        "undecided": [],
         "team_partial": None,
         "unscored": [],
     }
@@ -296,41 +286,6 @@ def test_plan_summary_names_the_games_a_partial_total_leaves_out() -> None:
 
     assert (summary["team_after"], summary["team_partial"]) == (None, 301.5)
     assert summary["unscored"] == ["Ann", None]
-
-
-def test_plan_summary_names_undecided_finals() -> None:
-    withheld = {
-        **trace(),
-        "expected_terminal_score": None,
-        "undecided_scores": [
-            {
-                "player_id": "p1",
-                "game_id": "g1",
-                "pass_confidence": 0.27,
-                "lock_confidence": 0.73,
-                "lock_vs_best_pass_confidence": 0.55,
-            },
-            {"player_id": "p9", "game_id": "g2", "pass_confidence": "bad"},
-        ],
-    }
-
-    summary = plan_summary(withheld, {"p1": "Ann"})
-
-    assert summary["team_after"] is None
-    assert summary["undecided"] == [
-        {
-            "name": "Ann",
-            "pass_confidence": 0.27,
-            "lock_confidence": 0.73,
-            "lock_vs_best_pass_confidence": 0.55,
-        },
-        {
-            "name": None,
-            "pass_confidence": None,
-            "lock_confidence": None,
-            "lock_vs_best_pass_confidence": None,
-        },
-    ]
 
 
 def test_unreadable_plan_trace_yields_no_decisions() -> None:
