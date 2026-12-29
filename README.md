@@ -91,8 +91,10 @@ the general roster's starters. The plan page uses that same weekly lineup.
 
 Notifications group game-specific availability warnings by status and game time,
 summarize repeated unscoped designations once per player, and count players with
-missing reports or unverified availability. Full player/game warnings remain in
-the stored recommendation trace.
+missing reports or unverified availability. Until a team files its official report for a
+game, a player ESPN lists as Out with a return date after that game is projected at zero
+and labeled "Out per ESPN". A filed official report always takes precedence. Full
+player/game warnings remain in the stored recommendation trace.
 Daily, pre-tipoff, and postgame runs produce a complete team recommendation from
 the current lineup, confirmed decisions, and retained player-game observations.
 Postgame runs save a score from Sleeper's game stats on the first complete ESPN

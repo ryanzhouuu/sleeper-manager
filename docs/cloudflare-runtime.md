@@ -142,6 +142,10 @@ Live planning passes matched official game reports through the shared projection
 batch boundary. Confirmed absences set only that game's distribution to zero,
 including when the direct baseline has insufficient history. Questionable, doubtful,
 and probable designations retain provisional estimates and warning evidence.
+While a game has no filed official report, a fresh ESPN Out designation also zeroes it
+when ESPN's expected return is after the game's Eastern date. Other ESPN designations
+keep the estimate and add an unverified warning alongside any missing-report note. A
+filed report, including one that omits the player, always overrides ESPN.
 Collection can defer projection until both rosters have been read; async batch
 providers receive all targets together instead of one call per player-game.
 The direct baseline shares validated history and its index within a batch while
@@ -191,7 +195,8 @@ deadline (15 minutes before tipoff with the default 10-minute lead). This preser
 the movement margin instead of collecting statuses when the deadline has already
 arrived. Live collection and the final advice cutoff use completed collection time;
 hybrid projection cannot preserve an earlier advice time after consuming that margin.
-Lineup and Lock-In messages explain confirmed absences, provisional injury estimates,
+Lineup and Lock-In messages explain confirmed absences, ESPN-projected absences with
+their return dates, provisional injury estimates,
 and unavailable official reports. Source hashes remain in projection diagnostics.
 Visible availability changes revise notification identity; identical refreshed warnings
 deduplicate. Recommendation traces retain `availability_notes` and a separate

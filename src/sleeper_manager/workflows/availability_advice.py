@@ -11,6 +11,11 @@ INJURY_DATA_UNAVAILABLE_NOTE = (
     "Injury updates are unavailable; advice uses provisional availability."
 )
 
+_VISIBLE_REASONS = (
+    "confirmed_game_absence",
+    "projected_game_absence",
+    "availability_uncertainty",
+)
 
 TIPOFF_CHECK = (
     "may have been moved in close to tipoff. Check that Sleeper shows a lock; "
@@ -60,7 +65,7 @@ def state_availability_notes(
             if reason.code == "availability_data_gap":
                 data_gap = True
                 continue
-            if reason.code not in ("confirmed_game_absence", "availability_uncertainty"):
+            if reason.code not in _VISIBLE_REASONS:
                 continue
             key = opportunity.sleeper_player_id, opportunity.game_id, reason.code, reason.message
             if key in seen:

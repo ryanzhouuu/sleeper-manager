@@ -121,6 +121,18 @@ def test_unscoped_designations_never_render_as_confirmed_absences() -> None:
     assert summary == ("• Unverified out: Ann (game applicability unknown).",)
 
 
+def test_projected_absence_names_its_source_and_changes_material_identity() -> None:
+    message = "Out per ESPN, expected back Jan 8."
+    state = _state((_warning("p1", "g1", "projected_game_absence", message),))
+
+    assert state_availability_summary(state, player_names=NAMES, local_timezone=CHICAGO) == (
+        "• Out per ESPN, expected back Jan 8: Ann — Mon 8:00 PM CST.",
+    )
+    notes = state_availability_notes(state, player_names=NAMES, local_timezone=CHICAGO)
+    assert notes == (f"Ann (Mon 20:00 CST): {message}",)
+    assert availability_material_hash("base", notes) != "base"
+
+
 def test_missing_reports_and_unverified_source_are_distinct_warnings() -> None:
     state = _state(
         (

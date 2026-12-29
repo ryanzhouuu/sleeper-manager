@@ -46,6 +46,8 @@ def state_availability_summary(
                 continue
             if reason.code == "confirmed_game_absence":
                 label = "Out"
+            elif reason.code == "projected_game_absence":
+                label = reason.message.rstrip(".")
             elif reason.code == "availability_uncertainty":
                 if reason.message == _MISSING_REPORT:
                     missing_reports.add(player)

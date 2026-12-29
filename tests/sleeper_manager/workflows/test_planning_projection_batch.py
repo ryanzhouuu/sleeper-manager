@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from sleeper_manager.domain.nba import AvailabilityStatus
+from sleeper_manager.domain.nba import AvailabilityStatus, PlayerAvailability, SourceMetadata
 from sleeper_manager.domain.projection import ProjectionSnapshot
 from sleeper_manager.domain.scoring import ScoringPolicy
 from sleeper_manager.integrations.nba.historical_feature_models import AvailabilityObservation
@@ -115,6 +115,46 @@ def test_questionable_status_preserves_provisional_value_and_visible_warning() -
     first, _ = project(kind="questionable")
     assert first is not None and first.distribution.expected_value == 10
     assert first.reasons[-1].code == "availability_uncertainty"
+
+
+def test_espn_return_date_zeroes_only_games_before_the_return() -> None:
+    targets = tuple(
+        LiveProjectionTarget("p1", f"g{day}", NOW + timedelta(days=day, hours=1), "401")
+        for day in range(3)
+    )
+    unfiled = {
+        ("p1", target.game_id): GameAvailability(
+            target.game_id,
+            NOW,
+            AvailabilityStatus.UNKNOWN,
+            AvailabilityObservation.MISSING_REPORT,
+            "official:hash",
+        )
+        for target in targets
+    }
+    espn = PlayerAvailability(
+        "401",
+        AvailabilityStatus.OUT,
+        None,
+        SourceMetadata("espn", "401", NOW),
+        expected_return=targets[1].game_start.date(),
+    )
+    results = asyncio.run(
+        project_live_targets(
+            targets,
+            projection_provider=_RecordingProjections(),
+            scoring_policy=ScoringPolicy(points=1),
+            decision_time=NOW,
+            availability=unfiled,
+            max_availability_age=timedelta(minutes=15),
+            generic_availability={"401": espn},
+        )
+    )
+    assert [row.snapshot.distribution.expected_value for row in results if row.snapshot] == [
+        0,
+        10,
+        10,
+    ]
 
 
 def test_official_report_reaches_collected_projections_and_retained_evidence() -> None:
