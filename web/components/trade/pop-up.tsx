@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, type ReactNode } from "react";
+import { CloseButton } from "./close-button";
 
 /** A button and the dialog it opens; a click outside the dialog closes it. */
 export function PopUp({
@@ -44,9 +45,7 @@ export function PopUp({
         <div>
           <header>
             <h2 id={heading}>{title}</h2>
-            <button type="button" onClick={close}>
-              close
-            </button>
+            <CloseButton onClick={close} />
           </header>
           {children}
         </div>

@@ -19,6 +19,7 @@ it("lists the whole roster with each player's saved mark", () => {
   );
 
   expect(html).toMatch(/^<button[^>]*aria-label="untouchables"/);
+  expect(html).toMatch(/<button[^>]*aria-label="close"[^>]*><svg/);
   expect(html).toContain(
     "Trade Finder won’t offer, drop or target these players in anyone’s search. Everyone in the league can see them.",
   );

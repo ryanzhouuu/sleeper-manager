@@ -597,6 +597,34 @@
   margin-bottom: 0.75rem;
 }
 
+/* The target is larger than the circle, which lines up with the text below. */
+.trade-page .close-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  margin-right: -0.8125rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.close-button svg {
+  width: 1.125rem;
+  fill: #ff5f57;
+  stroke: #7a0b05;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.close-button circle {
+  stroke: none;
+}
+
+.close-button:hover svg {
+  filter: brightness(1.15);
+}
+
 .explain dl {
   margin: 0;
 }

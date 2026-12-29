@@ -96,6 +96,7 @@ it("shows a player's cue on his photo here and in the pop-up", () => {
     expect(html).toContain('data-cue="untouchable"');
     expect(html).toContain('<span class="visually-hidden">untouchable</span>');
   }
+  expect(dialog(null)).toMatch(/<button[^>]*aria-label="close"[^>]*><svg/);
   expect(photo("untouchable")).toContain('aria-label="game log for Luka"');
   expect(photo(null)).not.toContain("data-cue");
   expect(dialog(null)).not.toContain("data-cue");

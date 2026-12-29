@@ -22,6 +22,7 @@ import type { NamedPlayer, TradeTeam } from "@/lib/trade";
 import type { Loaded } from "@/lib/loaded";
 import { fetchGameLog } from "@/lib/trade-client";
 import { Notice } from "../notice";
+import { CloseButton } from "./close-button";
 import { CueBadge } from "./cue-badge";
 import { Headshot } from "./headshots";
 import { PlayerDetail } from "./player-detail";
@@ -136,9 +137,7 @@ export function LogDialog({
             {player.name}
             {rostered ? <PlayerDetail player={rostered} /> : null}
           </h2>
-          <button type="button" onClick={close}>
-            close
-          </button>
+          <CloseButton onClick={close} />
         </header>
         {log === null ? (
           <p role="status">loading games…</p>
