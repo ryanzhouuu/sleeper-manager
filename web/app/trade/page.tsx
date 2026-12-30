@@ -9,6 +9,7 @@ import "./multi-trade.css";
 import "./game-log.css";
 import "./finder.css";
 import "./cues.css";
+import "./pending.css";
 
 export const metadata: Metadata = { title: "Trades · Locksmith" };
 

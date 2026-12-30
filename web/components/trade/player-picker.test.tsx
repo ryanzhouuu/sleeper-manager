@@ -79,6 +79,26 @@ it("a player on the trade block has his own cue and can be picked", () => {
   expect(pickButton(html)).not.toContain("disabled");
 });
 
+describe("pending trades", () => {
+  it("says who has just arrived", () => {
+    const html = card({ pending: true });
+
+    expect(html).toMatch(/class="pick-detail">[^<]*pending/);
+    expect(pickButton(html)).not.toContain("disabled");
+    expect(card({})).not.toContain("pending");
+  });
+
+  it("keeps a player who leaves later from being picked, not removed", () => {
+    const html = card({ leaving: 13 });
+
+    expect(html).toContain("leaving week 13");
+    expect(pickButton(html)).toContain("disabled");
+    expect(pickButton(card({ leaving: 13 }, { chosen: ["a"] }))).not.toContain(
+      "disabled",
+    );
+  });
+});
+
 describe("picking", () => {
   const blocked = (player: TradePlayer) => player.untouchable;
 

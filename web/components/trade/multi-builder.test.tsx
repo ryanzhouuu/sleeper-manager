@@ -34,6 +34,24 @@ it("preserves selections and excludes the sender from destinations", () => {
   expect(html).toContain("receives · Luka Dončić");
 });
 
+it("will not add a player who leaves later", () => {
+  const marked = structuredClone(setup);
+  marked.teams[0].players[1].leaving = 13;
+  marked.teams[0].players[2].pending = true;
+  const html = renderToStaticMarkup(
+    <MultiBuilder
+      setup={marked}
+      draft={addTeam(pair, marked, 7)}
+      onDraft={vi.fn()}
+    />,
+  );
+
+  expect(html).toMatch(
+    /<option[^>]*value="b"[^>]*disabled=""[^>]*>[^<]* · leaving week 13<|<option disabled="" value="b">[^<]* · leaving week 13</,
+  );
+  expect(html).toMatch(/<option value="c">[^<]* · pending</);
+});
+
 it("shows who is untouchable beside added players and inside the menu", () => {
   const marked = structuredClone(setup);
   for (const player of marked.teams[0].players)

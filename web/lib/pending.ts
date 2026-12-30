@@ -93,6 +93,11 @@ export function countedTrades(
   return on ? setup.pending.trades.filter((trade) => trade.week <= week) : [];
 }
 
+/** What to ask the Worker for; it decides which trades count. */
+export function usesPending(setup: TradeSetup, on: boolean): boolean {
+  return on && setup.pending.trades.length > 0;
+}
+
 /** The setup with that week's rosters, so everything that reads teams follows the switch. */
 export function shownSetup(
   setup: TradeSetup,
@@ -133,6 +138,14 @@ function leavingWeek(
     ),
   );
   return trade ? { leaving: trade.week } : {};
+}
+
+/** How pending trades move a player on the shown rosters. */
+export function pendingNotes({ pending, leaving }: TradePlayer): string[] {
+  return [
+    ...(pending ? ["pending"] : []),
+    ...(leaving === undefined ? [] : [`leaving week ${leaving}`]),
+  ];
 }
 
 export function sameTrades(a: PendingRef[], b: PendingRef[]): boolean {

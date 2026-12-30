@@ -12,6 +12,7 @@ import type {
   TradeSetup,
 } from "@/lib/trade";
 import { Delta } from "./delta";
+import { PendingAssumed } from "./pending-switch";
 import { did, reserveMove, resultSides } from "./sides";
 import { OfferValues, TradeSummary } from "./trade-summary";
 
@@ -69,6 +70,7 @@ export function ResultBlock({
     setup.teams.find((team) => team.roster_id === id)?.players ?? [];
   return (
     <>
+      <PendingAssumed trades={result.pending} setup={setup} />
       <TradeSummary result={result} sides={sides} />
       {moves.map(([label, players]) =>
         players.length > 0 ? (

@@ -184,6 +184,7 @@ describe("finderForm", () => {
       favor_recent: "true",
       on_block_only: "false",
       start_week: "11",
+      pending: "false",
     });
   });
 
@@ -207,6 +208,16 @@ describe("finderForm", () => {
     expect(form.get("expand_give")).toBe("false");
     expect(form.get("expand_get")).toBe("true");
   });
+});
+
+it("sends whether to use pending trades, and keeps that across teams", () => {
+  const pending = { ...initial, give: ["a"], pending: true };
+
+  expect(finderForm(pending).get("pending")).toBe("true");
+  expect(finderForm({ ...pending, pending: false }).get("pending")).toBe(
+    "false",
+  );
+  expect(chooseSearcher(pending, setup, 7).pending).toBe(true);
 });
 
 describe("limiting a search to the trade block", () => {
@@ -247,5 +258,6 @@ it("ignores pick order when comparing searches", () => {
   expect(sameSearch(draft, { ...draft, expand: false })).toBe(false);
   expect(sameSearch(draft, { ...draft, favor_recent: true })).toBe(false);
   expect(sameSearch(draft, { ...draft, on_block_only: true })).toBe(false);
+  expect(sameSearch(draft, { ...draft, pending: true })).toBe(false);
   expect(sameSearch(draft, { ...draft, their_roster_id: 3 })).toBe(false);
 });

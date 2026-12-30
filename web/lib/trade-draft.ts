@@ -1,5 +1,6 @@
 /** Changes to the offer being built, kept apart from the page that shows it. */
 import { currentMulti, type Offer } from "./multi-offer";
+import { sameTrades, type PendingRef } from "./pending";
 import type { Analysis, TradeDraft, TradeSetup } from "./trade";
 
 /** Start from the signed-in person's team against the first other one. */
@@ -150,9 +151,23 @@ export function findAnalysis(
   analyses: Analysis[],
   draft: Offer,
   setup: TradeSetup,
+  counted: PendingRef[],
 ): Analysis | undefined {
+  return sameOffers(analyses, draft, setup).find(({ request }) =>
+    sameTrades(request.pending ?? [], counted),
+  );
+}
+
+/** Analyses of the same offer, whichever pending trades they counted. */
+export function sameOffers(
+  analyses: Analysis[],
+  draft: Offer,
+  setup: TradeSetup,
+): Analysis[] {
   const wanted = comparable(draft, setup);
-  return analyses.find(({ request }) => comparable(request, setup) === wanted);
+  return analyses.filter(
+    ({ request }) => comparable(request, setup) === wanted,
+  );
 }
 
 /** Match the model's precision and suppress negative zero. */

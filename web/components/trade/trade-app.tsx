@@ -3,6 +3,7 @@
 /** Owns the offer being built and follows its analysis until it finishes. */
 import { useCallback, useEffect, useState } from "react";
 import { withUntouchables } from "@/lib/cue";
+import { savedPending, savePending, usesPending } from "@/lib/pending";
 import type { Loaded } from "@/lib/loaded";
 import type { Offer } from "@/lib/multi-offer";
 import { fetchRun, type OpenedRun } from "@/lib/opened-run";
@@ -19,17 +20,24 @@ import {
   LOADING,
   unlisted,
   withChosen,
+  withDraft,
+  withEdited,
   withLoaded,
   withMember,
   withOpened,
+  withPending,
   withSubmitted,
   withTrades,
+  withUsed,
 } from "@/lib/trade-session";
 import { TradeView } from "./trade-view";
 import { useTradeFinder } from "./use-trade-finder";
 
 export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
-  const [state, setState] = useState(LOADING);
+  const [state, setState] = useState(() => ({
+    ...LOADING,
+    pending: savedPending(),
+  }));
   const [view, setView] = useState(tab);
   const [opened, setOpened] = useState<Loaded<OpenedRun> | null>(null);
   /** Replaced to load everything again. */
@@ -56,7 +64,11 @@ export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
       const { data } = saved;
       if (data.tool === "offer")
         setState((current) => withOpened(current, data.analysis));
-      else onOpen(data.job, data.draft);
+      else {
+        const { start_week, pending } = data.draft;
+        setState((current) => withUsed(current, start_week, pending));
+        onOpen(data.job, data.draft);
+      }
       setView(data.tool === "offer" ? "offer" : "finder");
     });
     return () => {
@@ -109,15 +121,20 @@ export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
     setState((current) => withChosen(current, chosen, member, trades));
   }
 
-  async function onAnalyze(draft: Offer) {
+  async function onAnalyze(draft: Offer, used = state.pending) {
     leaveRun();
+    const { setup, pending } = withUsed(state, draft.start_week, used);
     setState((current) => ({
       ...current,
       draft,
+      pending,
       message: null,
       submitting: true,
     }));
-    const trades = await submitTrade(draft);
+    const trades = await submitTrade(
+      draft,
+      setup !== null && usesPending(setup, pending),
+    );
     setState((current) => withSubmitted(current, draft, trades));
     show("analysis");
   }
@@ -143,20 +160,17 @@ export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
       onTab={setView}
       onReport={onReport}
       onReload={reload}
-      onDraft={(draft) =>
-        setState((current) => ({ ...current, draft, message: null }))
-      }
+      onDraft={(draft) => setState((current) => withDraft(current, draft))}
       onMember={(chosen) => void onMember(chosen)}
       onSelect={onSelect}
-      onAnalyze={(draft) => void onAnalyze(draft)}
-      onEdit={(draft) =>
-        setState((current) => ({
-          ...current,
-          draft,
-          message: null,
-          selectedId: null,
-        }))
+      onAnalyze={(draft, used) => void onAnalyze(draft, used)}
+      onEdit={(draft, used) =>
+        setState((current) => withEdited(current, draft, used))
       }
+      onPending={(on) => {
+        savePending(on);
+        setState((current) => withPending(current, on));
+      }}
       onUntouchables={(players) => {
         setState((current) =>
           current.setup

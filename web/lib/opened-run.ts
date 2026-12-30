@@ -75,8 +75,14 @@ export function openRun(document: RunDocument): OpenedRun {
       analysis: document.analysis,
     };
   const { request, ...job } = document.search;
-  const { my_roster_id, expand_give, expand_get, on_block, ...shared } =
-    request;
+  const {
+    my_roster_id,
+    expand_give,
+    expand_get,
+    on_block,
+    pending = [],
+    ...shared
+  } = request;
   return {
     tool: "search",
     by: document.by,
@@ -89,6 +95,7 @@ export function openRun(document: RunDocument): OpenedRun {
         (request.give.length > 0 && expand_give) ||
         (request.get.length > 0 && expand_get),
       on_block_only: on_block !== null,
+      pending: pending.length > 0,
     },
   };
 }

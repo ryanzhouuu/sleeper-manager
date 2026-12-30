@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/test/fixtures/trade-setup.json";
+import { PENDING_SETUP } from "@/test/pending";
 import { cueOf, cuesIn, withUntouchables } from "./cue";
 import { parseTradeSetup } from "./trade";
 
@@ -43,4 +44,17 @@ it("saved marks replace only the signed-in person's", () => {
       players.filter((p) => p.untouchable).map((p) => p.id),
     ),
   ).toEqual([["a"], ["x"]]);
+});
+
+it("saved marks reach the person's team in every version of the rosters", () => {
+  const setup = parseTradeSetup(PENDING_SETUP);
+
+  const { pending } = withUntouchables(setup, ["a"]);
+
+  for (const { teams } of pending.rosters)
+    expect(
+      teams.flatMap((team) =>
+        team.players.filter((p) => p.untouchable).map((p) => p.id),
+      ),
+    ).toEqual(["a"]);
 });

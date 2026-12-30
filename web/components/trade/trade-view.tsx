@@ -1,6 +1,7 @@
 /** The offer builder, the finder and league history share one league report. */
 import { LeagueHistory } from "./league-trades";
 import { cuesIn } from "@/lib/cue";
+import { countedTrades, shownSetup, usesPending } from "@/lib/pending";
 import { findAnalysis } from "@/lib/trade-draft";
 import {
   emptyFinder,
@@ -12,7 +13,11 @@ import { isSearching } from "@/lib/finder-session";
 import type { Offer } from "@/lib/multi-offer";
 import type { SavedReport } from "@/lib/league-trades";
 import { isUnfinished, type Analysis, type TradeSetup } from "@/lib/trade";
-import { selectedAnalysis, type TradeState } from "@/lib/trade-session";
+import {
+  selectedAnalysis,
+  usedPending,
+  type TradeState,
+} from "@/lib/trade-session";
 import type { Loaded } from "@/lib/loaded";
 import type { OpenedRun } from "@/lib/opened-run";
 import { Notice } from "../notice";
@@ -25,6 +30,7 @@ import { FaceOff } from "./headshots";
 import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
 import { MultiGrades } from "./multi-grades";
+import { PendingSwitch } from "./pending-switch";
 import { failure, Problem } from "./problem";
 import { RunBanner } from "./run-banner";
 import { ResultBlock } from "./trade-result";
@@ -46,9 +52,12 @@ export interface TradeHandlers {
   /** List one person's offers, or everyone's when empty. */
   onMember: (member: string) => void;
   onSelect: (analysis: Analysis) => void;
-  onAnalyze: (draft: Offer) => void;
+  /** Analyzing a saved offer again keeps to the rosters it used. */
+  onAnalyze: (draft: Offer, pending?: boolean) => void;
   /** Open an offer in the builder without analyzing it. */
-  onEdit: (draft: Offer) => void;
+  onEdit: (draft: Offer, pending?: boolean) => void;
+  /** Show rosters with or without pending trades. */
+  onPending: (on: boolean) => void;
   /** Show the signed-in person's marks after one was saved. */
   onUntouchables: (players: string[]) => void;
 }
@@ -90,13 +99,25 @@ export function TradeView({
     : ["offer", "league"];
   const view = views.find((key) => key === tab) ?? "offer";
   const chosen = finder.session.draft ?? emptyFinder(setup);
-  const search = usableSearch(chosen, setup);
+  const pending = usesPending(setup, state.pending);
+  const search = { ...usableSearch(chosen, setup), pending };
   const onDraft = (draft: FinderDraft) =>
     finder.onDraft(rememberLimit(draft, chosen, setup));
   const onFind = (draft: FinderDraft) => {
-    finder.onFind(usableSearch(draft, setup));
+    finder.onFind({ ...usableSearch(draft, setup), pending });
     onDraft(draft);
   };
+  const week = view === "finder" ? search.start_week : draft.start_week;
+  const shown = shownSetup(setup, week, pending);
+  const pendingSwitch = (
+    <PendingSwitch
+      setup={setup}
+      week={week}
+      on={pending}
+      onToggle={handlers.onPending}
+    />
+  );
+  const { searched } = finder.session;
   const selected = selectedAnalysis(state);
   const mine = setup.teams.find((team) => team.roster_id === setup.me);
   return (
@@ -136,8 +157,8 @@ export function TradeView({
       </div>
       {run ? <RunBanner run={run} setup={setup} /> : null}
       <GameLogs
-        teams={setup.teams}
-        cues={view === "league" ? undefined : cuesIn(setup.teams)}
+        teams={shown.teams}
+        cues={view === "league" ? undefined : cuesIn(shown.teams)}
       >
         {view === "league" ? (
           <LeagueHistory setup={setup} onReport={handlers.onReport} />
@@ -145,7 +166,8 @@ export function TradeView({
           <div className="trade-columns">
             <div className="column">
               <FinderForm
-                setup={setup}
+                setup={shown}
+                pendingSwitch={pendingSwitch}
                 draft={search}
                 message={finder.session.message}
                 searching={isSearching(finder.session)}
@@ -158,12 +180,16 @@ export function TradeView({
             </div>
             <div className="column trade-side">
               <FinderResults
-                setup={setup}
+                setup={
+                  searched
+                    ? shownSetup(setup, searched.start_week, searched.pending)
+                    : shown
+                }
                 session={{ ...finder.session, draft: search }}
                 onFilter={finder.onFilter}
                 onChoose={finder.onChoose}
-                onEdit={(draft) => {
-                  handlers.onEdit(draft);
+                onEdit={(draft, used) => {
+                  handlers.onEdit(draft, used);
                   handlers.onTab("offer");
                 }}
                 onFind={onFind}
@@ -175,7 +201,8 @@ export function TradeView({
           <div className="trade-columns">
             <div className="column">
               <OfferBlock
-                setup={setup}
+                setup={shown}
+                pendingSwitch={pendingSwitch}
                 draft={draft}
                 message={state.message}
                 submitting={state.submitting}
@@ -190,7 +217,12 @@ export function TradeView({
                   analysis={selected}
                   edited={
                     ("sides" in draft || "sides" in selected.request) &&
-                    !findAnalysis([selected], draft, setup)
+                    !findAnalysis(
+                      [selected],
+                      draft,
+                      setup,
+                      countedTrades(setup, draft.start_week, pending),
+                    )
                   }
                   setup={setup}
                   submitting={state.submitting}
@@ -228,10 +260,13 @@ function AnalysisBlock({
   submitting: boolean;
   stopped: string | null;
   onReload: () => void;
-  onAnalyze: (draft: Offer) => void;
+  onAnalyze: TradeHandlers["onAnalyze"];
 }) {
   const { result, request } = analysis;
-  const retry = () => onAnalyze(request);
+  const used = usedPending(request);
+  const shown = shownSetup(setup, request.start_week, used);
+  const again = (draft: Offer) => onAnalyze(draft, used);
+  const retry = () => again(request);
   const packages = packageNames(analysis, setup);
   return (
     <section className="block" id="analysis" aria-live="polite">
@@ -296,17 +331,17 @@ function AnalysisBlock({
         <MultiGrades
           result={result}
           request={request}
-          setup={setup}
+          setup={shown}
           submitting={submitting}
-          onAnalyze={onAnalyze}
+          onAnalyze={again}
         />
       ) : !("grades" in result) && !("sides" in request) ? (
         <ResultBlock
           result={result}
           request={request}
-          setup={setup}
+          setup={shown}
           submitting={submitting}
-          onAnalyze={onAnalyze}
+          onAnalyze={again}
         />
       ) : null}
     </section>

@@ -154,7 +154,7 @@ describe("submitTrade", () => {
   it("posts the draft from the signed-in team", async () => {
     fetchMock.mockResolvedValueOnce(Response.json(tradesFixture));
 
-    expect(await submitTrade(DRAFT)).toMatchObject({ status: "ok" });
+    expect(await submitTrade(DRAFT, true)).toMatchObject({ status: "ok" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/manage/api/trade");
@@ -166,13 +166,14 @@ describe("submitTrade", () => {
       their_drops: "y",
       returns: "x:2027-01-09,a:2027-01-02",
       start_week: "11",
+      pending: "true",
     });
   });
 
   it("names the first team only when it is someone else's", async () => {
     fetchMock.mockResolvedValueOnce(Response.json(tradesFixture));
 
-    await submitTrade({ ...DRAFT, my_roster_id: 4 });
+    await submitTrade({ ...DRAFT, my_roster_id: 4 }, false);
 
     const body = fetchMock.mock.calls[0][1].body as URLSearchParams;
     expect(body.get("my_roster_id")).toBe("4");

@@ -15,6 +15,7 @@ import type { TradeDraft, TradeSetup } from "@/lib/trade";
 import { isCurrent } from "@/lib/trade-draft";
 import { FITS, type FinderOffer, type FinderResult } from "@/lib/trade-finder";
 import { FinderOfferCard, FIT_LABELS } from "./finder-offer";
+import { PendingAssumed } from "./pending-switch";
 import { failure, Problem } from "./problem";
 
 export interface FinderResultsProps {
@@ -22,7 +23,8 @@ export interface FinderResultsProps {
   session: FinderSession;
   onFilter: (filter: FitFilter) => void;
   onChoose: (choice: Choice) => void;
-  onEdit: (draft: TradeDraft) => void;
+  /** Also says whether the search used pending trades. */
+  onEdit: (draft: TradeDraft, pending: boolean) => void;
   onFind: (draft: FinderDraft) => void;
   onReload: () => void;
 }
@@ -103,6 +105,7 @@ function Offers({
           them.
         </p>
       ) : null}
+      <PendingAssumed trades={result.pending} setup={props.setup} />
       {searched?.favor_recent ? (
         <p className="pick-detail">
           Favoring recent games in every projection and value.
@@ -215,7 +218,7 @@ function Browser({
         setup={setup}
         draft={offer.draft}
         favorRecent={session.searched?.favor_recent ?? false}
-        onEdit={onEdit}
+        onEdit={(draft) => onEdit(draft, session.searched?.pending ?? false)}
         onReload={onReload}
       />
     </>
@@ -228,7 +231,8 @@ function EditOffer({
   favorRecent,
   onEdit,
   onReload,
-}: Pick<FinderResultsProps, "setup" | "onEdit" | "onReload"> & {
+}: Pick<FinderResultsProps, "setup" | "onReload"> & {
+  onEdit: (draft: TradeDraft) => void;
   draft: TradeDraft;
   favorRecent: boolean;
 }) {

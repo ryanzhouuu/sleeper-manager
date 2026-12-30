@@ -8,6 +8,7 @@ import {
   type Offer,
 } from "@/lib/multi-offer";
 import { useState } from "react";
+import { pendingNotes } from "@/lib/pending";
 import { packageValue, type Report } from "@/lib/league-trades";
 import { sortPlayers, type Sort } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
@@ -190,13 +191,18 @@ function SendPlayer({
           .map((p) => {
             const cue = cueOf(p);
             return (
-              <option key={p.id} value={p.id}>
+              <option
+                key={p.id}
+                value={p.id}
+                disabled={p.leaving !== undefined}
+              >
                 {[
                   p.name,
                   report ? valueText(p.id, report) : "",
                   p.nba_team,
                   p.positions.join("/"),
                   p.reserve ? "reserve" : "",
+                  ...pendingNotes(p),
                   p.injury_status,
                   cue && CUE_LABELS[cue],
                 ]

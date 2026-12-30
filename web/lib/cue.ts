@@ -31,9 +31,8 @@ export function withUntouchables(
   setup: TradeSetup,
   players: string[],
 ): TradeSetup {
-  return {
-    ...setup,
-    teams: setup.teams.map((team) =>
+  const marked = (teams: TradeTeam[]) =>
+    teams.map((team) =>
       team.roster_id === setup.me
         ? {
             ...team,
@@ -43,6 +42,14 @@ export function withUntouchables(
             })),
           }
         : team,
-    ),
+    );
+  const rosters = setup.pending.rosters.map(({ week, teams }) => ({
+    week,
+    teams: marked(teams),
+  }));
+  return {
+    ...setup,
+    teams: marked(setup.teams),
+    pending: { ...setup.pending, rosters },
   };
 }

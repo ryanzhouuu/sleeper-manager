@@ -51,7 +51,10 @@ export function leagueTrades(start: boolean): Promise<Loaded<LeagueTrades>> {
   );
 }
 
-export function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
+export function submitTrade(
+  draft: Offer,
+  pending: boolean,
+): Promise<Loaded<Trades>> {
   const form = new URLSearchParams({
     ...("sides" in draft
       ? { mode: draft.mode, sides: JSON.stringify(draft.sides) }
@@ -69,6 +72,7 @@ export function submitTrade(draft: Offer): Promise<Loaded<Trades>> {
       .map(([player, date]) => `${player}:${date}`)
       .join(),
     start_week: String(draft.start_week),
+    pending: String(pending),
   });
   return load(() => request("/manage/api/trade", form), "trades", parseTrades);
 }

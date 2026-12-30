@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import leagueFixture from "@/test/fixtures/league-trades.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
+import { PENDING_SETUP, SWAP } from "@/test/pending";
 import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
+import { emptyFinder } from "@/lib/finder-draft";
 import { idleFinder } from "@/test/finder-controls";
 import { openRun, parseRun } from "@/lib/opened-run";
 import { LOADING, type TradeState } from "@/lib/trade-session";
@@ -23,6 +25,7 @@ const handlers = {
   onAnalyze: vi.fn(),
   onEdit: vi.fn(),
   onUntouchables: vi.fn(),
+  onPending: vi.fn(),
   finder: idleFinder,
 };
 
@@ -39,6 +42,7 @@ function render(changes: Partial<TradeState>, tab?: string): string {
     member: "",
     opened: null,
     stopped: null,
+    pending: true,
     ...changes,
   };
   return renderToStaticMarkup(
@@ -522,6 +526,92 @@ describe("tabs", () => {
     expect(row.indexOf('aria-label="settings"')).toBeLessThan(
       row.indexOf('aria-label="how to read this"'),
     );
+  });
+});
+
+describe("pending trades", () => {
+  const league = parseTradeSetup({ ...PENDING_SETUP, finder_enabled: true });
+  const draft = emptyDraft(league);
+
+  /** Each picker's players, as the page shows them. */
+  function pickers(html: string): string[] {
+    return html
+      .split('aria-label="players from ')
+      .slice(1)
+      .map((picker) => picker.slice(0, picker.indexOf("</ul>")));
+  }
+
+  it("swap both rosters in the offer builder", () => {
+    const [mine, theirs] = pickers(render({ setup: league, draft }));
+
+    expect(mine).toContain("Jaren Jackson Jr.");
+    expect(mine).not.toContain("Bench Guard");
+    expect(theirs).toContain("Bench Guard");
+    const off = render({ setup: league, draft, pending: false });
+    expect(pickers(off)[0]).toContain("Bench Guard");
+    expect(withoutDialog(off)).not.toContain("leaving week");
+  });
+
+  it("swap the searching team's roster in the finder", () => {
+    const [mine] = pickers(render({ setup: league, draft }, "finder"));
+
+    expect(mine).toContain("Jaren Jackson Jr.");
+    expect(mine).toContain("leaving week 13");
+    expect(mine).not.toContain("Bench Guard");
+  });
+
+  it("leave a picked player in the search once he is not on the team", () => {
+    const session = {
+      ...idleFinder.session,
+      draft: { ...emptyFinder(league), give: ["x"] },
+    };
+    const page = (pending: boolean) =>
+      renderToStaticMarkup(
+        <TradeView
+          state={{ ...LOADING, phase: "ready", setup: league, draft, pending }}
+          tab="finder"
+          {...handlers}
+          finder={{ ...idleFinder, session }}
+        />,
+      ).replaceAll("<!-- -->", "");
+
+    expect(page(true)).not.toContain("changed teams");
+    expect(page(false)).toContain("Jaren Jackson Jr. changed teams.");
+  });
+
+  it("follow the start week", () => {
+    const later = { ...draft, start_week: 13 };
+    const html = render({ setup: league, draft: later });
+
+    expect(pickers(html)[0]).toContain("No Estimate");
+    expect(html).toContain("2 included");
+    expect(withoutDialog(html)).not.toContain("not included");
+  });
+
+  it("have a switch where rosters are picked, and only when there are any", () => {
+    const label = "with pending trades";
+
+    expect(render({ setup: league, draft })).toContain(label);
+    expect(render({ setup: league, draft }, "finder")).toContain(label);
+    expect(render({ setup: league, draft }, "league")).not.toContain(label);
+    expect(render({})).not.toContain(label);
+  });
+
+  it("are named beside the result that assumes them", () => {
+    const done = finishedPair();
+    const saved = { ...done, result: { ...done.result, pending: [SWAP] } };
+    const html = render({ analyses: [saved], selectedId: done.id });
+
+    expect(html).toContain("assumes 1 pending trade<");
+    expect(html).toContain("Bench Guard");
+    expect(select(done.id)).not.toContain("assumes 1");
+  });
+
+  it("keep marks on the roster Sleeper has now", () => {
+    const html = render({ setup: league, draft });
+    const list = html.slice(html.indexOf('class="mark-list"'));
+
+    expect(list.slice(0, list.indexOf("</ul>"))).toContain("Bench Guard");
   });
 });
 

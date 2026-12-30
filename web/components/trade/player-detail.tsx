@@ -1,11 +1,13 @@
+import { pendingNotes } from "@/lib/pending";
 import type { TradePlayer } from "@/lib/trade";
 
-/** Team, positions and injury status in one quiet line. */
+/** Team, positions, pending moves and injury status in one quiet line. */
 export function PlayerDetail({ player }: { player: TradePlayer }) {
   const detail = [
     player.nba_team,
     player.positions.join("/"),
     player.reserve ? "reserve" : null,
+    ...pendingNotes(player),
   ].filter(Boolean);
   return (
     <span className="pick-detail">

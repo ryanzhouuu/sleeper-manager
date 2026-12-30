@@ -43,6 +43,11 @@ export function ExplainDialog({
         </dd>
         <dt>trade block</dt>
         <dd>A player his manager has listed in Sleeper.</dd>
+        <dt>pending trades</dt>
+        <dd>
+          Trades still in review. Turn them on to use the rosters they would
+          leave.
+        </dd>
         <dt>net value</dt>
         <dd>
           Value received minus value sent. Each player is priced separately, so

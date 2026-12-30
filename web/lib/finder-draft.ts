@@ -12,6 +12,8 @@ export interface FinderDraft extends FinderSettings {
   start_week: number;
   give: string[];
   get: string[];
+  /** Search the rosters that pending trades would leave. */
+  pending: boolean;
 }
 
 export function emptyFinder(
@@ -26,6 +28,7 @@ export function emptyFinder(
     expand,
     favor_recent,
     on_block_only,
+    pending: false,
   };
 }
 
@@ -43,7 +46,7 @@ export function chooseSearcher(
   id: number,
 ): FinderDraft {
   const { their_roster_id, start_week, get } = draft;
-  const { expand, favor_recent, on_block_only } = draft;
+  const { expand, favor_recent, on_block_only, pending } = draft;
   const next = {
     ...searcher(setup, id),
     their_roster_id,
@@ -53,6 +56,7 @@ export function chooseSearcher(
     expand,
     favor_recent,
     on_block_only,
+    pending,
   };
   return their_roster_id === id ? chooseOpponent(next, null) : next;
 }
@@ -197,6 +201,7 @@ export function finderForm(draft: FinderDraft): URLSearchParams {
     favor_recent: String(draft.favor_recent),
     on_block_only: String(draft.on_block_only),
     start_week: String(draft.start_week),
+    pending: String(draft.pending),
   });
 }
 

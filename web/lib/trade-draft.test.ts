@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
+import { SAVED_SWAP, SWAP } from "@/test/pending";
 import { parseTrades, parseTradeSetup } from "./trade";
 import {
   chooseFirstTeam,
@@ -95,11 +96,27 @@ it("drops players who left when rosters are reloaded", () => {
 });
 
 it("finds the saved analysis for a draft", () => {
-  expect(findAnalysis(analyses, analyses[2].request, setup)?.id).toBe("gone1");
-  expect(findAnalysis(analyses, full, setup)).toBeUndefined();
+  const { request } = analyses[2];
+
+  expect(findAnalysis(analyses, request, setup, [])?.id).toBe("gone1");
+  expect(findAnalysis(analyses, full, setup, [])).toBeUndefined();
   expect(
-    findAnalysis(analyses, { ...analyses[2].request, my_roster_id: 4 }, setup),
+    findAnalysis(analyses, { ...request, my_roster_id: 4 }, setup, []),
   ).toBeUndefined();
+});
+
+it("matches only an analysis that counted the same pending trades", () => {
+  const { request } = analyses[2];
+  const saved = [
+    { ...analyses[2], request: { ...request, pending: [SAVED_SWAP] } },
+  ];
+
+  expect(findAnalysis(saved, request, setup, [SWAP])?.id).toBe("gone1");
+  expect(findAnalysis(saved, request, setup, [])).toBeUndefined();
+  expect(
+    findAnalysis(saved, request, setup, [{ ...SWAP, week: 12 }]),
+  ).toBeUndefined();
+  expect(findAnalysis(analyses, request, setup, [SWAP])).toBeUndefined();
 });
 
 it("keeps small projected changes visible without signing zero", () => {
@@ -119,5 +136,5 @@ it("matches a saved offer that names the signed-in person's team", () => {
     { ...analyses[2], request: { ...analyses[2].request, my_roster_id: 6 } },
   ];
 
-  expect(findAnalysis(saved, analyses[2].request, setup)?.id).toBe("gone1");
+  expect(findAnalysis(saved, analyses[2].request, setup, [])?.id).toBe("gone1");
 });

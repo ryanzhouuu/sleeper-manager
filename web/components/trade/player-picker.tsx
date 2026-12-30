@@ -47,7 +47,10 @@ export function PlayerPicker({
                 type="button"
                 className="pick"
                 aria-pressed={picked}
-                disabled={!picked && (full || blocked(player))}
+                disabled={
+                  !picked &&
+                  (full || player.leaving !== undefined || blocked(player))
+                }
                 onClick={() => onToggle(player.id)}
               >
                 <span className="player-name">

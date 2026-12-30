@@ -11,6 +11,7 @@ import {
 } from "@/lib/trade-finder";
 import finderFixture from "@/test/fixtures/trade-finder.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
+import { LATER, SWAP } from "@/test/pending";
 import { FinderResults } from "./finder-results";
 
 const job = parseFinder(finderFixture);
@@ -198,6 +199,23 @@ describe("results that favor recent games", () => {
     expect(html).toContain("These offers are for an earlier search");
     expect(render({ draft: recent })).not.toContain("Favoring recent games");
     expect(render({ draft: recent })).not.toContain("The builder does not");
+  });
+});
+
+describe("results that used pending trades", () => {
+  it("say so and name everyone, whatever the rosters show now", () => {
+    const html = render(finished({ pending: [SWAP, LATER] }));
+
+    expect(html).toContain("assumes 2 pending trades");
+    expect(html).toContain("Bench Guard");
+    expect(html).toContain("processes week 13");
+    expect(render()).not.toContain("pending trade");
+  });
+
+  it("are for an earlier search once the switch changes", () => {
+    expect(render({ draft: { ...searched, pending: true } })).toContain(
+      "These offers are for an earlier search.",
+    );
   });
 });
 

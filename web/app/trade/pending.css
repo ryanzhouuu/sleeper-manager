@@ -1,0 +1,14 @@
+.pending-trades {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.pending-list {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+}
+
+.pending-list p {
+  overflow-wrap: anywhere;
+}

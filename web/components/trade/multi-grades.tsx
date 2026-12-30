@@ -3,6 +3,7 @@ import type { MultiDraft, MultiResult } from "@/lib/multi-offer";
 import type { TradeSetup } from "@/lib/trade";
 import { Delta } from "./delta";
 import { Assumed, GradeEvidence, GradeRange } from "./grade-evidence";
+import { PendingAssumed } from "./pending-switch";
 import { reserveMove } from "./sides";
 import { AssumptionsForm } from "./trade-result";
 import { OfferValues } from "./trade-summary";
@@ -23,6 +24,7 @@ export function MultiGrades({
   const { grades, player_values: values } = result;
   return (
     <>
+      <PendingAssumed trades={result.pending} setup={setup} />
       <div>
         {grades.map((grade) => {
           const overall = grade.periods.find((p) => p.key === "all")!;

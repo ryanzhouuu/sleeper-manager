@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
+import { PENDING_SETUP, SAVED_SWAP } from "@/test/pending";
 import type { Loaded } from "./loaded";
 import { parseTrades, parseTradeSetup, type Trades } from "./trade";
+import type { PendingRef } from "./pending";
+import { emptyDraft } from "./trade-draft";
 import {
   LOADING,
   selectedAnalysis,
   unlisted,
+  withDraft,
+  withEdited,
   withOpened,
+  withPending,
   withChosen,
   withLoaded,
   withMember,
@@ -22,6 +28,14 @@ const ready = withLoaded(
   { status: "ok", data: setup },
   { status: "ok", data: trades },
 );
+const pendingSetup = {
+  status: "ok",
+  data: parseTradeSetup(PENDING_SETUP),
+} as const;
+const stacked = withLoaded(LOADING, pendingSetup, {
+  status: "ok",
+  data: trades,
+});
 const none: Loaded<Trades> = {
   status: "ok",
   data: { ...trades, analyses: [] },
@@ -144,5 +158,97 @@ describe("a trade session", () => {
     expect(
       unlisted(withOpened(open, { ...trades.analyses[1], id: "elsewhere" })),
     ).toBeNull();
+  });
+});
+
+describe("switching pending trades", () => {
+  const [, offer] = trades.analyses;
+  const loaded = { status: "ok", data: trades } as const;
+  const picked = withDraft(stacked, {
+    ...emptyDraft(pendingSetup.data),
+    give: ["a", "x"],
+    get: ["b"],
+  });
+
+  it("starts on, with the arriving player on offer", () => {
+    expect(stacked.pending).toBe(true);
+    expect(picked.draft).toMatchObject({ give: ["a", "x"], get: ["b"] });
+  });
+
+  it("drops players who are not on the rosters it shows", () => {
+    expect(withPending(picked, false)).toMatchObject({
+      pending: false,
+      draft: { give: ["a"], get: [] },
+    });
+  });
+
+  it("keeps an arriving player when rosters reload", () => {
+    const off = withPending(picked, false);
+
+    expect(withLoaded(picked, pendingSetup, loaded).draft).toEqual(
+      picked.draft,
+    );
+    expect(withLoaded(off, pendingSetup, loaded).pending).toBe(false);
+  });
+
+  it("drops an arriving player when the trade starts before he arrives", () => {
+    const later = parseTradeSetup({
+      ...PENDING_SETUP,
+      pending: {
+        trades: [{ ...PENDING_SETUP.pending.trades[0], week: 12 }],
+        rosters: [{ ...PENDING_SETUP.pending.rosters[0], week: 12 }],
+      },
+    });
+    const state = { ...stacked, setup: later };
+    const draft = { ...picked.draft!, start_week: 12 };
+
+    expect(withDraft(state, draft).draft).toMatchObject({ give: ["a", "x"] });
+    expect(withDraft(state, { ...draft, start_week: 11 }).draft).toMatchObject({
+      give: ["a"],
+      get: [],
+    });
+  });
+
+  it("follows an opened offer when its week has pending trades", () => {
+    const at = (start_week: number, pending?: PendingRef[]) => ({
+      ...offer,
+      request: {
+        ...offer.request,
+        start_week,
+        ...(pending ? { pending } : {}),
+      },
+    });
+    const off = withPending(stacked, false);
+
+    expect(withOpened(off, at(11, [SAVED_SWAP])).pending).toBe(true);
+    expect(withOpened(stacked, at(11)).pending).toBe(false);
+    expect(withOpened(ready, at(11)).pending).toBe(true);
+    expect(withOpened(stacked, at(10)).pending).toBe(true);
+  });
+
+  it("edits a found offer on the rosters its search used", () => {
+    const draft = { ...picked.draft!, give: ["a"], get: ["b"] };
+    const off = withPending(stacked, false);
+
+    expect(withEdited(off, draft, true)).toMatchObject({
+      pending: true,
+      selectedId: null,
+      draft: { give: ["a"], get: ["b"] },
+    });
+    expect(withEdited(stacked, draft, false).pending).toBe(false);
+    expect(withEdited(off, draft).pending).toBe(false);
+  });
+
+  it("finds a submitted offer though the list of trades has changed", () => {
+    const { request } = offer;
+    const pending = [{ ...SAVED_SWAP, id: "new" }];
+    const answer = {
+      ...trades,
+      analyses: [{ ...offer, request: { ...request, pending } }],
+    };
+
+    expect(
+      withSubmitted(stacked, request, { status: "ok", data: answer }),
+    ).toMatchObject({ selectedId: "done1", message: null });
   });
 });

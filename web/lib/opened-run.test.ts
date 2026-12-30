@@ -52,7 +52,15 @@ describe("opening a saved run", () => {
       expand: true,
       favor_recent: true,
       on_block_only: false,
+      pending: false,
     });
+  });
+
+  it("restores whether a search used pending trades", () => {
+    const run = search({ pending: [SAVED_SWAP] });
+
+    if (run.tool !== "search") throw new Error("Expected a search");
+    expect(run.draft.pending).toBe(true);
   });
 
   it.each([

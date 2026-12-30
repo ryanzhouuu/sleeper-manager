@@ -96,6 +96,7 @@ function render(offer: MultiDraft) {
         member: "",
         opened: null,
         stopped: null,
+        pending: true,
       }}
       onReload={vi.fn()}
       onDraft={vi.fn()}
@@ -106,6 +107,7 @@ function render(offer: MultiDraft) {
       onReport={vi.fn()}
       onEdit={vi.fn()}
       onUntouchables={vi.fn()}
+      onPending={vi.fn()}
       finder={idleFinder}
     />,
   );
@@ -140,9 +142,9 @@ it("round trips next to two-team offers and matches by destination", () => {
   const mixed = { ...data, analyses: [...trades.analyses, ...data.analyses] };
   const parsed = parseTrades(mixed);
   expect(parseTrades(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
-  expect(findAnalysis(parsed.analyses, draft, setup)?.id).toBe("three");
+  expect(findAnalysis(parsed.analyses, draft, setup, [])?.id).toBe("three");
   expect(
-    findAnalysis(parsed.analyses, routePlayer(draft, "z", 7, 6), setup),
+    findAnalysis(parsed.analyses, routePlayer(draft, "z", 7, 6), setup, []),
   ).toBeUndefined();
 });
 
@@ -168,13 +170,14 @@ it("submits a single offer and preserves each drop and return date", async () =>
     const offer = structuredClone(draft);
     offer.sides[0].drops = ["b"];
     offer.returns.z = "2027-01-09";
-    expect(await submitTrade(offer)).toMatchObject({ status: "ok" });
+    expect(await submitTrade(offer, false)).toMatchObject({ status: "ok" });
     const body = fetchMock.mock.calls[0][1].body as URLSearchParams;
     expect(Object.fromEntries(body)).toEqual({
       mode: "multi",
       start_week: "11",
       sides: JSON.stringify(offer.sides),
       returns: "z:2027-01-09",
+      pending: "false",
     });
   } finally {
     vi.unstubAllGlobals();
