@@ -26,7 +26,12 @@ from sleeper_manager.integrations.nba.identity import (
 from sleeper_manager.integrations.nba.mapping import normalize_team
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.history import Transaction, transactions
-from sleeper_manager.trades.league import player_name, team_rosters
+from sleeper_manager.trades.league import (
+    player_name,
+    reserve_allowed,
+    roster_limits,
+    team_rosters,
+)
 from sleeper_manager.trades.models import (
     LeagueValues,
     Offer,
@@ -56,16 +61,6 @@ FREE_AGENT_COUNT = 60
 ASSUMED_ABSENCE = timedelta(days=14)
 PLAYOFF_WEEKS = 3
 _BENCH_SLOTS = frozenset({"BN", "IR"})
-_RESERVE_SETTINGS = {
-    "Out": "reserve_allow_out",
-    "Doubtful": "reserve_allow_doubtful",
-    "DTD": "reserve_allow_dtd",
-    "GTD": "reserve_allow_dtd",
-    "Sus": "reserve_allow_sus",
-    "SUS": "reserve_allow_sus",
-    "NA": "reserve_allow_na",
-    "DNR": "reserve_allow_dnr",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +169,7 @@ def trade_inputs(
     """Normalize one offer's teams over projections that already cover the league."""
     free_agents, outlooks, market = projected
     league = sources.league
+    active_limit, reserve_limit = roster_limits(league)
     rostered = [player for team in participants for player in roster_players(team)]
     return TradeInputs(
         mine=participants[0],
@@ -183,14 +179,16 @@ def trade_inputs(
         free_agents=free_agents,
         outlooks=outlooks,
         names=names,
-        reserve_eligible=frozenset(p for p in rostered if _reserve_allowed(p, sources)),
+        reserve_eligible=frozenset(
+            p for p in rostered if reserve_allowed(p, sources.catalog, league)
+        ),
         games=games_by_week(
             sources.slow.schedules, weeks=weeks, current_week=sources.week, now=now
         ),
         slots=starting_slots(sources),
         market=market,
-        active_limit=sum(slot != "IR" for slot in league["roster_positions"]),
-        reserve_limit=int(league["settings"].get("reserve_slots") or 0),
+        active_limit=active_limit,
+        reserve_limit=reserve_limit,
         weeks=weeks,
         playoff_start=int(league["settings"]["playoff_week_start"]),
         warnings=missing_estimates(rostered, outlooks[LevelSource.BLEND], names),
@@ -321,12 +319,6 @@ def _return_dates(
         elif out:
             returns[player] = (today + ASSUMED_ABSENCE, "assumed")
     return returns
-
-
-def _reserve_allowed(player: str, sources: Sources) -> bool:
-    status = sources.catalog.get(player, {}).get("injury_status")
-    setting = _RESERVE_SETTINGS.get(status) if isinstance(status, str) else None
-    return setting is not None and bool(sources.league["settings"].get(setting))
 
 
 __all__ = (

@@ -6,6 +6,17 @@ from typing import Any
 
 from sleeper_manager.trades.models import TeamRoster, TradeSide
 
+_RESERVE_SETTINGS = {
+    "Out": "reserve_allow_out",
+    "Doubtful": "reserve_allow_doubtful",
+    "DTD": "reserve_allow_dtd",
+    "GTD": "reserve_allow_dtd",
+    "Sus": "reserve_allow_sus",
+    "SUS": "reserve_allow_sus",
+    "NA": "reserve_allow_na",
+    "DNR": "reserve_allow_dnr",
+}
+
 
 def player_name(player: str, catalog: Mapping[str, Mapping[str, Any]]) -> str:
     record = catalog.get(player, {})
@@ -97,11 +108,28 @@ def pickup_order(
     ), "Pickups use current Sleeper waiver order."
 
 
+def reserve_allowed(
+    player: str, catalog: Mapping[str, Mapping[str, Any]], league: Mapping[str, Any]
+) -> bool:
+    """Whether this player's injury status may use a reserve spot in this league."""
+    status = catalog.get(player, {}).get("injury_status")
+    setting = _RESERVE_SETTINGS.get(status) if isinstance(status, str) else None
+    return setting is not None and bool(league["settings"].get(setting))
+
+
+def roster_limits(league: Mapping[str, Any]) -> tuple[int, int]:
+    """Active and reserve spots."""
+    active = sum(slot != "IR" for slot in league["roster_positions"])
+    return active, int(league["settings"].get("reserve_slots") or 0)
+
+
 __all__ = (
     "TeamOwner",
     "owned_roster_id",
     "pickup_order",
     "player_name",
+    "reserve_allowed",
+    "roster_limits",
     "team_names",
     "team_owners",
     "team_rosters",

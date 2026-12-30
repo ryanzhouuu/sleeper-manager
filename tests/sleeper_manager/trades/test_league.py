@@ -1,6 +1,14 @@
 """Team owners and names come from Sleeper's rosters and users."""
 
-from sleeper_manager.trades.league import TeamOwner, team_names, team_owners
+import pytest
+
+from sleeper_manager.trades.league import (
+    TeamOwner,
+    reserve_allowed,
+    roster_limits,
+    team_names,
+    team_owners,
+)
 
 ROSTERS = [
     {"roster_id": 6, "owner_id": "U", "players": []},
@@ -29,3 +37,26 @@ def test_team_names_reach_co_owners() -> None:
         "W": "them",
         "gone": "Team 8",
     }
+
+
+@pytest.mark.parametrize(
+    ("status", "allowed"), (("Out", True), ("DNR", False), ("Healthy", False), (None, False))
+)
+def test_reserve_follows_the_leagues_settings(status: str | None, allowed: bool) -> None:
+    league = {"settings": {"reserve_allow_out": 1, "reserve_allow_dnr": 0}}
+
+    assert reserve_allowed("a", {"a": {"injury_status": status}}, league) is allowed
+    assert not reserve_allowed("unknown", {}, league)
+
+
+def test_reserve_spots_do_not_count_as_active() -> None:
+    positions = ["PG", "UTIL", "BN", "IR"]
+
+    assert roster_limits({"roster_positions": positions, "settings": {"reserve_slots": 2}}) == (
+        3,
+        2,
+    )
+    assert roster_limits({"roster_positions": positions, "settings": {"reserve_slots": None}}) == (
+        3,
+        0,
+    )
