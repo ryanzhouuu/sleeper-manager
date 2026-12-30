@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 from sleeper_manager.cloudflare.access import Viewer, denied
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
 from sleeper_manager.cloudflare.pending_rosters import read_pending, with_leaving
+from sleeper_manager.cloudflare.pending_routes import PENDING_POST, change_pending
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.cloudflare.trade_forms import read_offer, read_search, start_week, uses_pending
 from sleeper_manager.cloudflare.trade_setup import (
@@ -39,7 +40,7 @@ from sleeper_manager.trades.pending import with_rosters
 from sleeper_manager.trades.pending_trade import PendingTrade
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
-TRADE_POSTS = frozenset({"/manage/trade", UNTOUCHABLES_POST})
+TRADE_POSTS = frozenset({"/manage/trade", UNTOUCHABLES_POST, PENDING_POST})
 WARM_SIGNAL = "warm"
 """Queue message that starts the compute Worker's container before a trade is picked."""
 GAME_LOG = "/manage/game-log"
@@ -59,6 +60,8 @@ async def trades(
     member = viewer.member
     if member is None or not member.approved or (path == TRADE_FINDER and not member.can_search):
         return denied(viewer)
+    if path == PENDING_POST and not member.commissioner:
+        return denied(viewer)
     if path == GAME_LOG:
         return await _game_log(str(request.url), env, fetcher, now=now)
     if path == TRADE_FINDER:
@@ -76,6 +79,8 @@ async def trades(
         return _rejected("Reload the page and try again.")
     if path == UNTOUCHABLES_POST:
         return await save_untouchable(values, env, fetcher, member, now=now)
+    if path == PENDING_POST:
+        return await change_pending(values, env, fetcher, now=now)
     if values.get("mode") == "league_values":
         await _enqueue(_league_values(env), env, env.TRADE_QUEUE, now)
         return await _history(env, now)
