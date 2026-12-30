@@ -18,6 +18,7 @@ import { OPENED_SEARCH } from "@/test/runs";
 import { member } from "@/test/viewers";
 import { forwardControl } from "./control-backend";
 import { parseRun } from "./opened-run";
+import { parseTrades } from "./trade";
 import { parseFinder } from "./trade-finder";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -394,7 +395,12 @@ describe("server-to-Worker controls", () => {
       {},
     ],
     [setupGet, "/manage/trade-setup", setupFixture, { you: 6 }],
-    [tradesGet, "/manage/trades", tradesFixture, {}],
+    [
+      tradesGet,
+      "/manage/trades",
+      tradesFixture,
+      { analyses: parseTrades(tradesFixture).analyses },
+    ],
   ])("reads trade documents: %#", async (get, path, document, added) => {
     fetchMock.mockResolvedValue(Response.json(document));
 

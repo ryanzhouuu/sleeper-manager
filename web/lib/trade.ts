@@ -3,6 +3,14 @@ import type { RanBy } from "./format";
 import { exchangeIssue, type Offer, type MultiResult } from "./multi-offer";
 import { savedReport, type SavedReport } from "./league-trades";
 import {
+  parsePending,
+  pendingField,
+  usedTrades,
+  type PendingRef,
+  type PendingTrade,
+  type PendingTrades,
+} from "./pending";
+import {
   assumption,
   boolean,
   change,
@@ -18,6 +26,7 @@ import {
   row,
   schemaOne,
   side,
+  team,
   teamGrade,
   text,
   type ESTIMATE_KEYS,
@@ -68,6 +77,10 @@ export interface TradePlayer extends NamedPlayer {
   untouchable: boolean;
   /** His own team lists him on its Sleeper trade block. */
   on_block: boolean;
+  /** Set only on shown rosters: he arrived in a pending trade. */
+  pending?: true;
+  /** Set only on shown rosters: the week a later pending trade moves him. */
+  leaving?: number;
 }
 
 export interface TradeTeam {
@@ -90,6 +103,7 @@ export interface TradeSetup {
   /** Whether this person can search. */
   finder_enabled?: boolean;
   teams: TradeTeam[];
+  pending: PendingTrades;
 }
 
 /** Field names match the Worker's form and the saved request. */
@@ -103,6 +117,8 @@ export interface TradeDraft {
   their_drops: string[];
   returns: Record<string, string>;
   start_week: number;
+  /** The trades in review that a saved request counted. */
+  pending?: PendingRef[];
 }
 
 interface Change {
@@ -158,6 +174,8 @@ export interface TradeResult {
   };
   their_change: Change;
   warnings: string[];
+  /** The trades in review this result assumes. */
+  pending: PendingTrade[];
 }
 
 export interface TradeRefusal {
@@ -214,6 +232,7 @@ function parseResult(
     start_week: number(found.start_week),
     warnings: list(found.warnings, text),
     assumptions: list(found.assumptions, assumption),
+    pending: usedTrades(found.pending),
   };
   if ("sides" in request) {
     const grades = list(found.grades, teamGrade);
@@ -272,6 +291,7 @@ export function parseDraft(value: unknown): Offer {
       Object.entries(row(request.returns)).map(([id, date]) => [id, day(date)]),
     ),
     start_week: number(request.start_week),
+    ...pendingField(request.pending),
   };
   if (request.mode === "multi") {
     const sides = list(request.sides, (item) => {
@@ -346,24 +366,7 @@ export function parseTradeSetup(value: unknown): TradeSetup {
   const document = row(value);
   if (document.status !== "trade_setup") throw new Error("Unknown document");
   const me = number(document.me);
-  const teams = list(document.teams, (item) => {
-    const team = row(item);
-    return {
-      ...side(team),
-      players: list(team.players, (entry) => {
-        const player = row(entry);
-        return {
-          ...named(player),
-          positions: list(player.positions, text),
-          nba_team: nullable(player.nba_team, text),
-          injury_status: nullable(player.injury_status, text),
-          reserve: boolean(player.reserve),
-          untouchable: boolean(player.untouchable),
-          on_block: boolean(player.on_block),
-        };
-      }),
-    };
-  });
+  const teams = list(document.teams, team);
   if (!teams.some((team) => team.roster_id === me))
     throw new Error("Unknown team");
   return {
@@ -378,6 +381,7 @@ export function parseTradeSetup(value: unknown): TradeSetup {
       ? {}
       : { finder_enabled: boolean(document.finder_enabled) }),
     teams,
+    pending: parsePending(document.pending),
   };
 }
 

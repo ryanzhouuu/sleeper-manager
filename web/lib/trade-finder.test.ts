@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import finderFixture from "@/test/fixtures/trade-finder.json";
+import { SWAP } from "@/test/pending";
 import { parseFinder, type FinderResult } from "./trade-finder";
 
 const queued = {
@@ -37,6 +38,17 @@ describe("parseFinder", () => {
     expect(result.offers[0].grades[0].simulations.total).toBe(200);
     expect(result).toMatchObject({ verified: 8, incomplete: false });
     expect(result.player_values.trade_values?.a).toBe(36);
+  });
+
+  it("reads the pending trades a search used", () => {
+    const job = damaged((job) => {
+      Object.assign(job.result, { pending: [SWAP] });
+    });
+    const parsed = parseFinder(job);
+
+    expect(parsed.result).toMatchObject({ pending: [SWAP] });
+    expect(parseFinder(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
+    expect(parseFinder(finderFixture).result).toMatchObject({ pending: [] });
   });
 
   it("names the searching team when an offer leaves it out", () => {

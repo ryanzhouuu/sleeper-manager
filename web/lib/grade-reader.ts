@@ -6,6 +6,7 @@ import type {
   ReturnAssumption,
   RosterMoves,
   TradeResult,
+  TradeTeam,
 } from "./trade";
 
 export const PERIOD_KEYS = ["next_two", "regular", "playoffs", "all"] as const;
@@ -121,6 +122,26 @@ function reserve(value: unknown): NonNullable<RosterMoves["reserve"]> {
 export function side(value: unknown): { roster_id: number; name: string } {
   const team = row(value);
   return { roster_id: number(team.roster_id), name: text(team.name) };
+}
+
+/** A fantasy team with everyone on its roster. */
+export function team(value: unknown): TradeTeam {
+  const found = row(value);
+  return {
+    ...side(found),
+    players: list(found.players, (entry) => {
+      const player = row(entry);
+      return {
+        ...named(player),
+        positions: list(player.positions, text),
+        nba_team: nullable(player.nba_team, text),
+        injury_status: nullable(player.injury_status, text),
+        reserve: boolean(player.reserve),
+        untouchable: boolean(player.untouchable),
+        on_block: boolean(player.on_block),
+      };
+    }),
+  };
 }
 
 /** Ties count toward the denominator, never as gains or losses. */

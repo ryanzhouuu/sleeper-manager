@@ -13,6 +13,7 @@ import {
   text,
 } from "./grade-reader";
 import type { MultiResult, TeamGrade } from "./multi-offer";
+import { usedTrades } from "./pending";
 import { parseDraft, parseRefusal, STATES } from "./trade";
 import type { Analysis, TradeDraft, TradeRefusal, TradeResult } from "./trade";
 
@@ -37,7 +38,12 @@ export interface FinderOffer extends Pick<
 
 export interface FinderResult extends Pick<
   MultiResult,
-  "schema" | "computed_at" | "start_week" | "warnings" | "player_values"
+  | "schema"
+  | "computed_at"
+  | "start_week"
+  | "warnings"
+  | "player_values"
+  | "pending"
 > {
   data_from: string;
   screened: number;
@@ -107,6 +113,7 @@ function parseOutcome(value: unknown): FinderResult | TradeRefusal {
     verified,
     incomplete: boolean(found.incomplete),
     offers,
+    pending: usedTrades(found.pending),
   };
 }
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import finderFixture from "@/test/fixtures/trade-finder.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
+import { SAVED_SWAP, SWAP } from "@/test/pending";
 import { OPENED_OFFER, OPENED_SEARCH } from "@/test/runs";
 import { finderForm } from "./finder-draft";
 import { fetchRun, openRun, parseRun, runTitleOf } from "./opened-run";
@@ -93,6 +94,21 @@ describe("opening a saved run", () => {
       expect(parseRun(passed)).toEqual(parseRun(document));
     }
     expect(parseRun(OPENED_SEARCH)).not.toHaveProperty("search.request.mode");
+  });
+
+  it("keeps the pending trades a search used", () => {
+    const document = structuredClone(OPENED_SEARCH);
+    Object.assign(document.search.request, { pending: [SAVED_SWAP] });
+    const parsed = parseRun(document);
+
+    const { id, week, sides } = SWAP;
+    expect(parsed).toMatchObject({
+      search: { request: { pending: [{ id, week, sides }] } },
+    });
+    expect(parseRun(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
+    expect(parseRun(OPENED_SEARCH)).not.toHaveProperty(
+      "search.request.pending",
+    );
   });
 
   it("rejects a run without its result or request", () => {

@@ -2,7 +2,10 @@
 import type { Side } from "./league-trades";
 import type { TradeDraft, TradeResult, TradeSetup } from "./trade";
 
-export interface MultiDraft extends Pick<TradeDraft, "returns" | "start_week"> {
+export interface MultiDraft extends Pick<
+  TradeDraft,
+  "returns" | "start_week" | "pending"
+> {
   mode: "multi";
   sides: (Side & { drops: string[] })[];
 }
@@ -27,6 +30,7 @@ export interface MultiResult extends Pick<
   | "start_week"
   | "warnings"
   | "assumptions"
+  | "pending"
 > {
   grades: TeamGrade[];
   player_values: NonNullable<TradeResult["player_values"]>;

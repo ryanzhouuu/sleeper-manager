@@ -67,5 +67,6 @@
         }
       ]
     }
-  ]
+  ],
+  "pending": { "trades": [], "rosters": [] }
 }

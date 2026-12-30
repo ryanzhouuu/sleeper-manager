@@ -4,6 +4,7 @@ import type { FinderDraft } from "./finder-draft";
 import type { RanBy } from "./format";
 import { boolean, list, nullable, number, row, text } from "./grade-reader";
 import { read, type Loaded } from "./loaded";
+import { pendingField } from "./pending";
 import {
   parseAnalysis,
   ranByList,
@@ -62,6 +63,7 @@ function searchRequest(value: unknown) {
     expand_get: boolean(request.expand_get),
     favor_recent: boolean(request.favor_recent),
     on_block: nullable(request.on_block ?? null, (ids) => list(ids, text)),
+    ...pendingField(request.pending),
   };
 }
 

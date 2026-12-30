@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
+import { SAVED_SWAP, SWAP } from "@/test/pending";
 import {
   isUnfinished,
   parseTrades,
@@ -70,6 +71,9 @@ describe("parseTrades", () => {
 
   it("keeps old results without inventing simulation counts or prices", () => {
     const forwarded = JSON.parse(JSON.stringify(parseTrades(tradesFixture)));
+    const { result } = forwarded.analyses[1];
+    expect(result.pending).toEqual([]);
+    delete result.pending;
     expect(forwarded).toEqual(tradesFixture);
     expect(parseTrades(forwarded)).toEqual(parseTrades(tradesFixture));
   });
@@ -96,6 +100,22 @@ describe("parseTrades", () => {
     expect(parseTrades(trades).analyses[1].result).toMatchObject({
       player_values: result.player_values,
     });
+  });
+
+  it("reads the pending trades an offer and its result used", () => {
+    const { trades, result } = finished();
+    Object.assign(trades.analyses[1].request, { pending: [SAVED_SWAP] });
+    Object.assign(result, { pending: [SWAP] });
+
+    const parsed = parseTrades(trades);
+
+    const [, { request, result: read }] = parsed.analyses;
+    const { id, week, sides } = SWAP;
+    expect(request.pending).toEqual([{ id, week, sides }]);
+    expect(read).toMatchObject({ pending: [SWAP] });
+    expect(parseTrades(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
+    Object.assign(result, { pending: [{ ...SWAP, sides: [] }] });
+    expect(() => parseTrades(trades)).toThrow();
   });
 
   it("rejects an unknown verdict code", () => {
