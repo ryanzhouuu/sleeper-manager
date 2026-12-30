@@ -56,7 +56,7 @@ describe("the list", () => {
   });
 
   it("says why a trade needs attention", () => {
-    const problem = "Bench Guard: no longer on the sending team.";
+    const problem = "Bench Guard is no longer on the sending team.";
     const html = editor({}, withEntries([{ ...entries[0], problem }]));
 
     expect(html).toContain(`needs attention: ${problem}`);

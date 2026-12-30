@@ -6,6 +6,7 @@ import {
   exchangeIssue,
   removeTeam,
   routePlayer,
+  sendPlayer,
 } from "./multi-offer";
 import type { TradeDraft } from "./trade";
 
@@ -100,4 +101,18 @@ it("blocks invalid or disconnected exchanges", () => {
   ]) {
     expect(exchangeIssue(sides)).not.toBeNull();
   }
+});
+
+it("sends a player to the only other team, or asks when there are more", () => {
+  const side = (roster_id: number) => ({
+    roster_id,
+    give: [],
+    get: [],
+    drops: [],
+  });
+  const two = { sides: [side(6), side(3)] };
+  const three = { sides: [...two.sides, side(7)] };
+
+  expect(sendPlayer(two, "a", 6)).toEqual(routePlayer(two, "a", 6, 3));
+  expect(sendPlayer(three, "a", 6)).toEqual(routePlayer(three, "a", 6, null));
 });

@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { CUE_LABELS, cueOf } from "@/lib/cue";
 import { packageValue, type Report } from "@/lib/league-trades";
-import { routePlayer, type MultiDraft } from "@/lib/multi-offer";
+import { routePlayer, sendPlayer, type MultiDraft } from "@/lib/multi-offer";
 import { pendingNotes } from "@/lib/pending";
 import { sortPlayers, type Sort } from "@/lib/roster-sort";
 import type { TradeSetup, TradeTeam } from "@/lib/trade";
@@ -152,7 +152,7 @@ export function RouteTeams<T extends Pick<MultiDraft, "sides">>({
               roster={roster}
               report={report}
               sent={give}
-              onSend={(player) => onDraft(routePlayer(draft, player, id, null))}
+              onSend={(player) => onDraft(sendPlayer(draft, player, id))}
             />
             <p className="pick-detail">
               receives ·{" "}

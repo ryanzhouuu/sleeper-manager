@@ -179,6 +179,17 @@ export function routePlayer<T extends Pick<MultiDraft, "sides">>(
   };
 }
 
+/** Between two teams there is only one place he can go. */
+export function sendPlayer<T extends Pick<MultiDraft, "sides">>(
+  draft: T,
+  player: string,
+  from: number,
+): T {
+  const others = draft.sides.filter(({ roster_id }) => roster_id !== from);
+  const to = others.length === 1 ? others[0].roster_id : null;
+  return routePlayer(draft, player, from, to);
+}
+
 /** Shared by the editor and the server proxy so incomplete offers never render as grades. */
 export function exchangeIssue(
   sides: MultiDraft["sides"],

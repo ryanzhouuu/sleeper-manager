@@ -163,7 +163,7 @@ function ConfirmDelete({
 }) {
   const stopped = dependents(setup, entry.id);
   return (
-    <div role="alert">
+    <div className="pending-confirm" role="alert">
       <p>
         Delete this trade?
         {stopped.length > 0
