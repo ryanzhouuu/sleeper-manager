@@ -33,20 +33,13 @@ export class AnalysisContainer extends DurableObject<Env> {
   async warm(): Promise<void> {
     const container = this.ctx.container;
     if (!container) throw new Error("No container is configured");
-    if (!container.running) {
+    // Do not call monitor(): it holds this object, and so the container, open for 15 minutes.
+    if (!container.running)
       container.start({
         image: container.images.base,
         instance: "standard-2",
         enableInternet: true,
       });
-      this.ctx.waitUntil(
-        container
-          .monitor()
-          .catch((error: unknown) =>
-            console.log("Container stopped", String(error)),
-          ),
-      );
-    }
     await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
   }
 
@@ -57,11 +50,7 @@ export class AnalysisContainer extends DurableObject<Env> {
     const started = Date.now();
     const cold = !this.ctx.container?.running;
     await this.warm();
-    const process = await this.ctx.container!.exec(COMMANDS[job], {
-      stdin: new Blob([input]).stream(),
-      signal: AbortSignal.timeout(JOB_TIMEOUT_MS),
-    });
-    const output = await process.output();
+    const output = await this.execute(job, input);
     const decoder = new TextDecoder();
     const stderr = decoder.decode(output.stderr);
     if (stderr) console.log("Job log", withoutIds(stderr));
@@ -70,6 +59,21 @@ export class AnalysisContainer extends DurableObject<Env> {
       exitCode: output.exitCode,
       stdout: decoder.decode(output.stdout),
     };
+  }
+
+  private async execute(job: keyof typeof COMMANDS, input: string) {
+    // Not AbortSignal.timeout(): while it waits, this object and the container stay open.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), JOB_TIMEOUT_MS);
+    try {
+      const process = await this.ctx.container!.exec(COMMANDS[job], {
+        stdin: new Blob([input]).stream(),
+        signal: abort.signal,
+      });
+      return await process.output();
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
