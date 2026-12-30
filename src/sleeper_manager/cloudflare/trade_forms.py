@@ -5,21 +5,36 @@ request parsing rejects, so nothing falls back to a different trade.
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from types import MappingProxyType
 
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.models import (
     LeagueValues,
+    MultiTradeRequest,
     Offer,
     TradeRefusal,
     parse_trade_request,
 )
+from sleeper_manager.trades.pending_trade import PendingTrade, pending_payload
 
 type ByTeam = Mapping[int, frozenset[str]]
+_NOBODY: Mapping[str, int] = MappingProxyType({})
 
 
-def read_offer(values: Mapping[str, str], *, league_id: str, user_id: str, roster_id: int) -> Offer:
-    """Raise ``TradeRefusal`` with a reason the manager can act on."""
+def read_offer(
+    values: Mapping[str, str],
+    *,
+    league_id: str,
+    user_id: str,
+    roster_id: int,
+    pending: tuple[PendingTrade, ...] = (),
+    leaving: Mapping[str, int] = _NOBODY,
+) -> Offer:
+    """Raise ``TradeRefusal`` with a reason the manager can act on.
+
+    ``leaving`` maps players to the week a later pending trade moves them.
+    """
     mode = values.get("mode")
     try:
         request = parse_trade_request(
@@ -36,13 +51,20 @@ def read_offer(values: Mapping[str, str], *, league_id: str, user_id: str, roste
                     for side in ("give", "get", "my_drops", "their_drops")
                 },
                 "returns": _return_dates(values),
-                "start_week": _integer(values, "start_week"),
+                "start_week": start_week(values),
+                "pending": pending_payload(pending),
             }
         )
     except (ValueError, RecursionError) as error:
         raise _invalid("Could not read the teams in the trade.") from error
     if isinstance(request, FinderRequest | LeagueValues):
         raise _invalid("Could not read the trade.")
+    named = (
+        [player for side in request.sides for player in (*side.give, *side.drops)]
+        if isinstance(request, MultiTradeRequest)
+        else [*request.give, *request.get, *request.my_drops, *request.their_drops]
+    )
+    _refuse_leaving(named, leaving)
     return request
 
 
@@ -54,6 +76,8 @@ def read_search(
     roster_id: int,
     untouchable: ByTeam,
     on_block: ByTeam | None,
+    pending: tuple[PendingTrade, ...] = (),
+    leaving: Mapping[str, int] = _NOBODY,
 ) -> FinderRequest:
     """Raise ``TradeRefusal`` with a reason the manager can act on.
 
@@ -63,6 +87,7 @@ def read_search(
     mine = _chosen_team(values, "my_roster_id") or roster_id
     theirs = _chosen_team(values, "their_roster_id")
     give, get = _listed(values, "give"), _listed(values, "get")
+    _refuse_leaving([*give, *get], leaving)
     protected = _on_teams(untouchable, lambda team: team == mine)
 
     def searched(team: int) -> bool:
@@ -88,7 +113,8 @@ def read_search(
             "user_id": user_id,
             "my_roster_id": mine,
             "their_roster_id": theirs,
-            "start_week": _integer(values, "start_week"),
+            "start_week": start_week(values),
+            "pending": pending_payload(pending),
             "give": give,
             "get": get,
             "protected": protected,
@@ -102,6 +128,27 @@ def read_search(
     if not isinstance(request, FinderRequest):
         raise _invalid("Could not read the search.")
     return request
+
+
+def uses_pending(values: Mapping[str, str]) -> bool:
+    """Only the switch is read. The server decides which trades count."""
+    chosen = _flag({"pending": "false", **values}, "pending")
+    if chosen is None:
+        raise _invalid("Say whether to use pending trades.")
+    return chosen
+
+
+def start_week(values: Mapping[str, str]) -> int | None:
+    return _integer(values, "start_week")
+
+
+def _refuse_leaving(named: Sequence[str], leaving: Mapping[str, int]) -> None:
+    weeks = [leaving[player] for player in named if player in leaving]
+    if weeks:
+        raise _invalid(
+            f"One of those players leaves in week {min(weeks)}. "
+            "Pick a later start week, or turn off pending trades."
+        )
 
 
 def _only_listed(values: Mapping[str, str]) -> bool:
@@ -144,4 +191,4 @@ def _return_dates(values: Mapping[str, str]) -> dict[str, str]:
     return {player: day for player, _, day in pairs}
 
 
-__all__ = ("ByTeam", "read_offer", "read_search")
+__all__ = ("ByTeam", "read_offer", "read_search", "start_week", "uses_pending")

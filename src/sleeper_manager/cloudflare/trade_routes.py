@@ -11,8 +11,9 @@ from urllib.parse import parse_qs, urlparse
 
 from sleeper_manager.cloudflare.access import Viewer, denied
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
+from sleeper_manager.cloudflare.pending_rosters import read_pending, with_leaving
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
-from sleeper_manager.cloudflare.trade_forms import read_offer, read_search
+from sleeper_manager.cloudflare.trade_forms import read_offer, read_search, start_week, uses_pending
 from sleeper_manager.cloudflare.trade_setup import (
     TeamGone,
     finder_enabled,
@@ -34,6 +35,8 @@ from sleeper_manager.persistence.trade_runs import D1TradeRuns
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.game_log import game_log
 from sleeper_manager.trades.models import LeagueValues, Offer, TradeRefusal
+from sleeper_manager.trades.pending import with_rosters
+from sleeper_manager.trades.pending_trade import PendingTrade
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
 TRADE_POSTS = frozenset({"/manage/trade", UNTOUCHABLES_POST})
@@ -86,7 +89,7 @@ async def _read(path: str, env: Any, fetcher: Any, member: Member, *, now: datet
         if path == "/manage/league-trades":
             return await _history(env, now)
         setup, saved = await asyncio.gather(
-            trade_setup(env, fetcher, member), _saved_report(env, now)
+            trade_setup(env, fetcher, member, now=now), _saved_report(env, now)
         )
         if saved is not None:
             setup["league_report"] = saved
@@ -129,12 +132,25 @@ async def _submit(
         return _rejected("Trade Finder is unavailable.")
     sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
     trade_block: dict[str, int] | None = None
+    pending: tuple[PendingTrade, ...] = ()
+    leaving: dict[str, int] = {}
     try:
-        (week, last_start_week, _), rosters = await asyncio.gather(
+        use_pending = uses_pending(values)
+    except TradeRefusal as refusal:
+        return _rejected(refusal.text)
+    try:
+        (week, last_start_week, league), rosters = await asyncio.gather(
             league_weeks(sleeper, league_id), sleeper.rosters(league_id)
         )
         roster_id = own_team(rosters, member)
+        if use_pending:
+            start = start_week(values) or 0
+            plan = await read_pending(env, sleeper, rosters, league, week=week, now=now)
+            rosters = with_rosters(rosters, plan.teams(start))
+            pending, leaving = plan.counted(start), plan.leaving(start)
         untouchable = await team_untouchables(env, rosters) if search else {}
+        if leaving:
+            untouchable = with_leaving(untouchable, leaving, plan.teams(start))
         if search and values.get("on_block_only") == "true":
             trade_block = await read_trade_block(sleeper, league_id)
     except TeamGone:
@@ -152,9 +168,18 @@ async def _submit(
                 roster_id=roster_id,
                 untouchable=untouchable,
                 on_block=None if trade_block is None else current_listings(trade_block, rosters),
+                pending=pending,
+                leaving=leaving,
             )
             if search
-            else read_offer(values, league_id=league_id, user_id=user_id, roster_id=roster_id)
+            else read_offer(
+                values,
+                league_id=league_id,
+                user_id=user_id,
+                roster_id=roster_id,
+                pending=pending,
+                leaving=leaving,
+            )
         )
     except TradeRefusal as refusal:
         return _rejected(refusal.text)

@@ -22,8 +22,14 @@ async def team_untouchables(
     env: Any, rosters: Sequence[Mapping[str, Any]]
 ) -> dict[int, frozenset[str]]:
     """Marks by roster id, leaving out players who are no longer on that roster."""
+    return marked_players(await D1Untouchables(env.sleeper_manager_state).by_user(), rosters)
+
+
+def marked_players(
+    marks: Mapping[str, frozenset[str]], rosters: Sequence[Mapping[str, Any]]
+) -> dict[int, frozenset[str]]:
+    """One read of the marks can serve several versions of the rosters."""
     players = _players_by_team(rosters)
-    marks = await D1Untouchables(env.sleeper_manager_state).by_user()
     return {
         roster_id: marked & players[roster_id]
         for user, marked in marks.items()
@@ -91,6 +97,7 @@ def _players_by_team(rosters: Sequence[Mapping[str, Any]]) -> dict[int, frozense
 __all__ = (
     "UNTOUCHABLES_POST",
     "current_listings",
+    "marked_players",
     "read_trade_block",
     "save_untouchable",
     "team_untouchables",
