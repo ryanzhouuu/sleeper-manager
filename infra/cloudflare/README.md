@@ -183,6 +183,22 @@ their team, so trades and removals need no cleanup. Apply `0012_untouchables.sql
 deploy `infra/compute`, this Worker and the web app in that order. An older container would
 ignore `off_limits` and return untouchable players.
 
+`POST /manage/pending-trades` adds, edits or deletes a trade still in league review. It needs the
+commissioner and the same origin. `action` is `save` or `delete`, `id` names an existing trade, and
+`save` takes `process_week` and `sides`, a JSON list of `roster_id`, `give`, `get` and `drops`. It
+answers with `status` `pending_trades` and the new `pending` value, or 409 with the reason when the
+trade does not work or five are already saved.
+
+Setup returns the same `pending` value: `trades` that work, and `rosters`, which holds for each
+processing week the teams that differ from today's. The commissioner also gets `entries`, with
+the `problem` of any that needs attention, and `active_limit`. `POST /manage/trade` takes `pending`
+(`true` or `false`, and `false` when missing). Setup, offers and searches fail rather than ignore
+trades that could not be read. Trades Sleeper has completed are deleted on the next read.
+
+Trades are saved in `pending_trades`. Apply `0013_pending_trades.sql` first, then deploy
+`infra/compute`, this Worker and the web app in that order. An older container would ignore
+`pending` and return numbers for the wrong rosters.
+
 Setup also marks who is `on_block`, from Sleeper's undocumented GraphQL `league_players` query.
 Sleeper keeps a listing after a player changes teams, so one counts only while the team that
 listed him still has him. Nothing is stored. Setup waits at most three seconds and otherwise

@@ -79,6 +79,19 @@ finished offers as an earlier search.
 Players their own team has listed on Sleeper's trade block get a dashed violet outline and a
 price tag. An untouchable player who is also listed shows only the shield.
 
+When trades are in league review, the first two tabs show a **with pending trades** switch, on by
+default and remembered in the browser. It swaps the rosters for the ones those trades would leave
+by the chosen start week and lists each trade. Moved players read "pending". Players leaving in a
+later week read "leaving week 13" and can't be picked. A result says which pending trades it
+assumes, whatever the switch says later, and opening a saved offer or search sets the switch to
+match it.
+
+Only the commissioner sees the clock icon beside the tabs. It opens **pending trades**, up to five,
+to add, edit or delete. A trade needs a processing week and two or more teams, and a team may send
+nothing. Rosters in the form include the trades that process first. A team that would go over its
+roster limit is asked whom to drop. "Needs attention" marks a trade that no longer works or still
+needs a drop. The page updates after each save; other members see changes when they reload.
+
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking
 totals each team's net value across its trades, leaving out any with an unprojected
@@ -102,11 +115,11 @@ hour. Without it, the greeting says Locksmith.
 `GET /manage/api` reads who is signed in. Trade pages read `GET
 /manage/api/{trade-setup,trades,league-trades,game-log,trade-finder}`, and the home, members and
 analytics pages read `GET /manage/api/{teams,members,analytics,runs,run}`. Writes use `POST
-/manage/api/{trade,untouchables,claim,members,override,replan,logout}`. These fixed server routes
-validate browser POST origins, forward only the session cookie, named query fields and bounded
-URL-encoded forms, and request JSON from the Worker. Each answer is parsed before it reaches the
-browser, so unexpected fields are dropped. Private HTTP responses use `no-store`. Worker sessions,
-CSRF proofs, and row versions remain authoritative.
+/manage/api/{trade,untouchables,pending-trades,claim,members,override,replan,logout}`. These fixed
+server routes validate browser POST origins, forward only the session cookie, named query fields
+and bounded URL-encoded forms, and request JSON from the Worker. Each answer is parsed before it
+reaches the browser, so unexpected fields are dropped. Private HTTP responses use `no-store`.
+Worker sessions, CSRF proofs, and row versions remain authoritative.
 
 Deploy the updated Worker and web app together, Worker first. For trades between two other teams,
 deploy `infra/compute` before both: older servers ignore the first team and analyze yours.

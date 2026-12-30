@@ -243,6 +243,25 @@ simulations and historical roster reconstruction. The report flags deals with
 draft picks or waiver budget and leaves affected totals unavailable when a player
 has no projection. Members can search by team or player and filter to their own team’s trades.
 
+### Pending trades
+
+A trade in league review has not moved anyone in Sleeper yet. The commissioner enters up to five
+of them, each with the week it should process, and offers and searches can then start from the
+rosters those trades would leave. They apply in order of processing week, then of entry.
+
+- An entry is removed once Sleeper completes a trade, after it was entered, that sends the same
+  players to the same teams. Drops and draft picks are not compared.
+- An entry that no longer works, because a traded player has left the sending team, is skipped,
+  and so is every trade that relied on it.
+- Trades that process in or before the start week count. Players in later ones stay where they
+  are, but an offer cannot name them and a search will not trade or drop them.
+
+The browser sends only `pending=true` or `false`. The Worker looks up the trades itself and saves
+the ones that count in the request as `pending`, so editing the list starts a new analysis. The
+job applies them again to the rosters it reads, which keeps a trade that processed meanwhile from
+counting twice. Results list the trades they used in `pending`, with names. When none count, the
+request leaves the field out and the numbers match an offer without pending trades.
+
 ### Find trades
 
 A request with `mode=finder` searches for two-team offers instead of grading one. It
