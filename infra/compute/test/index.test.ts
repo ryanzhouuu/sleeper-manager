@@ -11,6 +11,8 @@ vi.mock("cloudflare:workers", () => ({
 
 const { AnalysisContainer, default: worker } = await import("../src/index");
 
+const HOUR = 3_600_000;
+
 function fakeContainer(running = false) {
   const container = {
     running,
@@ -80,13 +82,34 @@ beforeEach(() => {
   timeoutSignal = vi.spyOn(AbortSignal, "timeout").mockClear();
 });
 
-test("starting a container does not monitor it", async () => {
+test("a container reserves 512 MB with a full CPU and is not monitored", async () => {
   const { object, container } = fakeNamespace().get("trade-analysis");
 
   await object.warm();
 
-  expect(container.start).toHaveBeenCalled();
+  expect(container.start).toHaveBeenCalledWith({
+    image: "base-image",
+    instance: { vcpu: 1, memoryMib: 512, diskMb: 2000 },
+    enableInternet: true,
+  });
   expect(container.monitor).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["trade-analysis", 60_000],
+  ["trade-finder", 10_000],
+])("the %s container stops after %d idle ms", async (name, idle) => {
+  const { object, container } = fakeNamespace().get(name);
+
+  await object.run("analysis", "{}");
+
+  expect(container.setInactivityTimeout).toHaveBeenLastCalledWith(idle);
+});
+
+test("a restarted object restores its own idle time", () => {
+  const { container } = fakeNamespace().get("trade-finder", true);
+
+  expect(container.setInactivityTimeout).toHaveBeenCalledWith(10_000);
 });
 
 test("opening the trade page starts the container early", async () => {
@@ -96,6 +119,33 @@ test("opening the trade page starts the container early", async () => {
 
   expect(namespace.get("trade-analysis").container.start).toHaveBeenCalled();
   expect(ack).toHaveBeenCalled();
+});
+
+test("near the allowance, only jobs start a container", async () => {
+  const namespace = fakeNamespace();
+  const finder = namespace.get("trade-finder");
+  finder.container.exec.mockImplementation(async () => {
+    vi.setSystemTime(Date.now() + 40 * HOUR);
+    return fakeContainer().exec();
+  });
+  await finder.object.run("analysis", "{}");
+  const offers = namespace.get("trade-analysis");
+
+  const ack = await send(namespace, "warm");
+
+  expect(offers.container.start).not.toHaveBeenCalled();
+  expect(ack).toHaveBeenCalled();
+  const result = await offers.object.run("analysis", "{}");
+  expect(result).toEqual({ exitCode: 0, stdout: '{"schema":1}' });
+});
+
+test("a failed job's time still counts", async () => {
+  const { object, container } = fakeNamespace().get("trade-analysis");
+  container.exec.mockRejectedValue(new Error("gone"));
+
+  await expect(object.run("analysis", "{}")).rejects.toThrow("gone");
+
+  expect(await object.recentSeconds()).toBeGreaterThanOrEqual(60);
 });
 
 test("a finished job leaves no timer to keep the container running", async () => {

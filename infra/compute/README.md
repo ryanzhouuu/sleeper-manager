@@ -13,7 +13,7 @@ and skips the roster simulations. Deploy the updated image before the dashboard 
 
 A request with `mode: "finder"` searches for trades. Searches use their own `trade-finder`
 queue and container, so a long one never delays an offer someone is waiting for. That
-container runs only while searches do, plus its idle timeout.
+container runs only while searches do, plus ten idle seconds.
 
 The container has outbound internet for Sleeper and ESPN, and no database access or
 secrets. A job is stopped after five minutes. A failed row stores `timed_out`, `crashed`,
@@ -27,6 +27,27 @@ statuses live; otherwise they fetch everything. Once that day's save exists, the
 repeats the newest `league_values` request, so every player is priced from the finished
 night's games. The second try prices only if the first did not succeed. Opening the trade page sends `warm` on the
 queue, which only starts the container.
+
+## Staying inside the $5 plan
+
+Cloudflare bills a container for the memory it reserves the whole time it runs, busy or idle.
+The plan includes 25 GiB-hours a month, shared by every container on the account.
+
+| Setting                   | Value                    | Reason                                                             |
+| ------------------------- | ------------------------ | ------------------------------------------------------------------ |
+| Size                      | 1 CPU, 512 MB, 2 GB disk | Jobs peak near 220 MB. Less CPU makes searches check fewer trades. |
+| Offer container idle time | 1 minute                 | Covers picking players between offers                              |
+| Trade Finder idle time    | 10 seconds               | Searches stand alone                                               |
+
+At this size the plan includes 50 container hours. Each container records its own running time,
+and once they total 40 hours over the last 31 days, opening the trade page stops starting one
+early. Jobs still run and can take about three seconds longer. The log line is
+`Early start skipped`. This slows spending but does not cap it, and Cloudflare’s spending limits
+do not cover containers.
+
+Add any new container’s queue to `CONTAINER_QUEUES` in `src/index.ts` so its time counts. Do not
+call `container.monitor()` or leave a timer such as `AbortSignal.timeout()` pending after a job:
+the idle time only starts once they end, up to 15 and 5 minutes later.
 
 ## Checks
 
