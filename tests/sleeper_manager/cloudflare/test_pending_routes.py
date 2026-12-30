@@ -103,7 +103,7 @@ def test_entries_say_what_is_wrong(env: SimpleNamespace) -> None:
     assert [entry["problem"] for entry in entries] == [
         None,
         "them needs to drop a player.",
-        "Bench Guard: no longer on the sending team.",
+        "Bench Guard is no longer on the sending team.",
     ]
     assert entries[0]["entered_at"] == fine.entered_at.isoformat()
 

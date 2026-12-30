@@ -159,7 +159,8 @@ def _changed_teams(plan: PendingPlan, read: LeagueRead, week: int) -> list[dict[
 def _problem(outcome: PendingOutcome, catalog: Mapping[str, Mapping[str, Any]]) -> str | None:
     if outcome.missing:
         listed = ", ".join(player_name(player, catalog) for player in outcome.missing)
-        return f"{listed}: no longer on the sending team."
+        verb = "is" if len(outcome.missing) == 1 else "are"
+        return f"{listed} {verb} no longer on the sending team."
     if outcome.over_limit:
         listed = ", ".join(outcome.teams[i].name for i in outcome.over_limit)
         needs = "needs" if len(outcome.over_limit) == 1 else "each need"

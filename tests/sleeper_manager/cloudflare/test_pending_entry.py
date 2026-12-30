@@ -237,7 +237,7 @@ def test_deleting_leaves_dependents_flagged(env: SimpleNamespace) -> None:
 
     assert (left["id"], left["problem"]) == (
         "second",
-        "Luka Dončić: no longer on the sending team.",
+        "Luka Dončić is no longer on the sending team.",
     )
     assert _delete(env, "first").status == 200
 
