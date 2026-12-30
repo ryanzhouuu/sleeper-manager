@@ -12,6 +12,7 @@ const WRITES: readonly string[] = [
   "claim",
   "members",
   "untouchables",
+  "pending-trades",
 ] satisfies ControlOperation[];
 const READS = {
   teams: [],

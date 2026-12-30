@@ -26,6 +26,7 @@ import {
   withMember,
   withOpened,
   withPending,
+  withPendingSaved,
   withSubmitted,
   withTrades,
   withUsed,
@@ -171,6 +172,9 @@ export function TradeApp({ tab, run }: { tab?: string; run?: string }) {
         savePending(on);
         setState((current) => withPending(current, on));
       }}
+      onPendingSaved={(pending) =>
+        setState((current) => withPendingSaved(current, pending))
+      }
       onUntouchables={(players) => {
         setState((current) =>
           current.setup

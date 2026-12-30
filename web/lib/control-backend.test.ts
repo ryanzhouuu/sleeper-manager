@@ -14,11 +14,12 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
 import { RUNS, SUMMARY } from "@/test/analytics";
 import { MEMBERS } from "@/test/members";
+import { COMMISSIONER_SETUP } from "@/test/pending";
 import { OPENED_SEARCH } from "@/test/runs";
 import { member } from "@/test/viewers";
 import { forwardControl } from "./control-backend";
 import { parseRun } from "./opened-run";
-import { parseTrades } from "./trade";
+import { parseTrades, parseTradeSetup } from "./trade";
 import { parseFinder } from "./trade-finder";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -440,6 +441,29 @@ describe("server-to-Worker controls", () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe(
       "https://worker.test/manage/trade",
     );
+  });
+
+  it("forwards a pending trade and passes on only the new list", async () => {
+    const { pending } = COMMISSIONER_SETUP;
+    fetchMock.mockImplementation(async () =>
+      Response.json({ status: "pending_trades", pending, sub: "private" }),
+    );
+    const remove = (origin: string) =>
+      ownerPost(post(origin, "action=delete&id=swap"), {
+        params: Promise.resolve({ operation: "pending-trades" }),
+      });
+
+    const response = await remove("https://app.test");
+
+    expect(await response.json()).toEqual({
+      status: "pending_trades",
+      pending: parseTradeSetup(COMMISSIONER_SETUP).pending,
+    });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://worker.test/manage/pending-trades");
+    expect(options?.body).toBe("action=delete&id=swap");
+    expect((await remove("https://other.test")).status).toBe(403);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("forwards a mark and passes on only the marks left", async () => {

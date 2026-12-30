@@ -1,7 +1,7 @@
 /** One browser's offer: what is being built, what was analyzed, and why updates stopped. */
 import type { Loaded } from "./loaded";
 import type { Offer } from "./multi-offer";
-import { countedTrades, shownSetup } from "./pending";
+import { countedTrades, shownSetup, type PendingTrades } from "./pending";
 import {
   isUnfinished,
   type Analysis,
@@ -84,6 +84,17 @@ export function withDraft(state: TradeState, draft: Offer): TradeState {
 export function withPending(state: TradeState, pending: boolean): TradeState {
   const next = { ...state, pending };
   return next.draft ? withDraft(next, next.draft) : next;
+}
+
+/** The commissioner's change shows at once; other members see it when they reload. */
+export function withPendingSaved(
+  state: TradeState,
+  pending: PendingTrades,
+): TradeState {
+  const { setup } = state;
+  return setup
+    ? withPending({ ...state, setup: { ...setup, pending } }, state.pending)
+    : state;
 }
 
 /** Follow what a run used, unless no trade could count in its week. */

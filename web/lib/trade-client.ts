@@ -7,6 +7,8 @@ import { parseGameLog, type GameLog } from "./game-log";
 import { request } from "./control-client";
 import { load, read, type Loaded } from "./loaded";
 import { fetchRun, type OpenedRun } from "./opened-run";
+import { parseSaved, type PendingTrades } from "./pending";
+import type { EntryDraft } from "./pending-entry";
 import {
   isUnfinished,
   parseTrades,
@@ -90,6 +92,33 @@ export function saveUntouchable(
     () => request("/manage/api/untouchables", form),
     "untouchables",
     parseUntouchables,
+  );
+}
+
+export function savePendingTrade({
+  id,
+  week,
+  sides,
+}: EntryDraft): Promise<Loaded<PendingTrades>> {
+  return changePending({
+    action: "save",
+    ...(id === undefined ? {} : { id }),
+    process_week: String(week),
+    sides: JSON.stringify(sides),
+  });
+}
+
+export function deletePendingTrade(id: string): Promise<Loaded<PendingTrades>> {
+  return changePending({ action: "delete", id });
+}
+
+function changePending(
+  fields: Record<string, string>,
+): Promise<Loaded<PendingTrades>> {
+  return load(
+    () => request("/manage/api/pending-trades", new URLSearchParams(fields)),
+    "pending_trades",
+    parseSaved,
   );
 }
 

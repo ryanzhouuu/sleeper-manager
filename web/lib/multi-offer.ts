@@ -180,11 +180,14 @@ export function routePlayer<T extends Pick<MultiDraft, "sides">>(
 }
 
 /** Shared by the editor and the server proxy so incomplete offers never render as grades. */
-export function exchangeIssue(sides: MultiDraft["sides"]): string | null {
+export function exchangeIssue(
+  sides: MultiDraft["sides"],
+  { teams = 3, oneWay = false } = {},
+): string | null {
   const ids = new Set(sides.map((s) => s.roster_id));
   if (
     ids.size !== sides.length ||
-    ids.size < 3 ||
+    ids.size < teams ||
     [...ids].some((id) => !Number.isSafeInteger(id) || id < 1)
   )
     return "Choose different teams";
@@ -205,7 +208,9 @@ export function exchangeIssue(sides: MultiDraft["sides"]): string | null {
     sent.some((id) => !received.includes(id))
   )
     return "Choose a destination for each player";
-  if (sides.some((s) => !s.give.length || !s.get.length))
+  if (oneWay && sides.some((s) => !s.give.length && !s.get.length))
+    return "Each team must send or receive";
+  if (!oneWay && sides.some((s) => !s.give.length || !s.get.length))
     return "Each team must send and receive";
   const connected = new Set([sides[0]]);
   for (const team of connected) {

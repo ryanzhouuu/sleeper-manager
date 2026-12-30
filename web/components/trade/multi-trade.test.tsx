@@ -108,6 +108,7 @@ function render(offer: MultiDraft) {
       onEdit={vi.fn()}
       onUntouchables={vi.fn()}
       onPending={vi.fn()}
+      onPendingSaved={vi.fn()}
       finder={idleFinder}
     />,
   );

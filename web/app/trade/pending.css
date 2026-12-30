@@ -12,3 +12,47 @@
 .pending-list p {
   overflow-wrap: anywhere;
 }
+
+.pending-list > li + li {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.pending-editor {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pending-stopped {
+  color: var(--accent);
+}
+
+.pending-problem {
+  color: var(--loss);
+}
+
+.pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.pending-actions .analyze {
+  flex: 1;
+}
+
+.route-team > .section-head > select {
+  min-width: 0;
+}
+
+.pending-drops {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pending-drops p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

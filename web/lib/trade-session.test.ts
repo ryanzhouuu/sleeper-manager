@@ -14,6 +14,7 @@ import {
   withEdited,
   withOpened,
   withPending,
+  withPendingSaved,
   withChosen,
   withLoaded,
   withMember,
@@ -168,6 +169,17 @@ describe("switching pending trades", () => {
     ...emptyDraft(pendingSetup.data),
     give: ["a", "x"],
     get: ["b"],
+  });
+
+  it("shows a saved trade at once, and drops picks it moved", () => {
+    const { pending } = pendingSetup.data;
+    const draft = { ...emptyDraft(setup), give: ["a", "b"], get: ["y"] };
+    const before = withDraft(ready, draft);
+
+    const after = withPendingSaved(before, pending);
+
+    expect(after.setup?.pending).toEqual(pending);
+    expect(after.draft).toMatchObject({ give: ["a"], get: ["y"] });
   });
 
   it("starts on, with the arriving player on offer", () => {

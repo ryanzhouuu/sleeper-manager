@@ -6,7 +6,8 @@ export type ControlOperation =
   | "trade"
   | "claim"
   | "members"
-  | "untouchables";
+  | "untouchables"
+  | "pending-trades";
 export type OverrideAction = "lockable" | "not_lockable";
 
 export type ControlDocument =

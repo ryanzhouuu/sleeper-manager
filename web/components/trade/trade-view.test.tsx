@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import leagueFixture from "@/test/fixtures/league-trades.json";
 import setupFixture from "@/test/fixtures/trade-setup.json";
 import tradesFixture from "@/test/fixtures/trades.json";
-import { PENDING_SETUP, SWAP } from "@/test/pending";
+import { COMMISSIONER_SETUP, PENDING_SETUP, SWAP } from "@/test/pending";
 import { parseTrades, parseTradeSetup } from "@/lib/trade";
 import { emptyDraft, swapTeams } from "@/lib/trade-draft";
 import { emptyFinder } from "@/lib/finder-draft";
@@ -26,6 +26,7 @@ const handlers = {
   onEdit: vi.fn(),
   onUntouchables: vi.fn(),
   onPending: vi.fn(),
+  onPendingSaved: vi.fn(),
   finder: idleFinder,
 };
 
@@ -595,6 +596,19 @@ describe("pending trades", () => {
     expect(render({ setup: league, draft }, "finder")).toContain(label);
     expect(render({ setup: league, draft }, "league")).not.toContain(label);
     expect(render({})).not.toContain(label);
+  });
+
+  it("can be entered only by the commissioner, where rosters are picked", () => {
+    const button = 'aria-label="pending trades"';
+    const own = parseTradeSetup({
+      ...COMMISSIONER_SETUP,
+      finder_enabled: true,
+    });
+
+    expect(render({ setup: own }, "offer")).toContain(button);
+    expect(render({ setup: own }, "finder")).toContain(button);
+    expect(render({ setup: own }, "league")).not.toContain(button);
+    expect(render({ setup: league })).not.toContain(button);
   });
 
   it("are named beside the result that assumes them", () => {

@@ -84,6 +84,11 @@ export function parsePending(value: unknown): PendingTrades {
   };
 }
 
+/** The commissioner's new list, as the Worker answers after a change. */
+export function parseSaved(value: unknown): PendingTrades {
+  return parsePending(row(row(value).pending));
+}
+
 /** The trades that have processed by a start week. */
 export function countedTrades(
   setup: TradeSetup,

@@ -1,7 +1,12 @@
 /** The offer builder, the finder and league history share one league report. */
 import { LeagueHistory } from "./league-trades";
 import { cuesIn } from "@/lib/cue";
-import { countedTrades, shownSetup, usesPending } from "@/lib/pending";
+import {
+  countedTrades,
+  shownSetup,
+  usesPending,
+  type PendingTrades,
+} from "@/lib/pending";
 import { findAnalysis } from "@/lib/trade-draft";
 import {
   emptyFinder,
@@ -31,6 +36,7 @@ import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
 import { MultiGrades } from "./multi-grades";
 import { PendingSwitch } from "./pending-switch";
+import { PendingTradesButton } from "./pending-trades";
 import { failure, Problem } from "./problem";
 import { RunBanner } from "./run-banner";
 import { ResultBlock } from "./trade-result";
@@ -58,6 +64,8 @@ export interface TradeHandlers {
   onEdit: (draft: Offer, pending?: boolean) => void;
   /** Show rosters with or without pending trades. */
   onPending: (on: boolean) => void;
+  /** Show the commissioner's list after a change to it. */
+  onPendingSaved: (pending: PendingTrades) => void;
   /** Show the signed-in person's marks after one was saved. */
   onUntouchables: (players: string[]) => void;
 }
@@ -149,6 +157,12 @@ export function TradeView({
         ) : null}
         {mine && view !== "league" ? (
           <UntouchablesButton team={mine} onSaved={handlers.onUntouchables} />
+        ) : null}
+        {setup.pending.entries && view !== "league" ? (
+          <PendingTradesButton
+            setup={setup}
+            onSaved={handlers.onPendingSaved}
+          />
         ) : null}
         <ExplainDialog
           replacement={setup.league_report?.result.replacement}

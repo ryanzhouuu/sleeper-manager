@@ -7,6 +7,7 @@ import { parseGameLog } from "./game-log";
 import { parseLeagueTrades } from "./league-trades";
 import { parseRun } from "./opened-run";
 import { parseMembers, parseTeams } from "./members";
+import { parseSaved } from "./pending";
 import { parseTrades, parseTradeSetup } from "./trade";
 import { parseFinder } from "./trade-finder";
 import { parseViewer } from "./viewer";
@@ -29,7 +30,8 @@ type WorkerPath =
   | "/manage/analytics"
   | "/manage/runs"
   | "/manage/run"
-  | "/manage/untouchables";
+  | "/manage/untouchables"
+  | "/manage/pending-trades";
 const READABLE: ReadonlySet<WorkerPath> = new Set<WorkerPath>([
   "/manage",
   "/manage/league-trades",
@@ -169,6 +171,8 @@ function parseDocument(value: unknown) {
       return parseRun(value);
     case "untouchables":
       return { status: "untouchables", players: parseUntouchables(value) };
+    case "pending_trades":
+      return { status: "pending_trades", pending: parseSaved(value) };
     case "viewer":
       return { status: "viewer", ...parseViewer(value) };
     default:
