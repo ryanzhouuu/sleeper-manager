@@ -13,6 +13,13 @@ from sleeper_manager.cloudflare.access import Viewer, denied
 from sleeper_manager.cloudflare.form_pages import FormPage, form_values, page, same_origin
 from sleeper_manager.cloudflare.providers import CloudflareSleeperClient
 from sleeper_manager.cloudflare.trade_forms import read_offer, read_search
+from sleeper_manager.cloudflare.trade_setup import (
+    TeamGone,
+    finder_enabled,
+    league_weeks,
+    own_team,
+    trade_setup,
+)
 from sleeper_manager.cloudflare.untouchable_routes import (
     UNTOUCHABLES_POST,
     current_listings,
@@ -21,12 +28,11 @@ from sleeper_manager.cloudflare.untouchable_routes import (
     team_untouchables,
 )
 from sleeper_manager.domain.scoring import ScoringPolicy
-from sleeper_manager.persistence.members import D1Members, Member
+from sleeper_manager.persistence.members import Member
 from sleeper_manager.persistence.trade_analyses import D1TradeAnalyses
 from sleeper_manager.persistence.trade_runs import D1TradeRuns
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.game_log import game_log
-from sleeper_manager.trades.league import owned_roster_id, player_name, team_names, team_rosters
 from sleeper_manager.trades.models import LeagueValues, Offer, TradeRefusal
 from sleeper_manager.trades.weeks import FANTASY_ZONE
 
@@ -39,10 +45,6 @@ TRADE_READS = frozenset(
     {"/manage/trade-setup", "/manage/trades", "/manage/league-trades", GAME_LOG, TRADE_FINDER}
 )
 _SEARCH_ID = re.compile(r"[0-9a-f]{32}")
-
-
-class _TeamGone(Exception):
-    """Sleeper answered, and the member no longer owns a team."""
 
 
 async def trades(
@@ -83,10 +85,12 @@ async def _read(path: str, env: Any, fetcher: Any, member: Member, *, now: datet
     try:
         if path == "/manage/league-trades":
             return await _history(env, now)
-        setup, saved = await asyncio.gather(_setup(env, fetcher, member), _saved_report(env, now))
+        setup, saved = await asyncio.gather(
+            trade_setup(env, fetcher, member), _saved_report(env, now)
+        )
         if saved is not None:
             setup["league_report"] = saved
-    except _TeamGone:
+    except TeamGone:
         return _team_gone()
     except Exception as error:
         print(f"Trade setup unavailable: {type(error).__name__}")
@@ -121,19 +125,19 @@ async def _submit(
 ) -> FormPage:
     """Queue one offer or search from the caller's team, reusing a recent identical one."""
     search = values.get("mode") == "finder"
-    if search and not _finder_enabled(env):
+    if search and not finder_enabled(env):
         return _rejected("Trade Finder is unavailable.")
     sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
     trade_block: dict[str, int] | None = None
     try:
-        (week, last_start_week), rosters = await asyncio.gather(
-            _weeks(sleeper, env), sleeper.rosters(league_id)
+        (week, last_start_week, _), rosters = await asyncio.gather(
+            league_weeks(sleeper, league_id), sleeper.rosters(league_id)
         )
-        roster_id = _own_team(rosters, member)
+        roster_id = own_team(rosters, member)
         untouchable = await team_untouchables(env, rosters) if search else {}
         if search and values.get("on_block_only") == "true":
             trade_block = await read_trade_block(sleeper, league_id)
-    except _TeamGone:
+    except TeamGone:
         return _team_gone()
     except Exception as error:
         print(f"Trade was not read: {type(error).__name__}")
@@ -232,17 +236,6 @@ async def _enqueue(
     return analysis_id
 
 
-def _own_team(rosters: list[dict[str, Any]], member: Member) -> int:
-    roster_id = owned_roster_id(rosters, member.sleeper_user_id or "")
-    if roster_id is None:
-        raise _TeamGone
-    return roster_id
-
-
-def _finder_enabled(env: Any) -> bool:
-    return str(getattr(env, "TRADE_FINDER_ENABLED", "")) == "1"
-
-
 async def _analyses(
     env: Any, member: Member, now: datetime, *, chosen: str | None = None
 ) -> FormPage:
@@ -281,62 +274,6 @@ async def _saved_report(env: Any, now: datetime) -> dict[str, object] | None:
 
 async def _history(env: Any, now: datetime) -> FormPage:
     return page("League trades", "", data=await _report(env, now, saved_only=False))
-
-
-async def _setup(env: Any, fetcher: Any, member: Member) -> dict[str, object]:
-    sleeper, league_id = CloudflareSleeperClient(fetcher), str(env.SLEEPER_LEAGUE_ID)
-    (week, last_start_week), rosters, users, catalog, trade_block = await asyncio.gather(
-        _weeks(sleeper, env),
-        sleeper.rosters(league_id),
-        sleeper.users(league_id),
-        sleeper.players(),
-        read_trade_block(sleeper, league_id),
-    )
-    me = _own_team(rosters, member)
-    await D1Members(env.sleeper_manager_state).refresh_team_names(team_names(rosters, users))
-    untouchable = frozenset().union(*(await team_untouchables(env, rosters)).values())
-    on_block = frozenset().union(*current_listings(trade_block or {}, rosters).values())
-
-    def player(player_id: str, *, reserve: bool) -> dict[str, object]:
-        record = catalog.get(player_id, {})
-        return {
-            "id": player_id,
-            "name": player_name(player_id, catalog),
-            "positions": list(record.get("fantasy_positions") or ()),
-            "nba_team": record.get("team"),
-            "injury_status": record.get("injury_status"),
-            "reserve": reserve,
-            "untouchable": player_id in untouchable,
-            "on_block": player_id in on_block,
-        }
-
-    return {
-        "status": "trade_setup",
-        "week": week,
-        "last_start_week": last_start_week,
-        "me": me,
-        "trade_block": trade_block is not None,
-        "finder_enabled": _finder_enabled(env) and member.can_search,
-        "teams": [
-            {
-                "roster_id": team.roster_id,
-                "name": team.name,
-                "players": [
-                    *(player(player_id, reserve=False) for player_id in team.active),
-                    *(player(player_id, reserve=True) for player_id in team.reserve),
-                ],
-            }
-            for team in team_rosters(rosters, users).values()
-        ],
-    }
-
-
-async def _weeks(sleeper: CloudflareSleeperClient, env: Any) -> tuple[int, int]:
-    """The current week and the last one a trade can start in, before the playoffs."""
-    state, league = await asyncio.gather(
-        sleeper.state(), sleeper.league(str(env.SLEEPER_LEAGUE_ID))
-    )
-    return int(state["week"]), int(league["settings"]["playoff_week_start"]) - 1
 
 
 def _rejected(text: str, *, status: int = 400) -> FormPage:
