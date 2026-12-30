@@ -4,6 +4,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from sleeper_manager.trades.pending_trade import (
+    PendingTrade,
+    parse_pending,
+    pending_field,
+    player_ids,
+)
+
 MAX_FINDER_PLAYERS = 3
 _OFFER_ONLY = ("my_drops", "their_drops", "returns", "sides")
 
@@ -17,6 +24,7 @@ class FinderRequest:
     ``off_limits`` the other teams'; none are ever traded or dropped.
     ``on_block`` names the only players the search may add to ``get``, or is None for anyone.
     ``favor_recent`` weights newer games more in every estimate and player value.
+    ``pending`` holds the trades in review to apply before searching.
     """
 
     league_id: str
@@ -32,6 +40,7 @@ class FinderRequest:
     favor_recent: bool = False
     off_limits: tuple[str, ...] = ()
     on_block: tuple[str, ...] | None = None
+    pending: tuple[PendingTrade, ...] = ()
 
     @property
     def untouchable(self) -> frozenset[str]:
@@ -77,6 +86,7 @@ def parse_finder_request(payload: Mapping[Any, Any]) -> FinderRequest:
         favor_recent=favor_recent,
         off_limits=off_limits,
         on_block=None if payload.get("on_block") is None else _players(payload, "on_block"),
+        pending=parse_pending(payload.get("pending", [])),
     )
 
 
@@ -98,6 +108,7 @@ def finder_payload(request: FinderRequest) -> dict[str, object]:
         "off_limits": list(request.off_limits),
         "on_block": None if request.on_block is None else list(request.on_block),
         "favor_recent": request.favor_recent,
+        **pending_field(request.pending),
     }
 
 
@@ -109,10 +120,7 @@ def _team(payload: Mapping[Any, Any], field: str) -> int | None:
 
 
 def _players(payload: Mapping[Any, Any], field: str) -> tuple[str, ...]:
-    values = payload.get(field, [])
-    if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
-        raise ValueError("Players must be listed by id.")
-    return tuple(sorted(values))
+    return tuple(sorted(player_ids(payload, field)))
 
 
 def _expands(payload: Mapping[Any, Any], field: str, chosen: tuple[str, ...]) -> bool:

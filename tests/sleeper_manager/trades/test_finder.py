@@ -15,6 +15,7 @@ from sleeper_manager.trades.finder_inputs import FinderInputs
 from sleeper_manager.trades.finder_request import FinderRequest
 from sleeper_manager.trades.models import TradeRequest, parse_trade_request
 from sleeper_manager.trades.outlook import DEFAULT_SETTINGS, OutlookSettings
+from sleeper_manager.trades.pending_trade import PendingTrade, TradeSide
 from tests.sleeper_manager.trades.fake_sources import NOW, FakeSources
 from tests.sleeper_manager.trades.finder_fixture import FIXTURE, LEVELS, TEAMS, finder_fixture
 from tests.sleeper_manager.trades.finder_support import FINDER, league, search
@@ -60,6 +61,16 @@ def _draft(offer: dict[str, Any]) -> TradeRequest:
     parsed = parse_trade_request({"schema": 1, "league_id": "L", "user_id": "U", **offer["draft"]})
     assert isinstance(parsed, TradeRequest)
     return parsed
+
+
+def test_drafts_leave_out_the_searchs_pending_trades() -> None:
+    trade = PendingTrade("t1", 11, 10, NOW, (TradeSide(7, ("p",), ()), TradeSide(3, (), ("p",))))
+    request = replace(search(give=["a"]), pending=(trade,))
+
+    result = _find(request, _league(), limits=replace(LIMITS, shortlist=3))
+
+    assert result["offers"]
+    assert all("pending" not in offer["draft"] for offer in result["offers"])
 
 
 @pytest.mark.parametrize("settings", [CERTAIN, DEFAULT_SETTINGS])

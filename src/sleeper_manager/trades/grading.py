@@ -217,6 +217,8 @@ def grade(ranges: Mapping[LevelSource, Mapping[str, Range]], team: str) -> dict[
 def _seed(request: Offer, computed_at: datetime) -> int:
     day = computed_at.astimezone(FANTASY_ZONE).date()
     fields = asdict(request)
+    if not request.pending:
+        del fields["pending"]
     if isinstance(request, MultiTradeRequest):
         fields["sides"] = sorted(fields["sides"], key=lambda side: side["roster_id"])
     content = json.dumps([fields, day], sort_keys=True, default=str)

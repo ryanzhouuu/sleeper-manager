@@ -47,6 +47,7 @@ class Candidate:
             returns={},
             start_week=request.start_week,
             my_roster_id=None if mine == inputs.owner else mine,
+            pending=request.pending,
         )
 
 

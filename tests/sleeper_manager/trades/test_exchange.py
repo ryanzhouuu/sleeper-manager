@@ -32,6 +32,28 @@ def test_incomplete_or_ambiguous_routes_are_refused(side: TradeSide) -> None:
         validate_exchange((side, *SIDES[1:]))
 
 
+@pytest.mark.parametrize(
+    ("sides", "text"),
+    (
+        (SIDES[:2], "Pick at least three different teams."),
+        ((replace(SIDES[0], get=()), *SIDES[1:]), "Every team must send and receive a player."),
+        (
+            (replace(SIDES[0], give=tuple("123456789")), *SIDES[1:]),
+            "Each team can send or receive up to 8 players.",
+        ),
+        ((replace(SIDES[0], get=("a",)), *SIDES[1:]), "A team cannot trade with itself."),
+        (
+            (replace(SIDES[0], drops=("y",)), *SIDES[1:]),
+            "Each player needs one sender and one destination.",
+        ),
+    ),
+)
+def test_offer_refusals_say_what_to_fix(sides: tuple[TradeSide, ...], text: str) -> None:
+    with pytest.raises(TradeRefusal) as refusal:
+        validate_exchange(sides)
+    assert refusal.value.text == text
+
+
 def test_separate_swaps_do_not_make_one_offer() -> None:
     with pytest.raises(TradeRefusal, match="Connect"):
         validate_exchange((*SIDES, TradeSide(4, ("v",), ("w",)), TradeSide(5, ("w",), ("v",))))

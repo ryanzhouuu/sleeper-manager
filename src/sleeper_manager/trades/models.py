@@ -14,6 +14,15 @@ from sleeper_manager.trades.finder_request import (
     finder_payload,
     parse_finder_request,
 )
+from sleeper_manager.trades.pending_trade import (
+    PendingTrade,
+    TradeSide,
+    parse_pending,
+    parse_sides,
+    pending_field,
+    player_ids,
+    side_payload,
+)
 
 MAX_PLAYERS_PER_SIDE = 8
 
@@ -79,6 +88,7 @@ class TradeRequest:
     """One offer to analyze; ``returns`` overrides expected return dates.
 
     ``my_roster_id`` is the team the result is about; None means the owner's own.
+    ``pending`` holds the trades in review to apply before this one.
     """
 
     league_id: str
@@ -91,6 +101,7 @@ class TradeRequest:
     returns: Mapping[str, date]
     start_week: int
     my_roster_id: int | None = None
+    pending: tuple[PendingTrade, ...] = ()
 
 
 class TradeRefusal(Exception):
@@ -103,23 +114,27 @@ class TradeRefusal(Exception):
         self.players = tuple(players)
 
 
-@dataclass(frozen=True, slots=True)
-class TradeSide:
-    """A recipient's get list identifies where each outgoing player lands."""
-
-    roster_id: int
-    give: tuple[str, ...]
-    get: tuple[str, ...]
-    drops: tuple[str, ...] = ()
-
-
 def validate_exchange(sides: Sequence[TradeSide]) -> None:
     """Reject incomplete routes, duplicated assets and unrelated swaps bundled together."""
     if len(sides) < 3 or len({s.roster_id for s in sides}) != len(sides):
         raise TradeRefusal("invalid_request", "Pick at least three different teams.")
+    if any(not side.give or not side.get for side in sides):
+        raise TradeRefusal("invalid_request", "Every team must send and receive a player.")
+    _validate_routes(sides)
+
+
+def validate_pending(sides: Sequence[TradeSide]) -> None:
+    """Like ``validate_exchange``, but two teams are enough and a team may only send or
+    only receive."""
+    if len(sides) < 2 or len({s.roster_id for s in sides}) != len(sides):
+        raise TradeRefusal("invalid_request", "Pick at least two different teams.")
+    if any(not side.give and not side.get for side in sides):
+        raise TradeRefusal("invalid_request", "Every team must send or receive a player.")
+    _validate_routes(sides)
+
+
+def _validate_routes(sides: Sequence[TradeSide]) -> None:
     for side in sides:
-        if not side.give or not side.get:
-            raise TradeRefusal("invalid_request", "Every team must send and receive a player.")
         if max(len(side.give), len(side.get)) > MAX_PLAYERS_PER_SIDE:
             raise TradeRefusal(
                 "invalid_request",
@@ -139,10 +154,9 @@ def validate_exchange(sides: Sequence[TradeSide]) -> None:
         for player in side.get:
             neighbors[owners[player]].add(side.roster_id)
             neighbors[side.roster_id].add(owners[player])
-    pending = [sides[0].roster_id]
-    while pending:
-        current = pending.pop()
-        pending.extend(neighbors.pop(current, set()))
+    reached = [sides[0].roster_id]
+    while reached:
+        reached.extend(neighbors.pop(reached.pop(), set()))
     if neighbors:
         raise TradeRefusal("invalid_request", "Connect all teams in one trade.")
 
@@ -156,6 +170,7 @@ class MultiTradeRequest:
     sides: tuple[TradeSide, ...]
     returns: Mapping[str, date]
     start_week: int
+    pending: tuple[PendingTrade, ...] = ()
 
 
 type Offer = TradeRequest | MultiTradeRequest
@@ -171,17 +186,6 @@ def offer_sides(request: Offer, owner: int | None) -> tuple[TradeSide, ...]:
     return (
         TradeSide(first, request.give, request.get, request.my_drops),
         TradeSide(request.their_roster_id, request.get, request.give, request.their_drops),
-    )
-
-
-def _parse_side(value: object) -> TradeSide:
-    if not isinstance(value, Mapping):
-        raise _invalid("Each team needs a roster and players.")
-    team = value.get("roster_id")
-    if type(team) is not int or team < 1:
-        raise _invalid("Pick a valid team.")
-    return TradeSide(
-        team, _player_ids(value, "give"), _player_ids(value, "get"), _player_ids(value, "drops")
     )
 
 
@@ -203,14 +207,20 @@ def parse_trade_request(payload: object) -> Offer | LeagueValues | FinderRequest
         dates = {str(player): date.fromisoformat(day) for player, day in returns.items()}
     except (TypeError, ValueError) as error:
         raise _invalid("A return date is not a valid date.") from error
-    if payload.get("mode") == "multi":
-        raw = payload.get("sides")
-        if not isinstance(raw, list):
-            raise _invalid("List the teams in the trade.")
-        sides = tuple(_parse_side(item) for item in raw)
+    try:
+        pending = parse_pending(payload.get("pending", []))
+        sides = parse_sides(payload.get("sides")) if payload.get("mode") == "multi" else None
+    except ValueError as error:
+        raise _invalid(str(error)) from error
+    if sides is not None:
         validate_exchange(sides)
         return MultiTradeRequest(
-            _text(payload, "league_id"), _text(payload, "user_id"), sides, dates, start_week
+            _text(payload, "league_id"),
+            _text(payload, "user_id"),
+            sides,
+            dates,
+            start_week,
+            pending,
         )
     give, get = _player_ids(payload, "give"), _player_ids(payload, "get")
     my_drops, their_drops = _player_ids(payload, "my_drops"), _player_ids(payload, "their_drops")
@@ -240,6 +250,7 @@ def parse_trade_request(payload: object) -> Offer | LeagueValues | FinderRequest
         returns=dates,
         start_week=start_week,
         my_roster_id=my_roster_id,
+        pending=pending,
     )
 
 
@@ -260,17 +271,10 @@ def trade_payload(request: Offer | LeagueValues | FinderRequest) -> dict[str, ob
             "mode": "multi",
             "league_id": request.league_id,
             "user_id": request.user_id,
-            "sides": [
-                {
-                    "roster_id": side.roster_id,
-                    "give": list(side.give),
-                    "get": list(side.get),
-                    "drops": list(side.drops),
-                }
-                for side in request.sides
-            ],
+            "sides": [side_payload(side) for side in request.sides],
             "returns": {p: day.isoformat() for p, day in request.returns.items()},
             "start_week": request.start_week,
+            **pending_field(request.pending),
         }
     chosen = {} if request.my_roster_id is None else {"my_roster_id": request.my_roster_id}
     return {
@@ -285,6 +289,7 @@ def trade_payload(request: Offer | LeagueValues | FinderRequest) -> dict[str, ob
         "their_drops": list(request.their_drops),
         "returns": {player: day.isoformat() for player, day in request.returns.items()},
         "start_week": request.start_week,
+        **pending_field(request.pending),
     }
 
 
@@ -300,12 +305,10 @@ def _text(payload: Mapping[Any, Any], field: str) -> str:
 
 
 def _player_ids(payload: Mapping[Any, Any], field: str) -> tuple[str, ...]:
-    values = payload.get(field, [])
-    if not isinstance(values, list) or not all(
-        isinstance(value, str) and value for value in values
-    ):
-        raise _invalid("Players must be listed by id.")
-    return tuple(values)
+    try:
+        return player_ids(payload, field)
+    except ValueError as error:
+        raise _invalid(str(error)) from error
 
 
 def game_row(raw: Mapping[str, Any], policy: ScoringPolicy) -> GameRow:
@@ -343,6 +346,7 @@ __all__ = (
     "offer_sides",
     "TradeSide",
     "validate_exchange",
+    "validate_pending",
     "game_row",
     "parse_trade_request",
     "trade_payload",

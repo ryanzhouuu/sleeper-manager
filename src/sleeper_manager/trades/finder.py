@@ -19,7 +19,7 @@ from sleeper_manager.trades.team_totals import TradeInputs, roster_players
 
 MAX_OFFERS_LENGTH = 1_000_000
 """Characters of encoded offers, well inside what one D1 row can store."""
-_PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id"})
+_PRIVATE_FIELDS = frozenset({"schema", "league_id", "user_id", "pending"})
 _TIER_ORDER: dict[Tier, int] = {"strong": 0, "good": 1}
 
 
