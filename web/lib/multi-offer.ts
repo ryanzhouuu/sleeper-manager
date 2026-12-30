@@ -1,6 +1,6 @@
 /** A player stays with the sending team in the editor until a destination is chosen. */
 import type { Side } from "./league-trades";
-import type { TradeDraft, TradeResult, TradeSetup } from "./trade";
+import type { TradeDraft, TradeResult, TradeSetup, TradeTeam } from "./trade";
 
 export interface MultiDraft extends Pick<
   TradeDraft,
@@ -69,13 +69,12 @@ export function addTeam(
 }
 
 /** Removing a team clears its transfers without rerouting players to a different team. */
-export function removeTeam(
-  draft: MultiDraft,
-  setup: TradeSetup,
+export function withoutTeam(
+  sides: MultiDraft["sides"],
   id: number,
-): Offer {
-  const leaving = draft.sides.find((s) => s.roster_id === id)!;
-  const sides = draft.sides
+): MultiDraft["sides"] {
+  const leaving = sides.find((s) => s.roster_id === id)!;
+  return sides
     .filter((s) => s !== leaving)
     .map((s) => ({
       ...s,
@@ -83,6 +82,14 @@ export function removeTeam(
       get: s.get.filter((p) => !leaving.give.includes(p)),
       drops: [],
     }));
+}
+
+export function removeTeam(
+  draft: MultiDraft,
+  setup: TradeSetup,
+  id: number,
+): Offer {
+  const sides = withoutTeam(draft.sides, id);
   const remaining = new Set(sides.map((s) => s.roster_id));
   const shared = {
     start_week: draft.start_week,
@@ -117,21 +124,29 @@ function currentReturns(
 }
 
 /** A reload can invalidate both ends of a route. */
-export function currentMulti(draft: MultiDraft, setup: TradeSetup): MultiDraft {
+export function currentSides(
+  before: MultiDraft["sides"],
+  teams: TradeTeam[],
+): MultiDraft["sides"] {
   const rosters = new Map(
-    setup.teams.map((t) => [t.roster_id, new Set(t.players.map((p) => p.id))]),
+    teams.map((t) => [t.roster_id, new Set(t.players.map((p) => p.id))]),
   );
-  const sides = draft.sides.map((s) => {
+  const sides = before.map((s) => {
     const onTeam = (id: string) => rosters.get(s.roster_id)?.has(id);
     return { ...s, give: s.give.filter(onTeam), drops: s.drops.filter(onTeam) };
   });
   const sent = new Set(sides.flatMap((s) => s.give));
+  return sides.map((s) => ({
+    ...s,
+    get: s.get.filter((id) => sent.has(id)),
+  }));
+}
+
+export function currentMulti(draft: MultiDraft, setup: TradeSetup): MultiDraft {
+  const sides = currentSides(draft.sides, setup.teams);
   return {
     ...draft,
-    sides: sides.map((s) => ({
-      ...s,
-      get: s.get.filter((id) => sent.has(id)),
-    })),
+    sides,
     returns: currentReturns(
       draft,
       setup,
@@ -141,12 +156,12 @@ export function currentMulti(draft: MultiDraft, setup: TradeSetup): MultiDraft {
 }
 
 /** A null sender removes a player. A null recipient leaves the destination open. */
-export function routePlayer(
-  draft: MultiDraft,
+export function routePlayer<T extends Pick<MultiDraft, "sides">>(
+  draft: T,
   player: string,
   from: number | null,
   to: number | null,
-): MultiDraft {
+): T {
   const update = (players: string[], include: boolean) =>
     include
       ? players.includes(player)
