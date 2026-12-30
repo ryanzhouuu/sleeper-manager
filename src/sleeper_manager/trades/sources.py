@@ -4,7 +4,7 @@ import asyncio
 import sys
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -51,6 +51,8 @@ from sleeper_manager.trades.outlook import (
     player_histories,
     player_outlook,
 )
+from sleeper_manager.trades.pending import describe, plan_pending, with_rosters
+from sleeper_manager.trades.pending_trade import PendingTrade
 from sleeper_manager.trades.pricing import Market
 from sleeper_manager.trades.roles import adjust_role
 from sleeper_manager.trades.snapshot import SlowSources, fetch_slow_sources, usable, with_roles
@@ -65,7 +67,10 @@ _BENCH_SLOTS = frozenset({"BN", "IR"})
 
 @dataclass(frozen=True, slots=True)
 class Sources:
-    """``slow`` may come from the daily save; everything else is current."""
+    """``slow`` may come from the daily save; everything else is current.
+
+    ``pending`` describes the trades in review that ``rosters`` and ``teams`` already include.
+    """
 
     week: int
     league: Mapping[str, Any]
@@ -76,6 +81,7 @@ class Sources:
     slow: SlowSources
     deals: Sequence[Transaction]
     blocked: frozenset[str]
+    pending: tuple[dict[str, object], ...] = ()
 
 
 @contextmanager
@@ -120,15 +126,17 @@ async def fetch_sources(
     else:
         slow = await with_roles(slow, sleeper)
     days = league["settings"].get("waiver_clear_days", 0)
+    pending = () if isinstance(request, LeagueValues) else request.pending
+    recent = min((week, *(trade.entered_week for trade in pending)))
     deals, blocked = await transactions(
         sleeper,
         request.league_id,
-        first=0 if isinstance(request, LeagueValues) else max(0, week - 1),
+        first=0 if isinstance(request, LeagueValues) else max(0, recent - 1),
         last=week,
         now=now,
         days=days,
     )
-    return Sources(
+    sources = Sources(
         week,
         league,
         rosters,
@@ -138,6 +146,31 @@ async def fetch_sources(
         slow,
         deals,
         blocked,
+    )
+    if isinstance(request, LeagueValues) or not pending:
+        return sources
+    return _after_pending(sources, pending, request.start_week)
+
+
+def _after_pending(sources: Sources, pending: Sequence[PendingTrade], start_week: int) -> Sources:
+    """Rebuild every roster, since offers, searches and free agents all read them."""
+    plan = plan_pending(
+        pending,
+        sources.deals,
+        sources.teams,
+        limits=roster_limits(sources.league),
+        reserve_ok=lambda player: reserve_allowed(player, sources.catalog, sources.league),
+    )
+    if any(outcome.missing for outcome in plan.outcomes):
+        raise TradeRefusal(
+            "roster_changed", "Pending trades changed. Reload the rosters and try again."
+        )
+    teams = plan.teams(start_week)
+    return replace(
+        sources,
+        rosters=with_rosters(sources.rosters, teams),
+        teams=teams,
+        pending=tuple(describe(trade, sources.catalog) for trade in plan.counted(start_week)),
     )
 
 
@@ -193,6 +226,7 @@ def trade_inputs(
         playoff_start=int(league["settings"]["playoff_week_start"]),
         warnings=missing_estimates(rostered, outlooks[LevelSource.BLEND], names),
         data_from=sources.slow.taken_on,
+        pending=sources.pending,
     )
 
 

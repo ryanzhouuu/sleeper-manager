@@ -107,6 +107,7 @@ def find_trades(
         or len(offers) < len(ranked),
         "warnings": _unpriced(inputs),
         "offers": offers,
+        **inputs.league.pending_result,
     }
 
 

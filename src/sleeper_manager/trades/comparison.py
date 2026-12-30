@@ -47,6 +47,7 @@ def compare(
         ),
         "assumptions": assumptions((*traded, *settled.involved), inputs),
         "warnings": list(inputs.warnings),
+        **inputs.pending_result,
     }
     if isinstance(request, MultiTradeRequest):
         return {**common, "grades": [settled.team_grade(side) for side in settled.sides]}

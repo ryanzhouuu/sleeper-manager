@@ -22,6 +22,7 @@ class TradeInputs:
     ``names`` covers players without an outlook, who hold a roster spot but score nothing.
     ``reserve_eligible`` lists players whose status allows a reserve spot.
     ``data_from`` is the Eastern date the game stats and schedules were read.
+    ``pending`` describes the trades in review these rosters already include.
     """
 
     mine: TeamRoster
@@ -41,6 +42,12 @@ class TradeInputs:
     market: Market
     additional: tuple[TeamRoster, ...] = ()
     priority: tuple[int, ...] = ()
+    pending: tuple[dict[str, object], ...] = ()
+
+    @property
+    def pending_result(self) -> dict[str, object]:
+        """Left out when empty, so results without pending trades match older ones."""
+        return {"pending": list(self.pending)} if self.pending else {}
 
 
 def roster_players(team: TeamRoster) -> tuple[str, ...]:
