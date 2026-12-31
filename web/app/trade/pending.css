@@ -1,15 +1,12 @@
-.pending-trades {
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.pending-trades .toggle {
-  padding-block: 0;
-}
-
 .trade-page .pending-status {
   margin-right: auto;
   color: var(--text);
+}
+
+.toggle + .settings-group {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
 }
 
 .trade-card {

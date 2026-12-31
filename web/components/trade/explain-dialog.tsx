@@ -51,8 +51,8 @@ export function ExplainDialog({
         <dd>A player his manager has listed in Sleeper.</dd>
         <dt>pending trades</dt>
         <dd>
-          Trades still in review. Turn them on to use the rosters they would
-          leave.
+          Trades still in review. When they count, rosters are the ones those
+          trades would leave. The switch is in settings.
         </dd>
         <dt>net value</dt>
         <dd>

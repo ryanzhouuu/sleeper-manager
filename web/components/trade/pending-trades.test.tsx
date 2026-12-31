@@ -56,10 +56,10 @@ describe("the status", () => {
     expect(html).toContain("processes week 13 · not counted<");
   });
 
-  it("says so when they are off", () => {
+  it("says where to turn them on when they are off", () => {
     const html = status(PENDING_SETUP, false);
 
-    expect(html).toContain("is off.");
+    expect(html).toContain("is off in settings");
     expect(html.match(/ · not counted</g)).toHaveLength(2);
   });
 

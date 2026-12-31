@@ -1,5 +1,4 @@
 /** Choose who must move, who must stay, and how far the finder may go. */
-import type { ReactNode } from "react";
 import {
   chooseOpponent,
   chooseSearcher,
@@ -33,7 +32,6 @@ export interface FinderFormProps {
   onReload: () => void;
   onDraft: (draft: FinderDraft) => void;
   onFind: (draft: FinderDraft) => void;
-  pendingSwitch?: ReactNode;
 }
 
 export function FinderForm({
@@ -46,7 +44,6 @@ export function FinderForm({
   onReload,
   onDraft,
   onFind,
-  pendingSwitch,
 }: FinderFormProps) {
   const [refresh] = useReportRefresh(
     () => needsValues(setup, Date.now()),
@@ -76,7 +73,6 @@ export function FinderForm({
   const theirs = roster(second);
   return (
     <section className="block">
-      {pendingSwitch}
       {changed.length > 0 ? (
         <p className="pick-detail">{changed.join(" · ")}</p>
       ) : null}

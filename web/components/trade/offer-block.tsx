@@ -1,5 +1,4 @@
 /** Keep the original two-roster picker until a third team joins. */
-import type { ReactNode } from "react";
 import {
   chooseFirstTeam,
   chooseSecondTeam,
@@ -26,7 +25,6 @@ export function OfferBlock({
   onReport,
   onDraft,
   onAnalyze,
-  pendingSwitch,
 }: {
   setup: TradeSetup;
   draft: Offer;
@@ -35,7 +33,6 @@ export function OfferBlock({
   onReport: (report: SavedReport) => void;
   onDraft: (draft: Offer) => void;
   onAnalyze: (draft: Offer) => void;
-  pendingSwitch: ReactNode;
 }) {
   const [refresh] = useReportRefresh(
     () => needsValues(setup, Date.now()),
@@ -46,7 +43,6 @@ export function OfferBlock({
     const issue = exchangeIssue(draft.sides);
     return (
       <section className="block">
-        {pendingSwitch}
         <MultiBuilder draft={draft} setup={setup} onDraft={onDraft} />
         <ValuesStatus refresh={refresh} />
         <div className="offer-submit">
@@ -74,7 +70,6 @@ export function OfferBlock({
   const ready = draft.give.length > 0 && draft.get.length > 0;
   return (
     <section className="block">
-      {pendingSwitch}
       <div className="team-choice">
         <TeamSelect
           label={label(first)}

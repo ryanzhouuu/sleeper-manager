@@ -29,16 +29,15 @@ import { Notice } from "../notice";
 import { ExplainDialog } from "./explain-dialog";
 import { FinderForm } from "./finder-form";
 import { FinderResults } from "./finder-results";
-import { FinderSettingsButton } from "./finder-settings";
 import { GameLogs } from "./game-log";
 import { FaceOff } from "./headshots";
 import { OfferBlock } from "./offer-block";
 import { packageNames, RecentOffers } from "./recent-offers";
 import { MultiGrades } from "./multi-grades";
-import { PendingSwitch } from "./pending-switch";
 import { PendingTradesButton } from "./pending-trades";
 import { failure, Problem } from "./problem";
 import { RunBanner } from "./run-banner";
+import { SettingsButton } from "./settings";
 import { ResultBlock } from "./trade-result";
 import { UntouchablesButton } from "./untouchables";
 import type { FinderControls } from "./use-trade-finder";
@@ -117,14 +116,6 @@ export function TradeView({
   };
   const week = view === "finder" ? search.start_week : draft.start_week;
   const shown = shownSetup(setup, week, pending);
-  const pendingSwitch = (
-    <PendingSwitch
-      setup={setup}
-      week={week}
-      on={pending}
-      onToggle={handlers.onPending}
-    />
-  );
   const { searched } = finder.session;
   const selected = selectedAnalysis(state);
   const mine = setup.teams.find((team) => team.roster_id === setup.me);
@@ -162,13 +153,22 @@ export function TradeView({
                 onSaved={handlers.onUntouchables}
               />
             ) : null}
-            {view === "finder" ? (
-              <FinderSettingsButton
-                settings={search}
-                tradeBlock={setup.trade_block}
-                onSettings={(change) => onDraft({ ...search, ...change })}
-              />
-            ) : null}
+            <SettingsButton
+              pending={
+                setup.pending.trades.length > 0
+                  ? { on: pending, onToggle: handlers.onPending }
+                  : undefined
+              }
+              finder={
+                setup.finder_enabled
+                  ? {
+                      settings: search,
+                      tradeBlock: setup.trade_block,
+                      onSettings: (change) => onDraft({ ...search, ...change }),
+                    }
+                  : undefined
+              }
+            />
           </>
         )}
         <ExplainDialog
@@ -188,7 +188,6 @@ export function TradeView({
             <div className="column">
               <FinderForm
                 setup={shown}
-                pendingSwitch={pendingSwitch}
                 draft={search}
                 message={finder.session.message}
                 searching={isSearching(finder.session)}
@@ -223,7 +222,6 @@ export function TradeView({
             <div className="column">
               <OfferBlock
                 setup={shown}
-                pendingSwitch={pendingSwitch}
                 draft={draft}
                 message={state.message}
                 submitting={state.submitting}

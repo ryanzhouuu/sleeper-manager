@@ -596,10 +596,11 @@ describe("pending trades", () => {
     expect(render({})).not.toContain(label);
   });
 
-  it("say whether they count", () => {
+  it("say whether they count without opening settings", () => {
     const off = withoutDialog(render({ setup: league, draft, pending: false }));
 
     expect(off).toContain("2 pending trades, not counted</button>");
+    expect(off).not.toContain("with pending trades");
   });
 
   it("can be entered only by the commissioner, where rosters are picked", () => {
@@ -644,10 +645,14 @@ describe("the finder tab", () => {
     expect(render({ setup: { ...setup, finder_enabled: true } })).toMatch(tab);
   });
 
-  it("keeps its settings off the other tabs", () => {
-    expect(render({ setup: { ...setup, finder_enabled: true } })).not.toContain(
-      'aria-label="settings"',
-    );
+  it("keeps settings off league trades", () => {
+    const enabled = { setup: { ...setup, finder_enabled: true } };
+    const button = 'aria-label="settings"';
+
+    expect(render(enabled)).toContain(button);
+    expect(render(enabled, "finder")).toContain(button);
+    expect(render(enabled, "league")).not.toContain(button);
+    expect(render({})).not.toContain(button);
   });
 
   it("explains its fits only where they can appear", () => {

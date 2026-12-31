@@ -1,16 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@/lib/finder-settings";
-import { FinderSettingsButton } from "./finder-settings";
+import { SettingsButton } from "./settings";
 
+const pending = { on: true, onToggle: vi.fn() };
+const finder = (tradeBlock: boolean) => ({
+  settings: DEFAULT_SETTINGS,
+  tradeBlock,
+  onSettings: vi.fn(),
+});
 const render = (tradeBlock: boolean) =>
-  renderToStaticMarkup(
-    <FinderSettingsButton
-      settings={DEFAULT_SETTINGS}
-      tradeBlock={tradeBlock}
-      onSettings={vi.fn()}
-    />,
-  );
+  renderToStaticMarkup(<SettingsButton finder={finder(tradeBlock)} />);
 const html = render(true);
 
 describe("the settings button", () => {
@@ -35,5 +35,25 @@ describe("the settings button", () => {
     expect(html).toContain("only players on the trade block");
     expect(render(false)).not.toContain("trade block");
     expect(render(false).match(/role="switch"/g)).toHaveLength(2);
+  });
+
+  it("puts the pending trades switch above the finder's own options", () => {
+    const both = renderToStaticMarkup(
+      <SettingsButton pending={pending} finder={finder(true)} />,
+    );
+    const [first] = both.match(/<input[^>]*role="switch"[^>]*>/g)!;
+
+    expect(first).toContain('checked=""');
+    expect(both.indexOf("with pending trades")).toBeLessThan(
+      both.indexOf("Trade Finder</h3>"),
+    );
+    expect(html).not.toContain("with pending trades");
+  });
+
+  it("is hidden when it would be empty", () => {
+    const only = renderToStaticMarkup(<SettingsButton pending={pending} />);
+
+    expect(only).not.toContain("Trade Finder");
+    expect(renderToStaticMarkup(<SettingsButton />)).toBe("");
   });
 });

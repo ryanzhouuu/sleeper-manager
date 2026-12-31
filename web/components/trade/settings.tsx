@@ -1,23 +1,19 @@
-/** Search options that outlast any one trade; each change applies to the next search. */
+/** Options that outlast any one trade; finder changes apply to the next search. */
 import { MAX_PICKS } from "@/lib/finder-draft";
 import { saveSettings, type FinderSettings } from "@/lib/finder-settings";
 import { PopUp } from "./pop-up";
 import { Toggle } from "./toggle";
 
-export function FinderSettingsButton({
-  settings: { expand, favor_recent, on_block_only },
-  tradeBlock,
-  onSettings,
+export function SettingsButton({
+  pending,
+  finder,
 }: {
-  settings: FinderSettings;
-  /** Whether Sleeper gave its trade block, which one setting needs. */
-  tradeBlock: boolean;
-  onSettings: (change: Partial<FinderSettings>) => void;
+  /** Absent when no trade is in review. */
+  pending?: { on: boolean; onToggle: (on: boolean) => void };
+  /** Absent when searches are off. */
+  finder?: FinderOptions;
 }) {
-  const save = (change: Partial<FinderSettings>) => {
-    saveSettings(change);
-    onSettings(change);
-  };
+  if (!pending && !finder) return null;
   return (
     <PopUp
       title="settings"
@@ -29,6 +25,42 @@ export function FinderSettingsButton({
       }
       className="tool"
     >
+      {pending ? (
+        <Toggle
+          label="with pending trades"
+          hint="Use the rosters teams will have once trades in review go through."
+          checked={pending.on}
+          onChange={pending.onToggle}
+        />
+      ) : null}
+      {finder ? (
+        <section className="settings-group">
+          <h3 className="label">Trade Finder</h3>
+          <FinderToggles {...finder} />
+        </section>
+      ) : null}
+    </PopUp>
+  );
+}
+
+interface FinderOptions {
+  settings: FinderSettings;
+  /** Whether Sleeper gave its trade block, which one setting needs. */
+  tradeBlock: boolean;
+  onSettings: (change: Partial<FinderSettings>) => void;
+}
+
+function FinderToggles({
+  settings: { expand, favor_recent, on_block_only },
+  tradeBlock,
+  onSettings,
+}: FinderOptions) {
+  const save = (change: Partial<FinderSettings>) => {
+    saveSettings(change);
+    onSettings(change);
+  };
+  return (
+    <>
       <Toggle
         label="allow adding players"
         hint={`The finder may add players around the ones you pick, up to ${MAX_PICKS} a side.`}
@@ -49,7 +81,7 @@ export function FinderSettingsButton({
           onChange={(on_block_only) => save({ on_block_only })}
         />
       ) : null}
-    </PopUp>
+    </>
   );
 }
 

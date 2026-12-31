@@ -101,7 +101,7 @@ function CountingRule({ week, on }: Pick<Shown, "week" | "on">) {
       Trades still in league review.{" "}
       {on
         ? `Those that process by your start week, week ${week}, are counted.`
-        : "None are counted while “with pending trades” is off."}
+        : "None are counted while “with pending trades” is off in settings."}
     </p>
   );
 }
