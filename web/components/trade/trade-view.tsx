@@ -131,39 +131,46 @@ export function TradeView({
   return (
     <main className="page trade-page">
       <h1 className="visually-hidden">trades</h1>
-      <div className="tabs-row">
-        <div
-          className="trade-switch"
-          role="group"
-          aria-label="Trade analyzer view"
-        >
-          {views.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={view === key}
-              onClick={() => handlers.onTab(key)}
-            >
-              {VIEWS[key]}
-            </button>
-          ))}
-        </div>
-        {view === "finder" ? (
-          <FinderSettingsButton
-            settings={search}
-            tradeBlock={setup.trade_block}
-            onSettings={(change) => onDraft({ ...search, ...change })}
-          />
-        ) : null}
-        {mine && view !== "league" ? (
-          <UntouchablesButton team={mine} onSaved={handlers.onUntouchables} />
-        ) : null}
-        {setup.pending.entries && view !== "league" ? (
-          <PendingTradesButton
-            setup={setup}
-            onSaved={handlers.onPendingSaved}
-          />
-        ) : null}
+      <div
+        className="trade-switch"
+        role="group"
+        aria-label="Trade analyzer view"
+      >
+        {views.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={view === key}
+            onClick={() => handlers.onTab(key)}
+          >
+            {VIEWS[key]}
+          </button>
+        ))}
+      </div>
+      <div className="tools">
+        {view === "league" ? null : (
+          <>
+            <PendingTradesButton
+              setup={setup}
+              week={week}
+              on={state.pending}
+              onSaved={handlers.onPendingSaved}
+            />
+            {mine ? (
+              <UntouchablesButton
+                team={mine}
+                onSaved={handlers.onUntouchables}
+              />
+            ) : null}
+            {view === "finder" ? (
+              <FinderSettingsButton
+                settings={search}
+                tradeBlock={setup.trade_block}
+                onSettings={(change) => onDraft({ ...search, ...change })}
+              />
+            ) : null}
+          </>
+        )}
         <ExplainDialog
           replacement={setup.league_report?.result.replacement}
           finder={setup.finder_enabled}

@@ -22,10 +22,12 @@
   outline-offset: 2px;
 }
 
-.tabs-row {
+.tools {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 1.5rem;
+  margin-block: -0.5rem;
 }
 
 .trade-page .text-button {
@@ -37,24 +39,23 @@
   text-underline-offset: 0.25em;
 }
 
-.trade-page .icon-button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
+.trade-page .tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75ch;
+  padding-inline: 0;
   border: 0;
   background: none;
   color: var(--accent);
 }
 
-.icon-button:hover {
+.trade-page .tool:hover {
   color: var(--text);
 }
 
-.icon-button svg {
-  width: 1.5rem;
+.tool svg {
+  flex: none;
+  width: 1.25rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.75;
@@ -63,7 +64,6 @@
 }
 
 .trade-switch {
-  flex: 1;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -667,8 +667,16 @@
 }
 
 @media (max-width: 34rem) {
-  .tabs-row {
-    gap: 0;
+  .tools {
+    justify-content: space-between;
+  }
+
+  .trade-page .pending-status {
+    flex-basis: 100%;
+  }
+
+  .tool:only-of-type {
+    margin-left: auto;
   }
 
   .trade-page .trade-switch button {

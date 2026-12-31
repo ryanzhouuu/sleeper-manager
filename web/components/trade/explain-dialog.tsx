@@ -12,8 +12,14 @@ export function ExplainDialog({
   return (
     <PopUp
       title="how to read this"
-      button={<InfoIcon />}
-      className="icon-button"
+      name="help"
+      button={
+        <>
+          <InfoIcon />
+          help
+        </>
+      }
+      className="tool"
     >
       <dl>
         <dt>projected Lock-In score</dt>

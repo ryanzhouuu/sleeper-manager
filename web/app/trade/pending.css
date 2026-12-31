@@ -7,6 +7,11 @@
   padding-block: 0;
 }
 
+.trade-page .pending-status {
+  margin-right: auto;
+  color: var(--text);
+}
+
 .trade-card {
   display: grid;
   gap: 0.5rem;

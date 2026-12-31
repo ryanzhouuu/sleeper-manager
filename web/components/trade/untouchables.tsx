@@ -35,7 +35,16 @@ export function UntouchablesButton({
   }
 
   return (
-    <PopUp title="untouchables" button={<ShieldIcon />} className="icon-button">
+    <PopUp
+      title="untouchables"
+      button={
+        <>
+          <ShieldIcon />
+          untouchables
+        </>
+      }
+      className="tool"
+    >
       <p>
         Trade Finder won’t offer, drop or target these players in anyone’s
         search. Everyone in the league can see them.

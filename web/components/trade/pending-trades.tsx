@@ -1,10 +1,16 @@
 "use client";
 
-/** The commissioner's list of trades in review. */
+/** Whether trades in review count, opening the list that only the commissioner can change. */
 import { useEffect, useRef, useState } from "react";
 import { cuesIn } from "@/lib/cue";
 import type { Loaded } from "@/lib/loaded";
-import type { PendingEntry, PendingTrades } from "@/lib/pending";
+import {
+  countedTrades,
+  pendingStatus,
+  type PendingEntry,
+  type PendingTrade,
+  type PendingTrades,
+} from "@/lib/pending";
 import {
   afterAnswer,
   dependents,
@@ -23,13 +29,19 @@ import { PendingCard } from "./pending-card";
 import { EntryForm } from "./pending-form";
 import { PopUp } from "./pop-up";
 
-export function PendingTradesButton({
-  setup,
-  onSaved,
-}: {
+interface Shown {
   setup: TradeSetup;
-  onSaved: (pending: PendingTrades) => void;
-}) {
+  /** The start week that decides which trades will have processed. */
+  week: number;
+  on: boolean;
+}
+
+export function PendingTradesButton({
+  onSaved,
+  ...shown
+}: Shown & { onSaved: (pending: PendingTrades) => void }) {
+  const { setup, week, on } = shown;
+  const { trades, entries } = setup.pending;
   const [editing, setEditing] = useState(IDLE);
 
   async function send(answer: Promise<Loaded<PendingTrades>>) {
@@ -39,33 +51,79 @@ export function PendingTradesButton({
     setEditing((current) => afterAnswer(current, saved));
   }
 
+  if (!entries && trades.length === 0) return null;
+  const status = pendingStatus(setup, week, on);
   return (
     <PopUp
       title="pending trades"
-      button={<PendingIcon />}
-      className="icon-button"
+      name={status}
+      button={
+        <>
+          <PendingIcon />
+          {status}
+        </>
+      }
+      className="tool pending-status"
     >
-      <GameLogs teams={setup.teams} cues={cuesIn(setup.teams)}>
-        <PendingEditor
-          setup={setup}
-          editing={editing}
-          onEditing={setEditing}
-          onSave={(draft) => void send(savePendingTrade(draft))}
-          onDelete={(id) => void send(deletePendingTrade(id))}
-        />
-      </GameLogs>
+      {entries ? (
+        <GameLogs teams={setup.teams} cues={cuesIn(setup.teams)}>
+          <PendingEditor
+            {...shown}
+            editing={editing}
+            onEditing={setEditing}
+            onSave={(draft) => void send(savePendingTrade(draft))}
+            onDelete={(id) => void send(deletePendingTrade(id))}
+          />
+        </GameLogs>
+      ) : (
+        <>
+          <CountingRule week={week} on={on} />
+          <ul className="pending-list">
+            {trades.map((trade) => (
+              <li key={trade.id}>
+                <PendingCard
+                  trade={trade}
+                  setup={setup}
+                  note={uncounted(shown, trade)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </PopUp>
   );
 }
 
+function CountingRule({ week, on }: Pick<Shown, "week" | "on">) {
+  return (
+    <p>
+      Trades still in league review.{" "}
+      {on
+        ? `Those that process by your start week, week ${week}, are counted.`
+        : "None are counted while “with pending trades” is off."}
+    </p>
+  );
+}
+
+function uncounted(
+  { setup, week, on }: Shown,
+  { id }: PendingTrade,
+): string | undefined {
+  return countedTrades(setup, week, on).some((trade) => trade.id === id)
+    ? undefined
+    : "not counted";
+}
+
 export function PendingEditor({
   setup,
+  week,
+  on,
   editing,
   onEditing,
   onSave,
   onDelete,
-}: {
-  setup: TradeSetup;
+}: Shown & {
   editing: Editing;
   onEditing: (editing: Editing) => void;
   onSave: (draft: EntryDraft) => void;
@@ -87,10 +145,7 @@ export function PendingEditor({
     );
   return (
     <div className="pending-editor">
-      <p>
-        Trades still in league review. Everyone can choose whether the trade
-        tools count them.
-      </p>
+      <CountingRule week={week} on={on} />
       <p className="label">
         {entries.length} of {MAX_PENDING}
       </p>
@@ -100,6 +155,7 @@ export function PendingEditor({
             <PendingCard
               trade={entry}
               setup={setup}
+              note={uncounted({ setup, week, on }, entry)}
               actions={
                 deleting === entry.id ? null : (
                   <EntryActions

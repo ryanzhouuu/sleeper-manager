@@ -19,7 +19,16 @@ export function FinderSettingsButton({
     onSettings(change);
   };
   return (
-    <PopUp title="settings" button={<GearIcon />} className="icon-button">
+    <PopUp
+      title="settings"
+      button={
+        <>
+          <GearIcon />
+          settings
+        </>
+      }
+      className="tool"
+    >
       <Toggle
         label="allow adding players"
         hint={`The finder may add players around the ones you pick, up to ${MAX_PICKS} a side.`}

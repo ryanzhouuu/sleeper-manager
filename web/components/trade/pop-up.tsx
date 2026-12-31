@@ -6,13 +6,15 @@ import { CloseButton } from "./close-button";
 /** A button and the dialog it opens; a click outside the dialog closes it. */
 export function PopUp({
   title,
+  name = title,
   button,
   className,
   disabled = false,
   children,
 }: {
-  /** Names the dialog, and the button too when that shows only an icon. */
   title: string;
+  /** What the button is called, when that differs from the dialog's title. */
+  name?: string;
   button: ReactNode;
   className: string;
   disabled?: boolean;
@@ -27,8 +29,8 @@ export function PopUp({
       <button
         type="button"
         className={className}
-        aria-label={title}
-        title={title}
+        aria-label={name}
+        title={name}
         disabled={disabled}
         onClick={() => dialog.current?.showModal()}
       >

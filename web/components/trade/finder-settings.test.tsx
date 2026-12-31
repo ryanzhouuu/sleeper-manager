@@ -14,10 +14,10 @@ const render = (tradeBlock: boolean) =>
 const html = render(true);
 
 describe("the settings button", () => {
-  it("shows an icon that still has a name", () => {
+  it("shows an icon with its name", () => {
     const [button] = html.match(/<button.*?<\/button>/)!;
 
-    expect(button).toContain('aria-label="settings"');
+    expect(button).toContain("settings</button>");
     expect(button).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 

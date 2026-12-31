@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { editEntry, IDLE, type Editing } from "@/lib/pending-entry";
 import { parseTradeSetup, type TradeSetup } from "@/lib/trade";
-import { COMMISSIONER_SETUP } from "@/test/pending";
+import setupFixture from "@/test/fixtures/trade-setup.json";
+import { COMMISSIONER_SETUP, PENDING_SETUP } from "@/test/pending";
 import { PendingEditor, PendingTradesButton } from "./pending-trades";
 
 const setup = parseTradeSetup(COMMISSIONER_SETUP);
@@ -19,6 +20,8 @@ function editor(editing: Partial<Editing> = {}, league = setup): string {
   return renderToStaticMarkup(
     <PendingEditor
       setup={league}
+      week={12}
+      on
       editing={{ ...IDLE, ...editing }}
       onEditing={vi.fn()}
       onSave={vi.fn()}
@@ -33,14 +36,48 @@ function button(html: string, label: string): string {
     .find((found) => found.includes(label))!;
 }
 
-it("opens from an icon named for it", () => {
-  const html = renderToStaticMarkup(
-    <PendingTradesButton setup={setup} onSaved={vi.fn()} />,
-  );
+describe("the status", () => {
+  const status = (league: unknown, on = true) =>
+    renderToStaticMarkup(
+      <PendingTradesButton
+        setup={parseTradeSetup(league)}
+        week={12}
+        on={on}
+        onSaved={vi.fn()}
+      />,
+    ).replaceAll("<!-- -->", "");
 
-  expect(html).toMatch(
-    /^<button[^>]*class="icon-button"[^>]*aria-label="pending trades"/,
-  );
+  it("shows everyone the trades, and which ones count", () => {
+    const html = status(PENDING_SETUP);
+
+    expect(html).toMatch(/^<button[^>]*>.*?1 of 2 pending trades counted</);
+    expect(html).toContain("week 12, are counted");
+    expect(html).toContain("processes week 11<");
+    expect(html).toContain("processes week 13 · not counted<");
+  });
+
+  it("says so when they are off", () => {
+    const html = status(PENDING_SETUP, false);
+
+    expect(html).toContain("is off.");
+    expect(html.match(/ · not counted</g)).toHaveLength(2);
+  });
+
+  it("lets only the commissioner change them", () => {
+    for (const label of ["edit", "delete", "+ add a pending trade"]) {
+      expect(status(COMMISSIONER_SETUP)).toContain(`${label}</button>`);
+      expect(status(PENDING_SETUP)).not.toContain(`${label}</button>`);
+    }
+  });
+
+  it("stays for the commissioner alone when nothing is pending", () => {
+    const pending = { trades: [], rosters: [], entries: [], active_limit: 3 };
+
+    expect(status(setupFixture)).toBe("");
+    expect(status({ ...setupFixture, pending })).toContain(
+      "no pending trades<",
+    );
+  });
 });
 
 describe("the list", () => {

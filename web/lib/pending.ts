@@ -98,6 +98,23 @@ export function countedTrades(
   return on ? setup.pending.trades.filter((trade) => trade.week <= week) : [];
 }
 
+/** Say how many trades the shown rosters count. The commissioner's total includes ones that no longer work. */
+export function pendingStatus(
+  setup: TradeSetup,
+  week: number,
+  on: boolean,
+): string {
+  const { trades, entries = trades } = setup.pending;
+  const total = entries.length;
+  const counted = countedTrades(setup, week, on).length;
+  if (total === 0) return "no pending trades";
+  const noun = total === 1 ? "pending trade" : "pending trades";
+  if (counted === 0) return `${total} ${noun}, not counted`;
+  return counted === total
+    ? `${total} ${noun} counted`
+    : `${counted} of ${total} ${noun} counted`;
+}
+
 /** What to ask the Worker for; it decides which trades count. */
 export function usesPending(setup: TradeSetup, on: boolean): boolean {
   return on && setup.pending.trades.length > 0;

@@ -122,9 +122,8 @@ describe("a session that ended", () => {
   });
 });
 
-it("opens untouchables beside the tabs where they matter", () => {
-  const button =
-    '<button type="button" class="icon-button" aria-label="untouchables"';
+it("opens untouchables below the tabs where they matter", () => {
+  const button = 'aria-label="untouchables"';
   const searcher = { setup: { ...setup, finder_enabled: true } };
 
   expect(render({})).toContain(button);
@@ -435,7 +434,7 @@ describe("analyses", () => {
   it("keeps definitions in the dialog and out of the results", () => {
     const html = select("done1");
 
-    expect(html).toContain('aria-label="how to read this"');
+    expect(html).toContain("how to read this</h2>");
     expect(html).toContain("middle 90%");
     expect(html).toContain("no other roster moves");
     for (const definition of ["middle 90%", "minus value sent"])
@@ -516,16 +515,16 @@ describe("tabs", () => {
     expect(open(render({}, "constructor"))).toBe("Build an offer");
   });
 
-  it("puts the icons beside the tabs and keeps a heading for screen readers", () => {
+  it("puts the tools below the tabs and keeps a heading for screen readers", () => {
     const html = render(enabled, "finder");
-    const row = html.slice(html.indexOf('class="tabs-row"'));
+    const row = html.slice(html.indexOf('class="trade-switch"'));
 
     expect(html).toContain('<h1 class="visually-hidden">trades</h1>');
     expect(row.indexOf("League trades")).toBeLessThan(
       row.indexOf('aria-label="settings"'),
     );
     expect(row.indexOf('aria-label="settings"')).toBeLessThan(
-      row.indexOf('aria-label="how to read this"'),
+      row.indexOf('aria-label="help"'),
     );
   });
 });
@@ -585,8 +584,7 @@ describe("pending trades", () => {
     const html = render({ setup: league, draft: later });
 
     expect(pickers(html)[0]).toContain("No Estimate");
-    expect(html).toContain("2 included");
-    expect(withoutDialog(html)).not.toContain("not included");
+    expect(html).toContain("2 pending trades counted</button>");
   });
 
   it("have a switch where rosters are picked, and only when there are any", () => {
@@ -598,8 +596,14 @@ describe("pending trades", () => {
     expect(render({})).not.toContain(label);
   });
 
+  it("say whether they count", () => {
+    const off = withoutDialog(render({ setup: league, draft, pending: false }));
+
+    expect(off).toContain("2 pending trades, not counted</button>");
+  });
+
   it("can be entered only by the commissioner, where rosters are picked", () => {
-    const button = 'aria-label="pending trades"';
+    const button = "+ add a pending trade</button>";
     const own = parseTradeSetup({
       ...COMMISSIONER_SETUP,
       finder_enabled: true,

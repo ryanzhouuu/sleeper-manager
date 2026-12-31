@@ -3,6 +3,7 @@ import setupFixture from "@/test/fixtures/trade-setup.json";
 import { COMMISSIONER_SETUP, LATER, PENDING_SETUP, SWAP } from "@/test/pending";
 import {
   countedTrades,
+  pendingStatus,
   sameTrades,
   savedPending,
   savePending,
@@ -23,6 +24,36 @@ function rosters({ teams }: TradeSetup) {
 function player(shown: TradeSetup, id: string) {
   return shown.teams.flatMap((t) => t.players).find((p) => p.id === id);
 }
+
+describe("pendingStatus", () => {
+  it("says how many trades the start week counts", () => {
+    expect(pendingStatus(setup, 13, true)).toBe("2 pending trades counted");
+    expect(pendingStatus(setup, 12, true)).toBe(
+      "1 of 2 pending trades counted",
+    );
+    expect(pendingStatus(setup, 10, true)).toBe(
+      "2 pending trades, not counted",
+    );
+  });
+
+  it("says when the switch leaves them out", () => {
+    expect(pendingStatus(setup, 13, false)).toBe(
+      "2 pending trades, not counted",
+    );
+  });
+
+  it("includes the commissioner's trades that no longer work", () => {
+    const own = parseTradeSetup(COMMISSIONER_SETUP);
+    own.pending.trades = own.pending.trades.slice(0, 1);
+
+    expect(pendingStatus(own, 13, true)).toBe("1 of 2 pending trades counted");
+    own.pending.trades = [];
+    own.pending.entries = own.pending.entries!.slice(0, 1);
+    expect(pendingStatus(own, 13, true)).toBe("1 pending trade, not counted");
+    own.pending.entries = [];
+    expect(pendingStatus(own, 13, true)).toBe("no pending trades");
+  });
+});
 
 describe("shownSetup", () => {
   it("is the setup itself when switched off", () => {
