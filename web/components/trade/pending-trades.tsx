@@ -1,7 +1,7 @@
 "use client";
 
 /** The commissioner's list of trades in review. */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cuesIn } from "@/lib/cue";
 import type { Loaded } from "@/lib/loaded";
 import type { PendingEntry, PendingTrades } from "@/lib/pending";
@@ -19,8 +19,8 @@ import type { TradeSetup } from "@/lib/trade";
 import { deletePendingTrade, savePendingTrade } from "@/lib/trade-client";
 import { Notice } from "../notice";
 import { GameLogs } from "./game-log";
+import { PendingCard } from "./pending-card";
 import { EntryForm } from "./pending-form";
-import { PendingMoves } from "./pending-switch";
 import { PopUp } from "./pop-up";
 
 export function PendingTradesButton({
@@ -97,7 +97,21 @@ export function PendingEditor({
       <ul className="pending-list">
         {entries.map((entry) => (
           <li key={entry.id}>
-            <PendingMoves trade={entry} setup={setup} />
+            <PendingCard
+              trade={entry}
+              setup={setup}
+              actions={
+                deleting === entry.id ? null : (
+                  <EntryActions
+                    disabled={saving}
+                    onEdit={() =>
+                      onEditing({ ...IDLE, draft: editEntry(setup, entry) })
+                    }
+                    onDelete={() => onEditing({ ...IDLE, deleting: entry.id })}
+                  />
+                )
+              }
+            />
             {entry.problem ? (
               <p className="pending-problem">
                 needs attention: {entry.problem}
@@ -111,28 +125,7 @@ export function PendingEditor({
                 onDelete={() => onDelete(entry.id)}
                 onKeep={() => onEditing(IDLE)}
               />
-            ) : (
-              <div className="pending-actions">
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={saving}
-                  onClick={() =>
-                    onEditing({ ...IDLE, draft: editEntry(setup, entry) })
-                  }
-                >
-                  edit
-                </button>
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={saving}
-                  onClick={() => onEditing({ ...IDLE, deleting: entry.id })}
-                >
-                  delete
-                </button>
-              </div>
-            )}
+            ) : null}
           </li>
         ))}
       </ul>
@@ -145,6 +138,37 @@ export function PendingEditor({
         + add a pending trade
       </button>
     </div>
+  );
+}
+
+function EntryActions({
+  disabled,
+  onEdit,
+  onDelete,
+}: {
+  disabled: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className="text-button"
+        disabled={disabled}
+        onClick={onEdit}
+      >
+        edit
+      </button>
+      <button
+        type="button"
+        className="text-button"
+        disabled={disabled}
+        onClick={onDelete}
+      >
+        delete
+      </button>
+    </>
   );
 }
 
@@ -162,8 +186,20 @@ function ConfirmDelete({
   onKeep: () => void;
 }) {
   const stopped = dependents(setup, entry.id);
+  const question = useRef<HTMLDivElement>(null);
+  // The button that asked is above the trade, which can be taller than a phone.
+  useEffect(() => {
+    question.current?.focus({ preventScroll: true });
+    question.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
-    <div className="pending-confirm" role="alert">
+    <div
+      ref={question}
+      className="pending-confirm"
+      role="alertdialog"
+      aria-label="delete this trade"
+      tabIndex={-1}
+    >
       <p>
         Delete this trade?
         {stopped.length > 0
@@ -171,10 +207,10 @@ function ConfirmDelete({
           : ""}
       </p>
       {stopped.length > 0 ? (
-        <ul className="pending-list pending-stopped">
+        <ul className="pending-list">
           {stopped.map((trade) => (
             <li key={trade.id}>
-              <PendingMoves trade={trade} setup={setup} />
+              <PendingCard trade={trade} setup={setup} />
             </li>
           ))}
         </ul>

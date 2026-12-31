@@ -49,7 +49,7 @@ describe("the list", () => {
 
     expect(html).toContain("2 of 5");
     expect(html).toContain("processes week 11");
-    expect(html).toContain("sends Bench Guard, gets Jaren Jackson Jr.");
+    expect(html).toContain("Jaren Jackson Jr.");
     expect(html).toContain("processes week 13");
     expect(html).not.toContain("needs attention");
     expect(button(html, "add a pending trade")).not.toContain("disabled");

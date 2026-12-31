@@ -15,7 +15,7 @@ import type { TradeDraft, TradeSetup } from "@/lib/trade";
 import { isCurrent } from "@/lib/trade-draft";
 import { FITS, type FinderOffer, type FinderResult } from "@/lib/trade-finder";
 import { FinderOfferCard, FIT_LABELS } from "./finder-offer";
-import { PendingAssumed } from "./pending-switch";
+import { PendingAssumed } from "./pending-card";
 import { failure, Problem } from "./problem";
 
 export interface FinderResultsProps {

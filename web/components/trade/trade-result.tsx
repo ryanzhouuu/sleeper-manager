@@ -12,7 +12,7 @@ import type {
   TradeSetup,
 } from "@/lib/trade";
 import { Delta } from "./delta";
-import { PendingAssumed } from "./pending-switch";
+import { PendingAssumed } from "./pending-card";
 import { did, reserveMove, resultSides } from "./sides";
 import { OfferValues, TradeSummary } from "./trade-summary";
 

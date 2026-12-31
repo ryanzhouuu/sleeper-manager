@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { parseTradeSetup } from "@/lib/trade";
 import setupFixture from "@/test/fixtures/trade-setup.json";
-import { LATER, PENDING_SETUP, SWAP } from "@/test/pending";
-import { PendingAssumed, PendingSwitch } from "./pending-switch";
+import { PENDING_SETUP } from "@/test/pending";
+import { PendingSwitch } from "./pending-switch";
 
 const setup = parseTradeSetup(PENDING_SETUP);
 
@@ -28,41 +28,12 @@ describe("the switch", () => {
     expect(html(12, false)).not.toContain("included");
   });
 
-  it("lists who goes where, the drops and the week", () => {
-    const shown = html(12);
-
-    expect(shown).toContain("processes week 11");
-    expect(shown).toContain("processes week 13");
-    expect(shown).toContain(
-      "My Team</strong> sends Bench Guard, gets Jaren Jackson Jr.",
-    );
-    expect(shown).toContain("them</strong> sends No Estimate");
-    expect(shown).toContain(
-      "My Team</strong> gets No Estimate, drops Injured Reserve",
-    );
+  it("lists each trade with its week", () => {
+    expect(html(12)).toContain("processes week 11");
+    expect(html(12)).toContain("processes week 13");
   });
 
   it("is hidden when nothing is pending", () => {
     expect(html(12, true, parseTradeSetup(setupFixture))).toBe("");
-  });
-});
-
-describe("what a result assumes", () => {
-  const assumed = (trades: (typeof SWAP)[], league = setup) =>
-    renderToStaticMarkup(
-      <PendingAssumed trades={trades} setup={league} />,
-    ).replaceAll("<!-- -->", "");
-
-  it("counts its trades and says nothing for none", () => {
-    expect(assumed([SWAP])).toContain("assumes 1 pending trade<");
-    expect(assumed([SWAP, LATER])).toContain("assumes 2 pending trades<");
-    expect(assumed([])).toBe("");
-  });
-
-  it("still names everyone after the trades and players are gone", () => {
-    const later = parseTradeSetup(setupFixture);
-    later.teams.forEach((team) => (team.players = []));
-
-    expect(assumed([SWAP], later)).toContain("Bench Guard");
   });
 });

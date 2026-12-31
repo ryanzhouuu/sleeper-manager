@@ -1,6 +1,7 @@
-/** Say which trades in review the rosters count, and what a result assumed. */
+/** Say which trades in review the rosters count. */
 import { countedTrades, type PendingTrade } from "@/lib/pending";
 import type { TradeSetup } from "@/lib/trade";
+import { PendingCard } from "./pending-card";
 import { Toggle } from "./toggle";
 
 const LISTED = new Intl.ListFormat("en-US");
@@ -48,24 +49,6 @@ function tally(setup: TradeSetup, week: number): string {
     .join(" · ");
 }
 
-/** A result keeps its own trades, since they may have processed since. */
-export function PendingAssumed({
-  trades,
-  setup,
-}: {
-  trades: PendingTrade[];
-  setup: TradeSetup;
-}) {
-  if (trades.length === 0) return null;
-  return (
-    <TradeDetails
-      summary={`assumes ${trades.length} pending ${trades.length === 1 ? "trade" : "trades"}`}
-      trades={trades}
-      setup={setup}
-    />
-  );
-}
-
 function TradeDetails({
   summary,
   trades,
@@ -81,40 +64,10 @@ function TradeDetails({
       <ul className="pending-list">
         {trades.map((trade) => (
           <li key={trade.id}>
-            <PendingMoves trade={trade} setup={setup} />
+            <PendingCard trade={trade} setup={setup} />
           </li>
         ))}
       </ul>
     </details>
-  );
-}
-
-/** What each team sends, gets and drops, and when. */
-export function PendingMoves({
-  trade: { week, sides, names },
-  setup,
-}: {
-  trade: PendingTrade;
-  setup: TradeSetup;
-}) {
-  const listed = (verb: string, ids: string[]) =>
-    ids.length > 0
-      ? `${verb} ${ids.map((id) => names[id] ?? `player ${id}`).join(", ")}`
-      : null;
-  return (
-    <>
-      <p className="label">processes week {week}</p>
-      {sides.map(({ roster_id, give, get, drops }) => (
-        <p key={roster_id}>
-          <strong>
-            {setup.teams.find((team) => team.roster_id === roster_id)?.name ??
-              `Team ${roster_id}`}
-          </strong>{" "}
-          {[listed("sends", give), listed("gets", get), listed("drops", drops)]
-            .filter(Boolean)
-            .join(", ")}
-        </p>
-      ))}
-    </>
   );
 }
