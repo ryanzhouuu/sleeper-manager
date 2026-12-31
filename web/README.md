@@ -24,7 +24,7 @@ The trade page (`/trade`) has up to three tabs, each with choices on the left an
 right. A link can open one, such as `/trade?tab=league`. "You" is the team the signed-in person
 claimed. "Your recent offers" lists only their own; the commissioner sees everyone's, with who ran
 each and when, and can filter by person. Player photos come from Sleeper's CDN.
-Signed numbers are green, red, or white at zero. The info icon beside the tabs holds the
+Signed numbers are green, red, or white at zero. **Help**, below the tabs, holds the
 definitions.
 
 **Build an offer** starts with your team and one other. Pick players from each
@@ -56,7 +56,7 @@ priority is missing or tied. You can edit return dates and drops, run it again
 or reopen the full deal from recent offers.
 
 **Trade Finder** searches for offers around the players you pick to send, or to receive from
-one team. The gear icon beside the tabs opens its settings, remembered in the browser.
+one team. **Settings**, below the tabs, holds its options, remembered in the browser.
 **Allow adding players**, on by default, lets the finder add players around your picks on
 both sides. **Favor recent games** weights newer games more in that search's projections and
 values. The builder never does, so its numbers differ for those offers. **Only players on
@@ -70,27 +70,27 @@ rosters if a player in the offer has moved. A repeated search reuses a complete 
 ten minutes. The tab appears only when the Worker sets `TRADE_FINDER_ENABLED = "1"` and the
 commissioner has turned Trade Finder on for that person.
 
-The shield icon beside the first two tabs opens **untouchables**, where you mark players on your
-team. Trade Finder never offers, drops or targets them in anyone's search, and rosters
-show everyone a gold outline and shield. Each tap saves at once. An untouchable player cannot be
-picked in Trade Finder, but the builder still accepts and grades him. Changing a mark labels
-finished offers as an earlier search.
+**Untouchables**, below the first two tabs, is where you mark players on your team. Trade Finder
+never offers, drops or targets them in anyone's search, and rosters show everyone a gold outline
+and shield. Each tap saves at once. An untouchable player cannot be picked in Trade Finder, but the
+builder still accepts and grades him. Changing a mark labels finished offers as an earlier search.
 
 Players their own team has listed on Sleeper's trade block get a dashed violet outline and a
 price tag. An untouchable player who is also listed shows only the shield.
 
-When trades are in league review, the first two tabs show a **with pending trades** switch, on by
-default and remembered in the browser. It swaps the rosters for the ones those trades would leave
-by the chosen start week and lists each trade. Moved players read "pending". Players leaving in a
-later week read "leaving week 13" and can't be picked. A result says which pending trades it
-assumes, whatever the switch says later, and opening a saved offer or search sets the switch to
-match it.
+When trades are in league review, settings has a **with pending trades** switch, on by default and
+remembered in the browser. It swaps the rosters for the ones those trades would leave by the chosen
+start week. Below the first two tabs, a status such as "1 of 2 pending trades counted" always says
+what the rosters use. It opens the trades, each shown as the players every team gets. Moved players
+read "pending". Players leaving in a later week read "leaving week 13" and can't be picked. A
+result says which pending trades it assumes, whatever the switch says later, and opening a saved
+offer or search sets the switch to match it.
 
-Only the commissioner sees the clock icon beside the tabs. It opens **pending trades**, up to five,
-to add, edit or delete. A trade needs a processing week and two or more teams, and a team may send
-nothing. Rosters in the form include the trades that process first. A team that would go over its
-roster limit is asked whom to drop. "Needs attention" marks a trade that no longer works or still
-needs a drop. The page updates after each save; other members see changes when they reload.
+Only the commissioner can add, edit or delete trades there, up to five. A trade needs a processing
+week and two or more teams, and a team may send nothing. Rosters in the form include the trades
+that process first. A team that would go over its roster limit is asked whom to drop. "Needs
+attention" marks a trade that no longer works or still needs a drop. The page updates after each
+save; other members see changes when they reload.
 
 **League trades** prices all completed deals in a single job. Search by player or team,
 filter to one team or your trades, and choose a deal for individual prices. A ranking
